@@ -117,6 +117,60 @@ jobs:
               dotnet build (Join-Path $nsDir 'copytest-ns20.csproj') -c Release
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
+
+            # Verify Transform.cs compiles and runs standalone on .NET 8 (no Helpers.cs or SpanShim.cs)
+            # and with SpanShim.cs on netstandard2.0 (matching Levenshtein.cs / DamerauOSA.cs)
+            $tDir = Join-Path $root 'Transform'
+            New-Item -ItemType Directory -Path $tDir -Force | Out-Null
+            Copy-Item "SoftWx.Match/Transform.cs" $tDir
+            @'
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <OutputType>Exe</OutputType>
+              <TargetFramework>net8.0</TargetFramework>
+              <Nullable>enable</Nullable>
+              <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+            </PropertyGroup>
+          </Project>
+          '@ | Set-Content (Join-Path $tDir 'copytest.csproj')
+            @'
+          using System;
+          using SoftWx.Match;
+          Span<char> buf = stackalloc char[64];
+          if ("  Jos� O'Brien-Mu�oz  ".NormalizeString() != "jose obrien munoz"
+              || "J0hn 10pez".NormalizeString(digitHandling: DigitHandling.CommonTypos) != "john lopez"
+              || !Transform.TryNormalizeString("St. John".AsSpan(), buf, out int nNorm)
+              || !buf.Slice(0, nNorm).SequenceEqual("st john".AsSpan())
+              || "abd al rahman".StandardizeName() != "abdul rahman"
+              || "van dyke".StandardizeName(isFamilyName: true) != "vandyke"
+              || !Transform.TryStandardizeName("de la cruz".AsSpan(), buf, out int nStd)
+              || !buf.Slice(0, nStd).SequenceEqual("delacruz".AsSpan())
+              || "ashleigh".SimplifiedWord() != "ashly"
+              || "schneider".AsSpan().SimplifiedWord() != "shnider"
+              || !Transform.TrySimplifiedWord("allen".AsSpan(), buf, out int nSimp)
+              || !buf.Slice(0, nSimp).SequenceEqual("alen".AsSpan())) {
+              throw new InvalidOperationException("Transform standalone copy check failed.");
+          }
+          Console.WriteLine("Transform standalone copy check passed.");
+          '@ | Set-Content (Join-Path $tDir 'Program.cs')
+            dotnet run --project (Join-Path $tDir 'copytest.csproj') -c Release
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+            $tNsDir = Join-Path $root 'Transform-ns20'
+            New-Item -ItemType Directory -Path $tNsDir -Force | Out-Null
+            Copy-Item "SoftWx.Match/Transform.cs", "SoftWx.Match/SpanShim.cs" $tNsDir
+            @'
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <TargetFramework>netstandard2.0</TargetFramework>
+              <LangVersion>latest</LangVersion>
+              <Nullable>enable</Nullable>
+              <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+            </PropertyGroup>
+          </Project>
+          '@ | Set-Content (Join-Path $tNsDir 'copytest-ns20.csproj')
+            dotnet build (Join-Path $tNsDir 'copytest-ns20.csproj') -c Release
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } finally {
             Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
           }

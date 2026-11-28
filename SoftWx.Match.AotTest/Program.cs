@@ -58,6 +58,53 @@ namespace SoftWx.Match.AotTest {
                 // expected
             }
 
+            // Transform.SimplifiedWord (string, span, TrySimplifiedWord, oversized ArrayPool path)
+            AssertEqualString("ashly", Transform.SimplifiedWord("ashleigh"), "Transform.SimplifiedWord string");
+            AssertEqualString("shnider", "schneider".SimplifiedWord(), "Transform.SimplifiedWord extension");
+            AssertEqualString("alen", "allen smith".AsSpan(0, 5).SimplifiedWord(), "Transform.SimplifiedWord span");
+            AssertEqualString(null, Transform.SimplifiedWord((string?)null), "Transform.SimplifiedWord null");
+            AssertEqualString(string.Empty, Transform.SimplifiedWord(string.Empty), "Transform.SimplifiedWord empty");
+            Span<char> simplifiedBuf = stackalloc char[32];
+            if (!Transform.TrySimplifiedWord("jacqueline".AsSpan(), simplifiedBuf, out int simplifiedLen)
+                || !simplifiedBuf.Slice(0, simplifiedLen).SequenceEqual("jaceline".AsSpan())) {
+                throw new InvalidOperationException("Transform.TrySimplifiedWord failed.");
+            }
+            string longSimplifiedWord = "sch" + new string('b', 300) + "eigh";
+            AssertEqualString("shby", longSimplifiedWord.SimplifiedWord(), "Transform.SimplifiedWord oversized");
+
+            // Transform.NormalizeString (ASCII, Unicode FormD/FormC, DigitHandling, span, TryNormalizeString, oversized)
+            AssertEqualString("jose obrien munoz", Transform.NormalizeString("  José O'Brien-Muñoz  "), "Transform.NormalizeString Unicode");
+            AssertEqualString("weiss lukasz soren", "Weiß; Łukasz^Søren".NormalizeString(), "Transform.NormalizeString non-decomposable");
+            AssertEqualString("123 oak st apt 4b", "123 Oak St., Apt #4B".NormalizeString(), "Transform.NormalizeString Keep digits");
+            AssertEqualString("john lopez", "J0hn 10pez 99".NormalizeString(digitHandling: DigitHandling.CommonTypos), "Transform.NormalizeString CommonTypos");
+            AssertEqualString("josé muñoz", "Jose\u0301 Mun\u0303oz".NormalizeString(foldToEnglishChars: false), "Transform.NormalizeString preserve Unicode");
+            AssertEqualString(null, Transform.NormalizeString((string?)null), "Transform.NormalizeString null");
+            AssertEqualString(string.Empty, Transform.NormalizeString(string.Empty), "Transform.NormalizeString empty");
+            Span<char> normBuf = stackalloc char[64];
+            if (!Transform.TryNormalizeString("  St. John O'Brien  ".AsSpan(), normBuf, out int normLen)
+                || !normBuf.Slice(0, normLen).SequenceEqual("st john obrien".AsSpan())) {
+                throw new InvalidOperationException("Transform.TryNormalizeString failed.");
+            }
+            string longNorm = "  " + new string('A', 300) + "  ";
+            AssertEqualString(new string('a', 300), longNorm.NormalizeString(), "Transform.NormalizeString oversized");
+
+            // Transform.StandardizeName (Arabic abd, van der, de la, isFamilyName, span, TryStandardizeName, oversized)
+            AssertEqualString("abdul rahman", Transform.StandardizeName("abd al rahman"), "Transform.StandardizeName abd al");
+            AssertEqualString("abdul rahman", "abdurrahman".StandardizeName(), "Transform.StandardizeName sun-letter");
+            AssertEqualString("vanderpool", "van der pool".StandardizeName(), "Transform.StandardizeName van der");
+            AssertEqualString("delacruz", "de la cruz".StandardizeName(), "Transform.StandardizeName de la");
+            AssertEqualString("van william", "van william".StandardizeName(isFamilyName: false), "Transform.StandardizeName safe given");
+            AssertEqualString("vandyke", "van dyke".StandardizeName(isFamilyName: true), "Transform.StandardizeName surname particle");
+            AssertEqualString(null, Transform.StandardizeName((string?)null), "Transform.StandardizeName null");
+            AssertEqualString(string.Empty, Transform.StandardizeName(string.Empty), "Transform.StandardizeName empty");
+            Span<char> stdBuf = stackalloc char[64];
+            if (!Transform.TryStandardizeName("abdelaziz".AsSpan(), stdBuf, out int stdLen)
+                || !stdBuf.Slice(0, stdLen).SequenceEqual("abdul aziz".AsSpan())) {
+                throw new InvalidOperationException("Transform.TryStandardizeName failed.");
+            }
+            string longStd = "abdelrahman " + new string('a', 300);
+            AssertEqualString("abdul rahman " + new string('a', 300), longStd.StandardizeName(), "Transform.StandardizeName oversized");
+
             Console.WriteLine("NativeAOT smoke test passed.");
             return 0;
         }
@@ -85,6 +132,12 @@ namespace SoftWx.Match.AotTest {
         private static void AssertEqual(double expected, double actual, string label) {
             if (Math.Abs(expected - actual) > 1e-12) {
                 throw new InvalidOperationException($"{label}: expected {expected}, got {actual}.");
+            }
+        }
+
+        private static void AssertEqualString(string? expected, string? actual, string label) {
+            if (!string.Equals(expected, actual, StringComparison.Ordinal)) {
+                throw new InvalidOperationException($"{label}: expected '{expected}', got '{actual}'.");
             }
         }
     }

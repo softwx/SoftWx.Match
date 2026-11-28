@@ -17,6 +17,7 @@ dotnet add package SoftWx.Match
 SoftWx.Match has no external dependencies, and minimal internal dependencies. Each source file carries its MIT license so you can copy only the files you need directly into your project:
 
 - **`.NET 8+` (single algorithm — instance + static `Distance`/`Similarity` methods):** copy `Levenshtein.cs` (or `DamerauOSA.cs`) and `Helpers.cs`. If you don't need the interfaces, remove `: IDistance, ISimilarity` from the class declaration; otherwise also copy `IDistance.cs` and `ISimilarity.cs`.
+- **`.NET 8+` (`Transform` — `NormalizeString`, `StandardizeName`, `SimplifiedWord`):** copy `Transform.cs` alone (zero internal dependencies).
 - **`.NET Standard 2.0` / older frameworks:** also include `SpanShim.cs`.
 
 ## Overview
@@ -120,6 +121,88 @@ sim = ed.Similarity("fred flintstone".AsSpan(5), "flintsotne".AsSpan()); // 0.9 
 sim = Similarity.DamerauOSA("flintstone", "flintsotne");  // 0.9
 sim = Similarity.DamerauOSA("flintstone", "hanson", 0.75); // -1
 sim = Similarity.DamerauOSA("fred flintstone".AsSpan(5), "flintsotne".AsSpan(), 0.75); // 0.9 (.NET 8+)
+```
+
+## Transform
+
+Static and extension methods on `Transform` prepare and simplify strings and words for fuzzy matching without requiring instance state.
+
+### NormalizeString
+
+Normalizes strings — useful broadly across general text, addresses, and person names, and as preprocessing before `SimplifiedWord`, `Levenshtein`, or `DamerauOSA`.
+
+- **`foldToEnglishChars`** (default `true`): strips diacritics (Unicode Form D) and folds non-decomposable Latin letters (`ß→ss`, `æ→ae`, `œ→oe`, `ø→o`, `ł→l`, `đ/ð→d`, `þ→th`, `ı→i`) and typographic ligatures to ASCII `a`–`z` (dropping non-Latin letters). When `false`, preserves all NFC-normalized, invariantly lowercased Unicode letters.
+- **`digitHandling`** (default `DigitHandling.Keep`): controls ASCII digits `0`–`9` (`Keep`, `Remove`, `CommonTypos` [`0→o`, `1→l`, remove others], or `AllToLetters` [`0→o, 1→l, 2→z, 3→e, 4→a, 5→s, 6→g, 7→t, 8→b, 9→g`]).
+- **Punctuation & whitespace:** whitespace, control characters, and word-separating punctuation (`.`, `-`, `–`, `—`, `/`, `\`, `;`, `|`, `^`, `,`, brackets, etc.) collapse to a single ASCII space; apostrophes, quotation marks, and remaining non-letter characters are deleted without inserting a space (`"O'Brien"` → `"obrien"`); leading and trailing spaces are trimmed.
+
+```csharp
+using SoftWx.Match;
+
+// General / address normalization (keeps digits by default)
+string? norm = "123 Oak St., Apt #4B".NormalizeString();                   // "123 oak st apt 4b"
+norm = "  José O'Brien-Muñoz  ".NormalizeString();                         // "jose obrien munoz"
+
+// Person-name typo folding for digits (0->o, 1->l, drop others)
+norm = "J0hn 10pez 99".NormalizeString(digitHandling: DigitHandling.CommonTypos); // "john lopez"
+
+// Preserve Unicode letters (NFC + invariant lowercase) for non-English edit distance
+norm = "Jose\u0301 Mun\u0303oz".NormalizeString(foldToEnglishChars: false); // "josé muñoz"
+
+// .NET 8+ zero-allocation span writer (zero heap allocations for ASCII inputs)
+Span<char> normBuf = stackalloc char[64];
+if (Transform.TryNormalizeString("  St. John O'Brien  ".AsSpan(), normBuf, out int nLen)) {
+    ReadOnlySpan<char> normalized = normBuf.Slice(0, nLen);                // "st john obrien"
+}
+```
+
+### StandardizeName
+
+Standardizes multi-word and compound person-name prefix variants on pre-normalized lowercase space-separated ASCII text (typically output of `NormalizeString`). Like `SimplifiedWord`, it is primarily intended for person names (tuned for English-language data entry, while also working well for non-English names such as Hispanic and transliterated Arabic names entered by English speakers), though it may be applicable to other domains.
+
+- **Arabic theophoric `abd` prefixes:** consolidates separated and concatenated variants (`"abd al rahman"`, `"abdelrahman"`, `"abdurrahman"`, `"abdirahman"`) into canonical `"abdul <name>"` so the distinctive second name stands on its own, while keeping the `abdullah` family as a single word and leaving non-theophoric names (`"abdiel"`, `"abdias"`) untouched.
+- **Unambiguous multi-word particles:** joins `"van der"`, `"van den"`, `"van de"`, `"von der"`, `"de la"`, `"de los"`, `"de las"`, `"mc"`, and `"st"` to the following word (`"van der pool"` → `"vanderpool"`, `"de la cruz"` → `"delacruz"`, `"mc donald"` → `"mcdonald"`).
+- **`isFamilyName`** (default `false`): when `true`, also joins surname-only particles (`van`, `von`, `de`, `del`, `da`, `di`, `du`, `la`, `le`, `al`, `el`, `san`, `santa`, `mac`, `dela`, `delos`, `delas`, `della`) to the immediately following word (`"van dyke"` → `"vandyke"`, `"de leon"` → `"deleon"`, `"dela cruz"` → `"delacruz"`). Keep `false` for given names or full names so names like `"van william"` or `"van morrison"` stay separate.
+
+```csharp
+using SoftWx.Match;
+
+// Arabic theophoric normalization (given or family names)
+string? std = "abd al rahman".StandardizeName();                    // "abdul rahman"
+std = "abdurrahman".StandardizeName();                              // "abdul rahman"
+std = "abd el lah".StandardizeName();                               // "abdullah"
+
+// Multi-word particles (safe by default) & surname-only particles (isFamilyName: true)
+std = "van der pool".StandardizeName();                             // "vanderpool"
+std = "de la cruz".StandardizeName();                               // "delacruz"
+std = "van william".StandardizeName();                              // "van william"
+std = "van dyke".StandardizeName(isFamilyName: true);               // "vandyke"
+
+// .NET 8+ zero-allocation span writer
+Span<char> stdBuf = stackalloc char[64];
+if (Transform.TryStandardizeName("abdelaziz".AsSpan(), stdBuf, out int sLen)) {
+    ReadOnlySpan<char> standardized = stdBuf.Slice(0, sLen);        // "abdul aziz"
+}
+```
+
+### SimplifiedWord
+
+Produces a high-precision, pseudo-phonetic simplified form of a single pre-normalized lowercase ASCII word (`a`–`z`) to collapse spelling variants into cohesive buckets while keeping distinct words separate (e.g., `"ashley"` and `"ashleigh"` both become `"ashly"`, `"schneider"` and `"schnider"` both become `"shnider"`, while `"carl"` and `"carol"` stay distinct as `"carl"` and `"carel"`). It is primarily intended for person names, though it may be applicable to other domains. The rules are tuned for English-language data entry, while also working well for non-English names (such as Hispanic and transliterated Arabic names) in the context of English-speaker data entry.
+
+```csharp
+using SoftWx.Match;
+
+// Thread-safe static and extension methods
+string? key = Transform.SimplifiedWord("ashleigh");         // "ashly"
+key = "schneider".SimplifiedWord();                         // "shnider"
+
+// .NET 8+ ReadOnlySpan<char> overload (avoids substring allocation)
+key = "allen smith".AsSpan(0, 5).SimplifiedWord();          // "alen"
+
+// .NET 8+ zero-allocation span writer for high-throughput indexing
+Span<char> buffer = stackalloc char[64];
+if (Transform.TrySimplifiedWord("jacqueline".AsSpan(), buffer, out int written)) {
+    ReadOnlySpan<char> simplified = buffer.Slice(0, written); // "jaceline"
+}
 ```
 
 ## Benchmarks

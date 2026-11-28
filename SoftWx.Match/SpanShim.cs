@@ -133,9 +133,78 @@ namespace SoftWx.Match {
         }
     }
 
+    // Lightweight netstandard2.0 stand-in for System.Span<char> backed by a char[] starting at index 0.
+    // On .NET 8+, CharBuffer is a per-file using alias for System.Span<char> (zero overhead).
+    internal readonly struct CharBuffer {
+        private readonly char[] array;
+
+        public int Length {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private CharBuffer(char[] array, int length) {
+            this.array = array;
+            this.Length = length;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static implicit operator CharBuffer(char[] array) => new CharBuffer(array, array.Length);
+
+        public char this[int index] {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get => this.array[index];
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            set => this.array[index] = value;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public CharBuffer Slice(int start, int length) {
+            if (start != 0) ThrowInvalidSliceStart(start);
+#if DEBUG
+            if ((uint)length > (uint)this.Length) throw new ArgumentOutOfRangeException(nameof(length));
+#endif
+            return new CharBuffer(this.array, length);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool SequenceEqual(CharSpan other) {
+            int len = this.Length;
+            if (len != other.Length) return false;
+            char[] buf = this.array;
+            for (int i = 0; i < len; i++) {
+                if (buf[i] != other[i]) return false;
+            }
+            return true;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public override string ToString() {
+            return (this.Length == 0) ? string.Empty : new string(this.array, 0, this.Length);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ThrowInvalidSliceStart(int start) {
+            throw new ArgumentOutOfRangeException(nameof(start), start, "CharBuffer shim only supports slicing from index 0.");
+        }
+    }
+
     internal static class SpanShimExtensions {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static CharSpan AsSpan(this string value) => new CharSpan(value);
+    }
+}
+
+namespace System.Diagnostics.CodeAnalysis {
+    // Minimal netstandard2.0 polyfill so nullable annotations compile cleanly without per-method #if directives.
+    [AttributeUsage(AttributeTargets.Parameter | AttributeTargets.Property | AttributeTargets.ReturnValue, AllowMultiple = true, Inherited = false)]
+    internal sealed class NotNullIfNotNullAttribute : Attribute {
+        public NotNullIfNotNullAttribute(string parameterName) {
+            this.ParameterName = parameterName;
+        }
+
+        public string ParameterName { get; }
     }
 }
 #endif

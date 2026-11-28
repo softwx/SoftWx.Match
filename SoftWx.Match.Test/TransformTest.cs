@@ -1,0 +1,831 @@
+// Copyright © 2015-2026 Steve Hatchett
+// SPDX-License-Identifier: MIT
+// Released under the MIT License the text of which appears at the end of this file.
+// <authors> Steve Hatchett
+
+using System;
+using System.Threading.Tasks;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace SoftWx.Match.Test {
+    [TestClass]
+    public class TransformTest {
+        [TestMethod]
+        public void SimplifiedWordShouldHandleNullEmptyAndShortInputs() {
+            Assert.IsNull(Transform.SimplifiedWord((string?)null));
+            Assert.AreEqual(string.Empty, Transform.SimplifiedWord(string.Empty));
+            Assert.AreEqual("a", "a".SimplifiedWord());
+            Assert.AreEqual("al", "al".SimplifiedWord());
+            Assert.AreEqual("lee", "lee".SimplifiedWord());
+            Assert.AreEqual("ben", "ben".SimplifiedWord());
+            Assert.AreEqual("sam", "sam".SimplifiedWord());
+            Assert.AreEqual("sim", "cim".SimplifiedWord());
+            Assert.AreEqual("cim", "kim".SimplifiedWord());
+        }
+
+        [TestMethod]
+        public void SimplifiedWordShouldReturnSameStringInstanceWhenUnchanged() {
+            string[] unchanged = ["sara", "eric", "paul", "rose", "james", "nicole", "lisa", "maria", "mary"];
+            foreach (string word in unchanged) {
+                string? result = word.SimplifiedWord();
+                Assert.AreSame(word, result, $"Expected unchanged instance for '{word}'");
+            }
+        }
+
+        [TestMethod]
+        public void SimplifiedWordShouldPassThroughNonLowercaseAsciiCharactersSafely() {
+            Assert.AreEqual("12345", "12345".SimplifiedWord());
+            Assert.AreEqual("o'brien", "o'brien".SimplifiedWord());
+            Assert.AreEqual("a-b", "a-b".SimplifiedWord());
+            Assert.AreEqual("ABC", "ABC".SimplifiedWord());
+        }
+
+        [TestMethod]
+        [DataRow("jacqueline", "jackeline")]
+        [DataRow("jacquelyn", "jackelyn")]
+        [DataRow("catherine", "katherine")]
+        [DataRow("michelle", "michele")]
+        [DataRow("nicholas", "nicolas")]
+        [DataRow("nicholas", "nickolas")]
+        [DataRow("christopher", "kristopher")]
+        [DataRow("christina", "kristina")]
+        [DataRow("mackenzie", "mckenzie")]
+        [DataRow("mackenzie", "makenzie")]
+        [DataRow("stephanie", "stefanie")]
+        [DataRow("tiffany", "tiffani")]
+        [DataRow("sydney", "sidney")]
+        [DataRow("francis", "frances")]
+        [DataRow("danny", "dani")]
+        [DataRow("sarah", "sara")]
+        [DataRow("jonathan", "johnathan")]
+        [DataRow("joanna", "johanna")]
+        [DataRow("philip", "phillip")]
+        [DataRow("matthew", "mathew")]
+        [DataRow("gonzalez", "gonzales")]
+        [DataRow("larson", "larsen")]
+        [DataRow("olson", "olsen")]
+        [DataRow("hansen", "hanson")]
+        [DataRow("connor", "conner")]
+        [DataRow("dylan", "dillon")]
+        [DataRow("tyler", "tylor")]
+        [DataRow("schmidt", "schmit")]
+        [DataRow("moore", "mure")]
+        [DataRow("louis", "luis")]
+        [DataRow("ricci", "ricky")]
+        [DataRow("green", "greene")]
+        [DataRow("sweet", "sweete")]
+        public void SimplifiedWordShouldMergeBaselineCohesiveVariants(string word1, string word2) {
+            Assert.AreEqual(word1.SimplifiedWord(), word2.SimplifiedWord(), $"Expected '{word1}' and '{word2}' to share a bucket");
+        }
+
+        [TestMethod]
+        // ae -> ai
+        [DataRow("shay", "shae")]
+        [DataRow("mikayla", "mikaela")]
+        [DataRow("brayden", "braeden")]
+        [DataRow("kaylynn", "kaelyn")]
+        [DataRow("jayden", "jaeden")]
+        [DataRow("taylor", "taelor")]
+        [DataRow("renae", "renay")]
+        [DataRow("janae", "janay")]
+        [DataRow("mcrae", "mccray")]
+        // sch -> sh
+        [DataRow("fisher", "fischer")]
+        [DataRow("shaffer", "schafer")]
+        [DataRow("shell", "schell")]
+        [DataRow("schultz", "shults")]
+        [DataRow("bush", "busch")]
+        [DataRow("scherer", "sherer")]
+        [DataRow("bischoff", "bishoff")]
+        // eigh / iegh
+        [DataRow("ashley", "ashleigh")]
+        [DataRow("kaylee", "kayleigh")]
+        [DataRow("riley", "ryleigh")]
+        [DataRow("kylie", "kyleigh")]
+        [DataRow("haley", "haleigh")]
+        [DataRow("hailey", "hayleigh")]
+        [DataRow("raleigh", "raley")]
+        [DataRow("bailey", "bayleigh")]
+        [DataRow("peyton", "peighton")]
+        // ei -> ie (post-ending)
+        [DataRow("nielsen", "neilson")]
+        [DataRow("kiera", "keira")]
+        [DataRow("reilly", "rieley")]
+        [DataRow("dietz", "deitz")]
+        [DataRow("kiefer", "keifer")]
+        [DataRow("neil", "niel")]
+        [DataRow("keith", "kieth")]
+        [DataRow("sierra", "seirra")]
+        [DataRow("ziegler", "zeigler")]
+        [DataRow("kiersten", "keirsten")]
+        // [ln]t[sz] -> [ln]s
+        [DataRow("kunz", "kuntz")]
+        [DataRow("clements", "clemens")]
+        [DataRow("schultz", "schulz")]
+        [DataRow("lenz", "lentz")]
+        [DataRow("lorenz", "lorentz")]
+        [DataRow("heinz", "heintz")]
+        // initial ge -> je (except gei-)
+        [DataRow("jerry", "gerry")]
+        [DataRow("gerald", "jerald")]
+        [DataRow("gene", "jene")]
+        [DataRow("jenna", "gena")]
+        [DataRow("gentry", "jentry")]
+        [DataRow("gemma", "jemma")]
+        [DataRow("geisler", "giesler")]
+        // unified unstressed final-syllable vowel -> 'e' (incl. 4-letter V-C-V-[rnl])
+        [DataRow("allen", "alan")]
+        [DataRow("allen", "allan")]
+        [DataRow("allen", "allyn")]
+        [DataRow("ellen", "ellyn")]
+        [DataRow("evan", "evin")]
+        [DataRow("erin", "eryn")]
+        [DataRow("emily", "emmalee")]
+        [DataRow("rachel", "rachael")]
+        [DataRow("derek", "derrick")]
+        [DataRow("mccormick", "mccormack")]
+        [DataRow("warnock", "warnick")]
+        [DataRow("malik", "malek")]
+        [DataRow("tariq", "tarek")]
+        [DataRow("jared", "jarod")]
+        [DataRow("mohammed", "mohammad")]
+        [DataRow("kennedy", "kenadee")]
+        [DataRow("cassidy", "casady")]
+        [DataRow("khalid", "khaled")]
+        [DataRow("jeremy", "jeramy")]
+        [DataRow("hyrum", "hiram")]
+        [DataRow("tatum", "tatom")]
+        [DataRow("marcum", "markham")]
+        [DataRow("latham", "lathim")]
+        [DataRow("parrott", "parrett")]
+        [DataRow("barrett", "barrott")]
+        [DataRow("caleb", "kalob")]
+        [DataRow("jacob", "jakeb")]
+        [DataRow("jessup", "jessop")]
+        [DataRow("dunlap", "dunlop")]
+        [DataRow("yusuf", "yousef")]
+        [DataRow("shurtliff", "shurtleff")]
+        // syllabic -Cle -> -Cel
+        [DataRow("crystal", "krystle")]
+        [DataRow("castle", "casteel")]
+        [DataRow("whittle", "wittell")]
+        [DataRow("chappell", "chapple")]
+        [DataRow("engle", "engel")]
+        [DataRow("kimball", "kimble")]
+        [DataRow("nagel", "nagle")]
+        [DataRow("randall", "randle")]
+        [DataRow("kendall", "kendle")]
+        [DataRow("mabel", "mable")]
+        // final -oe -> -o
+        [DataRow("munro", "munroe")]
+        [DataRow("roscoe", "rosco")]
+        [DataRow("renfro", "renfroe")]
+        [DataRow("buffaloe", "buffalo")]
+        // ied -> id (len >= 5)
+        [DataRow("schneider", "schnider")]
+        [DataRow("hyde", "heide")]
+        [DataRow("fidler", "fiedler")]
+        [DataRow("bryden", "breyden")]
+        [DataRow("heider", "hyder")]
+        [DataRow("widner", "weidner")]
+        // Short-word -ey/-ei preserved when outLen <= 3
+        [DataRow("rey", "reigh")]
+        [DataRow("hei", "hey")]
+        // Short-word initial z/x preserved when outLen <= 3 (internal z-variants still merge)
+        [DataRow("zhu", "zhou")]
+        [DataRow("zack", "zakk")]
+        [DataRow("zook", "zuck")]
+        public void SimplifiedWordShouldMergeImprovedCohesiveVariants(string word1, string word2) {
+            Assert.AreEqual(word1.SimplifiedWord(), word2.SimplifiedWord(), $"Expected '{word1}' and '{word2}' to share a bucket");
+        }
+
+        [TestMethod]
+        // Fixed baseline over-merges
+        [DataRow("carl", "carol")]
+        [DataRow("brian", "bryn")]
+        [DataRow("corn", "corrin")]
+        [DataRow("fern", "ferrin")]
+        [DataRow("born", "boren")]
+        [DataRow("orion", "orrin")]
+        [DataRow("callahan", "callen")]
+        [DataRow("abraham", "abram")]
+        [DataRow("mahan", "mann")]
+        [DataRow("ingraham", "ingram")]
+        [DataRow("shanahan", "shannon")]
+        [DataRow("sahara", "sarah")]
+        [DataRow("kelleher", "keller")]
+        [DataRow("graham", "gram")]
+        [DataRow("schell", "scholl")]
+        // Distinct names that must remain separate
+        [DataRow("katie", "kathy")]
+        [DataRow("ruth", "root")]
+        [DataRow("shaffer", "shaver")]
+        [DataRow("witt", "wight")]
+        [DataRow("bright", "britt")]
+        [DataRow("christine", "kristen")]
+        [DataRow("christine", "christian")]
+        [DataRow("jones", "jonas")]
+        [DataRow("gill", "jill")]
+        [DataRow("leigh", "lehi")]
+        [DataRow("barber", "barbre")]
+        [DataRow("michael", "michelle")]
+        [DataRow("michael", "mitchell")]
+        [DataRow("kyle", "kiel")]
+        [DataRow("allen", "ellen")]
+        // Short 3-letter -ye vs -ey kept separate (ei -> ie guarded by outLen > 3)
+        [DataRow("dye", "dey")]
+        [DataRow("nye", "ney")]
+        [DataRow("rye", "rey")]
+        [DataRow("liegh", "ley")]
+        // Short-output initial z/x kept separate from s (outLen <= 3)
+        [DataRow("sam", "zahm")]
+        [DataRow("san", "zahn")]
+        [DataRow("su", "xu")]
+        [DataRow("zhu", "shu")]
+        [DataRow("see", "zee")]
+        [DataRow("zoe", "soe")]
+        public void SimplifiedWordShouldKeepDistinctWordsSeparate(string word1, string word2) {
+            Assert.AreNotEqual(word1.SimplifiedWord(), word2.SimplifiedWord(), $"Expected '{word1}' and '{word2}' to stay separate");
+        }
+
+        [TestMethod]
+        public void SimplifiedWordShouldProduceExpectedKeysForRepresentativeWords() {
+            Assert.AreEqual("alen", "allen".SimplifiedWord());
+            Assert.AreEqual("carel", "carol".SimplifiedWord());
+            Assert.AreEqual("carl", "carl".SimplifiedWord());
+            Assert.AreEqual("brien", "brian".SimplifiedWord());
+            Assert.AreEqual("brin", "bryn".SimplifiedWord());
+            Assert.AreEqual("michel", "michael".SimplifiedWord());
+            Assert.AreEqual("micel", "mikael".SimplifiedWord());
+            Assert.AreEqual("mishel", "michelle".SimplifiedWord());
+            Assert.AreEqual("cristel", "crystal".SimplifiedWord());
+            Assert.AreEqual("ashly", "ashleigh".SimplifiedWord());
+            Assert.AreEqual("shnider", "schneider".SimplifiedWord());
+            Assert.AreEqual("calahen", "callahan".SimplifiedWord());
+            Assert.AreEqual("abrahem", "abraham".SimplifiedWord());
+            Assert.AreEqual("fransus", "francis".SimplifiedWord());
+            Assert.AreEqual("fransus", "frances".SimplifiedWord());
+            Assert.AreEqual("alecsander", "alexander".SimplifiedWord());
+            Assert.AreEqual("jaceline", "jacqueline".SimplifiedWord());
+            Assert.AreEqual("saver", "xavier".SimplifiedWord());
+            Assert.AreEqual("giesler", "geisler".SimplifiedWord());
+            Assert.AreEqual("giesler", "giesler".SimplifiedWord());
+            Assert.AreEqual("strud", "stroud".SimplifiedWord());
+        }
+
+        [TestMethod]
+        public void SimplifiedWordShouldHandleLongAndExpandingInputsViaArrayPool() {
+            // Exceeds StackAllocCharLimit (256)
+            string longWord = "sch" + new string('b', 300) + "eigh";
+            string? simplified = longWord.SimplifiedWord();
+            Assert.AreEqual("shby", simplified);
+
+            // Worst-case expansion: alternating "ax" expands each 'x' to "cs" (1.5x length)
+            char[] alt = new char[300];
+            for (int i = 0; i < alt.Length; i++) {
+                alt[i] = (i % 2 == 0) ? 'a' : 'x';
+            }
+            string expanding = new string(alt);
+            string? expandedResult = expanding.SimplifiedWord();
+            Assert.IsNotNull(expandedResult);
+            Assert.IsTrue(expandedResult!.Length > expanding.Length);
+            Assert.IsTrue(expandedResult.StartsWith("acsacs", StringComparison.Ordinal));
+        }
+
+#if !TEST_NETSTANDARD
+        [TestMethod]
+        public void SimplifiedWordSpanAndTryOverloadsShouldMatchStringOverload() {
+            string[] words = [
+                "", "a", "al", "lee", "carl", "carol", "allen", "alan", "ashleigh", "michael",
+                "mikael", "jacqueline", "schneider", "chapple", "munroe", "geisler", "callahan",
+                "alexander", "xavier", "schultz", "nielsen", "mohammed", "kennedy"
+            ];
+
+            Span<char> buf = stackalloc char[64];
+            Span<char> sliceBuf = stackalloc char[64];
+            foreach (string w in words) {
+                string expected = w.SimplifiedWord()!;
+                string fromSpan = w.AsSpan().SimplifiedWord();
+                Assert.AreEqual(expected, fromSpan, $"Span mismatch for '{w}'");
+
+                bool ok = Transform.TrySimplifiedWord(w.AsSpan(), buf, out int written);
+                Assert.IsTrue(ok, $"TrySimplifiedWord failed for '{w}'");
+                Assert.AreEqual(expected, new string(buf.Slice(0, written)), $"TrySimplifiedWord mismatch for '{w}'");
+
+                // Exact-fit buffer must succeed
+                Span<char> exact = sliceBuf.Slice(0, expected.Length);
+                Assert.IsTrue(Transform.TrySimplifiedWord(w.AsSpan(), exact, out int exactWritten));
+                Assert.AreEqual(expected.Length, exactWritten);
+                Assert.AreEqual(expected, new string(exact));
+
+                // Buffer 1 char too small must return false with charsWritten == 0
+                if (expected.Length > 0) {
+                    Span<char> tooSmall = sliceBuf.Slice(0, expected.Length - 1);
+                    Assert.IsFalse(Transform.TrySimplifiedWord(w.AsSpan(), tooSmall, out int failWritten));
+                    Assert.AreEqual(0, failWritten);
+                }
+            }
+
+            // Slicing a word out of a multi-word string avoids substring allocation
+            ReadOnlySpan<char> fullName = "christopher schneider".AsSpan();
+            Assert.AreEqual("cristofer", fullName.Slice(0, 11).SimplifiedWord());
+            Assert.AreEqual("shnider", fullName.Slice(12).SimplifiedWord());
+
+            // Oversized span (> 256 chars)
+            string longWord = "mc" + new string('b', 280) + "eigh";
+            Assert.AreEqual("macby", longWord.AsSpan().SimplifiedWord());
+            Assert.IsTrue(Transform.TrySimplifiedWord(longWord.AsSpan(), buf, out int longWritten));
+            Assert.AreEqual("macby", new string(buf.Slice(0, longWritten)));
+        }
+#endif
+
+        [TestMethod]
+        public void SimplifiedWordShouldBeThreadSafe() {
+            string[] words = [
+                "jacqueline", "ashleigh", "schneider", "chapple", "callahan",
+                "mackenzie", "alexander", "christopher", "mohammed", "nielsen"
+            ];
+            string[] expected = new string[words.Length];
+            for (int i = 0; i < words.Length; i++) {
+                expected[i] = words[i].SimplifiedWord()!;
+            }
+
+            Parallel.For(0, 2000, iter => {
+                int idx = iter % words.Length;
+                Assert.AreEqual(expected[idx], words[idx].SimplifiedWord());
+#if !TEST_NETSTANDARD
+                Span<char> dst = stackalloc char[32];
+                Assert.IsTrue(Transform.TrySimplifiedWord(words[idx].AsSpan(), dst, out int written));
+                Assert.AreEqual(expected[idx], new string(dst.Slice(0, written)));
+#endif
+            });
+        }
+
+        [TestMethod]
+        public void NormalizeStringShouldHandleNullEmptyAndWhitespaceInputs() {
+            Assert.IsNull(Transform.NormalizeString((string?)null));
+            Assert.AreEqual(string.Empty, Transform.NormalizeString(string.Empty));
+            Assert.AreEqual(string.Empty, "   \t\r\n  ".NormalizeString());
+            Assert.AreEqual(string.Empty, "---...///".NormalizeString());
+            Assert.AreEqual(string.Empty, "'''\"\"\"!!!".NormalizeString());
+        }
+
+        [TestMethod]
+        public void NormalizeStringShouldReturnSameStringInstanceWhenUnchanged() {
+            string[] unchanged = ["john smith", "123 main st", "obrien", "a"];
+            foreach (string text in unchanged) {
+                Assert.AreSame(text, text.NormalizeString(), $"Expected unchanged instance for '{text}'");
+            }
+            string unicode = "josé muñoz";
+            Assert.AreSame(unicode, unicode.NormalizeString(foldToEnglishChars: false));
+        }
+
+        [TestMethod]
+        public void NormalizeStringShouldRejectInvalidDigitHandling() {
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => "abc".NormalizeString(digitHandling: (DigitHandling)99));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Transform.NormalizeString((string?)null, digitHandling: (DigitHandling)(-1)));
+#if !TEST_NETSTANDARD
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => "abc".AsSpan().NormalizeString(digitHandling: (DigitHandling)99));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => {
+                Span<char> dst = stackalloc char[16];
+                Transform.TryNormalizeString("abc".AsSpan(), dst, out _, digitHandling: (DigitHandling)99);
+            });
+#endif
+        }
+
+        [TestMethod]
+        [DataRow("  John   Smith  ", "john smith")]
+        [DataRow("O'Brien", "obrien")]
+        [DataRow("O\u2019Brien", "obrien")]
+        [DataRow("D\u2018Angelo", "dangelo")]
+        [DataRow("John \"Jack\" Smith", "john jack smith")]
+        [DataRow("O\"Brien", "obrien")]
+        [DataRow("Jean-Luc Picard", "jean luc picard")]
+        [DataRow("Jean\u2013Luc\u2014Picard", "jean luc picard")]
+        [DataRow("John\u00A0Smith", "john smith")]
+        [DataRow("St. John", "st john")]
+        [DataRow("St.John", "st john")]
+        [DataRow("J.R. Smith, Jr.", "j r smith jr")]
+        [DataRow("N. Main St.", "n main st")]
+        [DataRow("123 Oak St., Apt #4B", "123 oak st apt 4b")]
+        [DataRow("Smith;Jones\\Brown|White^Black", "smith jones brown white black")]
+        [DataRow("Smith & Jones (LLC) [US] {2026}", "smith jones llc us 2026")]
+        [DataRow("John\0Smith\t\n\v\f\r\u001BJr", "john smith jr")]
+        [DataRow("Hello!World", "helloworld")]
+        [DataRow("Jo\u200Bhn\uFEFFSm\u00ADith", "johnsmith")]
+        [DataRow("Smith\u00B7Jones\u2022Brown", "smith jones brown")]
+        [DataRow("\u00ABJohn\u00BB \u00A1Hola!\u00BF", "john hola")]
+        [DataRow("\uFF2A\uFF4F\uFF48\uFF4E\uFF0C\uFF33\uFF4D\uFF49\uFF54\uFF48", "john smith")]
+        public void NormalizeStringShouldNormalizePunctuationAndWhitespace(string input, string expected) {
+            Assert.AreEqual(expected, input.NormalizeString());
+        }
+
+        [TestMethod]
+        [DataRow("José Muñoz", "jose munoz")]
+        [DataRow("René François", "rene francois")]
+        [DataRow("Müller Schröder", "muller schroder")]
+        [DataRow("Weiß Strauß", "weiss strauss")]
+        [DataRow("WEI\u1E9E", "weiss")]
+        [DataRow("Æther Cœur", "aether coeur")]
+        [DataRow("Søren Kierkegaard", "soren kierkegaard")]
+        [DataRow("Łukasz Paweł", "lukasz pawel")]
+        [DataRow("Đorđe Đặng", "dorde dang")]
+        [DataRow("Þór Guðmundsson", "thor gudmundsson")]
+        [DataRow("İstanbul Dıyarbakır", "istanbul diyarbakir")]
+        [DataRow("e\u0301", "e")]
+        [DataRow("\uFB01le \uFB02ow \uFB03ce \uFB04e \uFB00", "file flow ffice ffle ff")]
+        [DataRow("Иван John", "john")]
+        public void NormalizeStringShouldFoldUnicodeToEnglishChars(string input, string expected) {
+            Assert.AreEqual(expected, input.NormalizeString(foldToEnglishChars: true));
+        }
+
+        [TestMethod]
+        public void NormalizeStringShouldPreserveUnicodeLettersWhenFoldToEnglishCharsIsFalse() {
+            // Precomposed and decomposed accents normalize to identical NFC form
+            string? precomposed = "José Muñoz".NormalizeString(foldToEnglishChars: false);
+            string? decomposed = "Jose\u0301 Mun\u0303oz".NormalizeString(foldToEnglishChars: false);
+            Assert.AreEqual("josé muñoz", precomposed);
+            Assert.AreEqual(precomposed, decomposed);
+
+            // Non-Latin scripts preserved, punctuation and whitespace still normalized
+            Assert.AreEqual("иван петров", "  Иван-Петров  ".NormalizeString(foldToEnglishChars: false));
+            Assert.AreEqual("νίκος", "Νίκος!".NormalizeString(foldToEnglishChars: false));
+            Assert.AreEqual("müller weiß", "Müller; Weiß".NormalizeString(foldToEnglishChars: false));
+            Assert.AreEqual("obrien", "O'Brien".NormalizeString(foldToEnglishChars: false));
+            Assert.AreEqual("josé 42", "José #42".NormalizeString(foldToEnglishChars: false, digitHandling: DigitHandling.Keep));
+            Assert.AreEqual("josé", "José #42".NormalizeString(foldToEnglishChars: false, digitHandling: DigitHandling.Remove));
+        }
+
+        [TestMethod]
+        public void NormalizeStringShouldApplyAllDigitHandlingModes() {
+            Assert.AreEqual("123 main st", "123 Main St.".NormalizeString(digitHandling: DigitHandling.Keep));
+            Assert.AreEqual("main st", "123 Main St.".NormalizeString(digitHandling: DigitHandling.Remove));
+            Assert.AreEqual("john", "John 2".NormalizeString(digitHandling: DigitHandling.Remove));
+            Assert.AreEqual("john", "2 John".NormalizeString(digitHandling: DigitHandling.Remove));
+            Assert.AreEqual("john smith", "John 2 Smith".NormalizeString(digitHandling: DigitHandling.Remove));
+
+            // CommonTypos: 0->o, 1->l, other digits deleted
+            Assert.AreEqual("john lopez", "J0hn 10pez".NormalizeString(digitHandling: DigitHandling.CommonTypos));
+            Assert.AreEqual("john smith", "J0hn 23456789 Smith".NormalizeString(digitHandling: DigitHandling.CommonTypos));
+            Assert.AreEqual("william", "Wi11iam".NormalizeString(digitHandling: DigitHandling.CommonTypos));
+
+            // AllToLetters: 0->o, 1->l, 2->z, 3->e, 4->a, 5->s, 6->g, 7->t, 8->b, 9->g
+            Assert.AreEqual("olzeasgtbg", "0123456789".NormalizeString(digitHandling: DigitHandling.AllToLetters));
+            Assert.AreEqual("elizabeth", "31i24837h".NormalizeString(digitHandling: DigitHandling.AllToLetters));
+        }
+
+        [TestMethod]
+        public void NormalizeStringShouldHandleLongAndExpandingInputsViaArrayPool() {
+            // Oversized ASCII (> 256 chars)
+            string longAscii = "  " + new string('A', 300) + "---" + new string('B', 100) + "  ";
+            Assert.AreEqual(new string('a', 300) + " " + new string('b', 100), longAscii.NormalizeString());
+
+            // Oversized expanding ligatures (each U+FB03 -> "ffi", 3x expansion)
+            string ligatures = new string('\uFB03', 100);
+            string? result = ligatures.NormalizeString();
+            Assert.IsNotNull(result);
+            Assert.AreEqual(300, result!.Length);
+            Assert.IsTrue(result.StartsWith("ffiffiffi", StringComparison.Ordinal));
+        }
+
+#if !TEST_NETSTANDARD
+        [TestMethod]
+        public void NormalizeStringSpanAndTryOverloadsShouldMatchStringOverload() {
+            string[] samples = [
+                "", "   ", "O'Brien", "  José-Muñoz, Jr.  ", "Weiß Strauß",
+                "123 Oak St., Apt #4B", "J0hn 10pez 99", "Иван-Петров", "e\u0301", "\uFB03ce"
+            ];
+            DigitHandling[] modes = [
+                DigitHandling.Keep, DigitHandling.Remove, DigitHandling.CommonTypos, DigitHandling.AllToLetters
+            ];
+
+            Span<char> buf = stackalloc char[128];
+            Span<char> sliceBuf = stackalloc char[128];
+            foreach (string s in samples) {
+                foreach (bool fold in new[] { true, false }) {
+                    foreach (DigitHandling mode in modes) {
+                        string expected = s.NormalizeString(fold, mode)!;
+                        string fromSpan = s.AsSpan().NormalizeString(fold, mode);
+                        Assert.AreEqual(expected, fromSpan, $"Span mismatch for '{s}' ({fold}, {mode})");
+
+                        bool ok = Transform.TryNormalizeString(s.AsSpan(), buf, out int written, fold, mode);
+                        Assert.IsTrue(ok);
+                        Assert.AreEqual(expected, new string(buf.Slice(0, written)));
+
+                        // Exact-fit buffer must succeed
+                        Span<char> exact = sliceBuf.Slice(0, expected.Length);
+                        Assert.IsTrue(Transform.TryNormalizeString(s.AsSpan(), exact, out int exactWritten, fold, mode));
+                        Assert.AreEqual(expected.Length, exactWritten);
+                        Assert.AreEqual(expected, new string(exact));
+
+                        // Buffer 1 char too small must fail with charsWritten == 0
+                        if (expected.Length > 0) {
+                            Span<char> tooSmall = sliceBuf.Slice(0, expected.Length - 1);
+                            Assert.IsFalse(Transform.TryNormalizeString(s.AsSpan(), tooSmall, out int failWritten, fold, mode));
+                            Assert.AreEqual(0, failWritten);
+                        }
+                    }
+                }
+            }
+        }
+#endif
+
+        [TestMethod]
+        public void NormalizeStringShouldBeThreadSafe() {
+            string[] samples = [
+                "José O'Brien-Muñoz", "123 Oak St., Apt #4B", "Müller Weiß",
+                "J0hn 10pez", "Łukasz Søren", "St.John;Smith|Jones^Jr."
+            ];
+            string[] expected = new string[samples.Length];
+            for (int i = 0; i < samples.Length; i++) {
+                expected[i] = samples[i].NormalizeString(digitHandling: DigitHandling.CommonTypos)!;
+            }
+
+            Parallel.For(0, 2000, iter => {
+                int idx = iter % samples.Length;
+                Assert.AreEqual(expected[idx], samples[idx].NormalizeString(digitHandling: DigitHandling.CommonTypos));
+#if !TEST_NETSTANDARD
+                Span<char> dst = stackalloc char[64];
+                Assert.IsTrue(Transform.TryNormalizeString(samples[idx].AsSpan(), dst, out int written, digitHandling: DigitHandling.CommonTypos));
+                Assert.AreEqual(expected[idx], new string(dst.Slice(0, written)));
+#endif
+            });
+        }
+
+        [TestMethod]
+        public void StandardizeNameShouldHandleNullEmptyAndUnchangedInputs() {
+            Assert.IsNull(Transform.StandardizeName((string?)null));
+            Assert.AreEqual(string.Empty, Transform.StandardizeName(string.Empty));
+            Assert.AreEqual(string.Empty, "   ".StandardizeName());
+
+            string[] unchanged = ["john smith", "maria garcia", "delaney", "abdiel", "abdi mohamed", "van william"];
+            foreach (string name in unchanged) {
+                Assert.AreSame(name, name.StandardizeName(), $"Expected unchanged instance for '{name}'");
+            }
+        }
+
+        [TestMethod]
+        // Separated "abd" + moon article
+        [DataRow("abd al rahman", "abdul rahman")]
+        [DataRow("abd el rahman", "abdul rahman")]
+        [DataRow("abd ul rahman", "abdul rahman")]
+        [DataRow("abd al aziz", "abdul aziz")]
+        [DataRow("abd el aziz", "abdul aziz")]
+        [DataRow("abd alrahman", "abdul rahman")]
+        [DataRow("abd elaziz", "abdul aziz")]
+        // Standalone & concatenated abdul/abdel/abdal/abdil/abdoul
+        [DataRow("abdul rahman", "abdul rahman")]
+        [DataRow("abdel rahman", "abdul rahman")]
+        [DataRow("abdal rahman", "abdul rahman")]
+        [DataRow("abdoul rahman", "abdul rahman")]
+        [DataRow("abdulrahman", "abdul rahman")]
+        [DataRow("abdelrahman", "abdul rahman")]
+        [DataRow("abdalrahman", "abdul rahman")]
+        [DataRow("abdulaziz", "abdul aziz")]
+        [DataRow("abdelaziz", "abdul aziz")]
+        [DataRow("abdelkarim", "abdul karim")]
+        [DataRow("abdulkadir", "abdul kadir")]
+        [DataRow("abdulwahab", "abdul wahab")]
+        [DataRow("abdulhameed", "abdul hameed")]
+        [DataRow("abdulkareem", "abdul kareem")]
+        [DataRow("abdullatif", "abdul latif")]
+        // Transposition adb -> abd
+        [DataRow("adbulrahman", "abdul rahman")]
+        [DataRow("adbel aziz", "abdul aziz")]
+        [DataRow("adb al rahman", "abdul rahman")]
+        [DataRow("adbullah", "abdullah")]
+        // Sun-letter assimilation & vowel-dropped variants
+        [DataRow("abd ar rahman", "abdul rahman")]
+        [DataRow("abd us samad", "abdul samad")]
+        [DataRow("abd ash shakur", "abdul shakur")]
+        [DataRow("abdur rahman", "abdul rahman")]
+        [DataRow("abdus salam", "abdul salam")]
+        [DataRow("abdush shakur", "abdul shakur")]
+        [DataRow("abdurrahman", "abdul rahman")]
+        [DataRow("abderrahim", "abdul rahim")]
+        [DataRow("abdussalam", "abdul salam")]
+        [DataRow("abdussamad", "abdul samad")]
+        [DataRow("abdunnasir", "abdul nasir")]
+        [DataRow("abduzzahir", "abdul zahir")]
+        [DataRow("abdurahim", "abdul rahim")]
+        [DataRow("abdurhman", "abdul rhman")]
+        [DataRow("abdurehman", "abdul rehman")]
+        [DataRow("abdusalam", "abdul salam")]
+        [DataRow("abdesslam", "abdul slam")]
+        [DataRow("abduction", "abduction")]
+        // East African abdi- compounds (while standalone abdi stays intact)
+        [DataRow("abdirahman", "abdul rahman")]
+        [DataRow("abdikadir", "abdul kadir")]
+        [DataRow("abdisalam", "abdul salam")]
+        [DataRow("abdi mohamed", "abdi mohamed")]
+        // Abdullah family stays one word
+        [DataRow("abdullah", "abdullah")]
+        [DataRow("abdallah", "abdullah")]
+        [DataRow("abdellah", "abdullah")]
+        [DataRow("abd allah", "abdullah")]
+        [DataRow("abd al lah", "abdullah")]
+        [DataRow("abd el lah", "abdullah")]
+        [DataRow("abdul lah", "abdullah")]
+        [DataRow("abdel lah", "abdullah")]
+        [DataRow("abdal lah", "abdullah")]
+        [DataRow("abdulla", "abdulla")]
+        [DataRow("abdalla", "abdulla")]
+        [DataRow("abdullahi", "abdullahi")]
+        [DataRow("abdullaev", "abdullaev")]
+        // Initials & non-theophoric names preserved
+        [DataRow("abdul a", "abdul a")]
+        [DataRow("abdel k", "abdul k")]
+        [DataRow("abd a", "abd a")]
+        [DataRow("abd smith", "abd smith")]
+        [DataRow("abdul anthony", "abdul anthony")]
+        [DataRow("abdiel", "abdiel")]
+        [DataRow("abdias", "abdias")]
+        [DataRow("abderman", "abderman")]
+        [DataRow("abdurahmanov", "abdurahmanov")]
+        public void StandardizeNameShouldHandleArabicAbdVariants(string input, string expected) {
+            Assert.AreEqual(expected, input.StandardizeName());
+            Assert.AreEqual(expected, input.StandardizeName(isFamilyName: true));
+        }
+
+        [TestMethod]
+        // Dutch/German multi-word particles (safe in both modes)
+        [DataRow("van der pool", "vanderpool")]
+        [DataRow("vander pool", "vanderpool")]
+        [DataRow("van derpool", "vanderpool")]
+        [DataRow("vanderpool", "vanderpool")]
+        [DataRow("van den berg", "vandenberg")]
+        [DataRow("vanden berg", "vandenberg")]
+        [DataRow("van denberg", "vandenberg")]
+        [DataRow("van de berg", "vandeberg")]
+        [DataRow("vande berg", "vandeberg")]
+        [DataRow("von der heide", "vonderheide")]
+        [DataRow("vonder heide", "vonderheide")]
+        [DataRow("john van der pool", "john vanderpool")]
+        [DataRow("vander a", "vander a")]
+        // Romance multi-word particles (3-token & de+la* safe in both modes)
+        [DataRow("de la cruz", "delacruz")]
+        [DataRow("de lacruz", "delacruz")]
+        [DataRow("delacruz", "delacruz")]
+        [DataRow("juan de la cruz", "juan delacruz")]
+        [DataRow("de los reyes", "delosreyes")]
+        [DataRow("de losreyes", "delosreyes")]
+        [DataRow("de las casas", "delascasas")]
+        [DataRow("delaney", "delaney")]
+        [DataRow("delano", "delano")]
+        [DataRow("delaware", "delaware")]
+        // Unambiguous mc / st prefixes (safe in both modes)
+        [DataRow("mc donald", "mcdonald")]
+        [DataRow("john mc donald", "john mcdonald")]
+        [DataRow("st john", "stjohn")]
+        [DataRow("mc a", "mc a")]
+        // Ambiguous words stay separate when isFamilyName is false
+        [DataRow("van william", "van william")]
+        [DataRow("van morrison", "van morrison")]
+        [DataRow("delos william", "delos william")]
+        [DataRow("dela marie", "dela marie")]
+        [DataRow("della marie", "della marie")]
+        [DataRow("al anthony", "al anthony")]
+        [DataRow("mac edward", "mac edward")]
+        public void StandardizeNameShouldHandleMultiWordPrefixesSafelyByDefault(string input, string expected) {
+            Assert.AreEqual(expected, input.StandardizeName(isFamilyName: false));
+        }
+
+        [TestMethod]
+        [DataRow("van dyke", "vandyke")]
+        [DataRow("van dyke smith", "vandyke smith")]
+        [DataRow("van horn", "vanhorn")]
+        [DataRow("von trapp", "vontrapp")]
+        [DataRow("de leon", "deleon")]
+        [DataRow("de leon garcia", "deleon garcia")]
+        [DataRow("del rio", "delrio")]
+        [DataRow("dela cruz", "delacruz")]
+        [DataRow("delos reyes", "delosreyes")]
+        [DataRow("delas casas", "delascasas")]
+        [DataRow("della silva", "dellasilva")]
+        [DataRow("da silva", "dasilva")]
+        [DataRow("di caprio", "dicaprio")]
+        [DataRow("du pont", "dupont")]
+        [DataRow("la rosa", "larosa")]
+        [DataRow("le blanc", "leblanc")]
+        [DataRow("al mansoor", "almansoor")]
+        [DataRow("el amin", "elamin")]
+        [DataRow("san martin", "sanmartin")]
+        [DataRow("santa cruz", "santacruz")]
+        [DataRow("mac donald", "macdonald")]
+        [DataRow("van a", "van a")]
+        [DataRow("de la", "dela")]
+        [DataRow("van der", "vander")]
+        public void StandardizeNameShouldJoinSurnameParticlesWhenIsFamilyNameIsTrue(string input, string expected) {
+            Assert.AreEqual(expected, input.StandardizeName(isFamilyName: true));
+        }
+
+        [TestMethod]
+        public void FullPipelineShouldUnifyRealWorldNameVariants() {
+            // NormalizeString -> StandardizeName -> SimplifiedWord per token
+            string? n1 = "Abd Al-Rahman".NormalizeString(digitHandling: DigitHandling.CommonTypos).StandardizeName();
+            string? n2 = "Abdurrahman".NormalizeString(digitHandling: DigitHandling.CommonTypos).StandardizeName();
+            string? n3 = "Abdel-Rahman".NormalizeString(digitHandling: DigitHandling.CommonTypos).StandardizeName();
+            Assert.AreEqual("abdul rahman", n1);
+            Assert.AreEqual(n1, n2);
+            Assert.AreEqual(n1, n3);
+
+            string? s1 = "Mc Donald".NormalizeString().StandardizeName(isFamilyName: true).SimplifiedWord();
+            string? s2 = "MacDonald".NormalizeString().StandardizeName(isFamilyName: true).SimplifiedWord();
+            Assert.AreEqual("macdonald", s1);
+            Assert.AreEqual(s1, s2);
+
+            string? d1 = "De La Cruz".NormalizeString().StandardizeName(isFamilyName: true);
+            string? d2 = "Dela Cruz".NormalizeString().StandardizeName(isFamilyName: true);
+            string? d3 = "DeLaCruz".NormalizeString().StandardizeName(isFamilyName: true);
+            Assert.AreEqual("delacruz", d1);
+            Assert.AreEqual(d1, d2);
+            Assert.AreEqual(d1, d3);
+        }
+
+        [TestMethod]
+        public void StandardizeNameShouldHandleLongInputsViaArrayPool() {
+            string longName = "abdelrahman " + new string('a', 300) + " van der pool";
+            string? result = longName.StandardizeName();
+            Assert.AreEqual("abdul rahman " + new string('a', 300) + " vanderpool", result);
+        }
+
+#if !TEST_NETSTANDARD
+        [TestMethod]
+        public void StandardizeNameSpanAndTryOverloadsShouldMatchStringOverload() {
+            string[] samples = [
+                "", "   ", "john smith", "abd al rahman", "abdelaziz", "abdurrahman", "abdesslam",
+                "abdullahi", "van der pool", "vander pool", "de la cruz", "dela cruz", "van dyke",
+                "mc donald", "st john", "van william"
+            ];
+
+            Span<char> buf = stackalloc char[128];
+            Span<char> sliceBuf = stackalloc char[128];
+            foreach (string s in samples) {
+                foreach (bool isFamily in new[] { false, true }) {
+                    string expected = s.StandardizeName(isFamily)!;
+                    string fromSpan = s.AsSpan().StandardizeName(isFamily);
+                    Assert.AreEqual(expected, fromSpan, $"Span mismatch for '{s}' ({isFamily})");
+
+                    bool ok = Transform.TryStandardizeName(s.AsSpan(), buf, out int written, isFamily);
+                    Assert.IsTrue(ok);
+                    Assert.AreEqual(expected, new string(buf.Slice(0, written)));
+
+                    // Exact-fit buffer must succeed
+                    Span<char> exact = sliceBuf.Slice(0, expected.Length);
+                    Assert.IsTrue(Transform.TryStandardizeName(s.AsSpan(), exact, out int exactWritten, isFamily));
+                    Assert.AreEqual(expected.Length, exactWritten);
+                    Assert.AreEqual(expected, new string(exact));
+
+                    // Buffer 1 char too small must fail with charsWritten == 0
+                    if (expected.Length > 0) {
+                        Span<char> tooSmall = sliceBuf.Slice(0, expected.Length - 1);
+                        Assert.IsFalse(Transform.TryStandardizeName(s.AsSpan(), tooSmall, out int failWritten, isFamily));
+                        Assert.AreEqual(0, failWritten);
+                    }
+                }
+            }
+        }
+#endif
+
+        [TestMethod]
+        public void StandardizeNameShouldBeThreadSafe() {
+            string[] samples = [
+                "abd al rahman", "abdelaziz", "abdurrahman", "van der pool",
+                "de la cruz", "van dyke", "dela cruz", "mc donald"
+            ];
+            string[] expected = new string[samples.Length];
+            for (int i = 0; i < samples.Length; i++) {
+                expected[i] = samples[i].StandardizeName(isFamilyName: true)!;
+            }
+
+            Parallel.For(0, 2000, iter => {
+                int idx = iter % samples.Length;
+                Assert.AreEqual(expected[idx], samples[idx].StandardizeName(isFamilyName: true));
+#if !TEST_NETSTANDARD
+                Span<char> dst = stackalloc char[64];
+                Assert.IsTrue(Transform.TryStandardizeName(samples[idx].AsSpan(), dst, out int written, isFamilyName: true));
+                Assert.AreEqual(expected[idx], new string(dst.Slice(0, written)));
+#endif
+            });
+        }
+    }
+}
+/*
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/

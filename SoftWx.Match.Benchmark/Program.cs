@@ -175,6 +175,120 @@ namespace SoftWx.Match.Benchmark {
             return sum;
         }
     }
+
+    [MemoryDiagnoser]
+    public class SimplifiedWordBenchmarks {
+        private readonly string[] sampleWords = [
+            "jacqueline", "ashleigh", "christopher", "schneider",
+            "mackenzie", "alexander", "mohammed", "nielsen",
+            "chappell", "callahan", "stephanie", "brittany",
+            "catherine", "jonathan", "schultz", "sara"
+        ];
+
+        [Benchmark(OperationsPerInvoke = 16)]
+        public int StringOverload() {
+            int sum = 0;
+            for (int i = 0; i < this.sampleWords.Length; i++) {
+                sum += this.sampleWords[i].SimplifiedWord()!.Length;
+            }
+            return sum;
+        }
+
+        [Benchmark(OperationsPerInvoke = 16)]
+        public int SpanOverload() {
+            int sum = 0;
+            for (int i = 0; i < this.sampleWords.Length; i++) {
+                sum += this.sampleWords[i].AsSpan().SimplifiedWord().Length;
+            }
+            return sum;
+        }
+
+        [Benchmark(OperationsPerInvoke = 16)]
+        public int TrySpanZeroAlloc() {
+            Span<char> buffer = stackalloc char[64];
+            int sum = 0;
+            for (int i = 0; i < this.sampleWords.Length; i++) {
+                if (Transform.TrySimplifiedWord(this.sampleWords[i].AsSpan(), buffer, out int written)) {
+                    sum += written;
+                }
+            }
+            return sum;
+        }
+    }
+
+    [MemoryDiagnoser]
+    public class NormalizeStringBenchmarks {
+        private readonly string[] asciiInputs = [
+            "  John O'Brien  ", "123 Oak St., Apt #4B", "Jean-Luc Picard", "St. John, Jr.",
+            "Smith;Jones|Brown", "Robert \"Bob\" Miller", "N. Main St.", "Mary-Anne Watson"
+        ];
+
+        private readonly string[] unicodeInputs = [
+            "  José O’Brien-Muñoz  ", "Müller Schröder", "Weiß Strauß", "Łukasz Paweł",
+            "Søren Kierkegaard", "René François", "Đorđe Đặng", "Þór Guðmundsson"
+        ];
+
+        [Benchmark(OperationsPerInvoke = 8)]
+        public int AsciiString() {
+            int sum = 0;
+            for (int i = 0; i < this.asciiInputs.Length; i++) {
+                sum += this.asciiInputs[i].NormalizeString()!.Length;
+            }
+            return sum;
+        }
+
+        [Benchmark(OperationsPerInvoke = 8)]
+        public int AsciiTrySpanZeroAlloc() {
+            Span<char> buffer = stackalloc char[64];
+            int sum = 0;
+            for (int i = 0; i < this.asciiInputs.Length; i++) {
+                if (Transform.TryNormalizeString(this.asciiInputs[i].AsSpan(), buffer, out int written)) {
+                    sum += written;
+                }
+            }
+            return sum;
+        }
+
+        [Benchmark(OperationsPerInvoke = 8)]
+        public int UnicodeString() {
+            int sum = 0;
+            for (int i = 0; i < this.unicodeInputs.Length; i++) {
+                sum += this.unicodeInputs[i].NormalizeString()!.Length;
+            }
+            return sum;
+        }
+    }
+
+    [MemoryDiagnoser]
+    public class StandardizeNameBenchmarks {
+        private readonly string[] sampleNames = [
+            "abd al rahman", "abdelaziz", "abdurrahman", "abdullah",
+            "van der pool", "de la cruz", "van dyke", "mc donald",
+            "john smith", "maria garcia", "delaney", "abdikadir",
+            "de los reyes", "van den berg", "st john", "abdesslam"
+        ];
+
+        [Benchmark(OperationsPerInvoke = 16)]
+        public int StringOverload() {
+            int sum = 0;
+            for (int i = 0; i < this.sampleNames.Length; i++) {
+                sum += this.sampleNames[i].StandardizeName(isFamilyName: true)!.Length;
+            }
+            return sum;
+        }
+
+        [Benchmark(OperationsPerInvoke = 16)]
+        public int TrySpanZeroAlloc() {
+            Span<char> buffer = stackalloc char[64];
+            int sum = 0;
+            for (int i = 0; i < this.sampleNames.Length; i++) {
+                if (Transform.TryStandardizeName(this.sampleNames[i].AsSpan(), buffer, out int written, isFamilyName: true)) {
+                    sum += written;
+                }
+            }
+            return sum;
+        }
+    }
 }
 /*
 Permission is hereby granted, free of charge, to any person obtaining a copy
