@@ -26,8 +26,8 @@ namespace SoftWx.Match {
     /// distance of 1. The optimized algorithm was described in detail in my post at
     /// https://blog.softwx.net/2014/12/optimizing-levenshtein-algorithm-in-c.html
     /// Also see https://en.wikipedia.org/wiki/Levenshtein_distance for general information.
-    /// The methods in this class are not threadsafe. Use the static versions in the Distance
-    /// and Similarity classes if that is required.</remarks>
+    /// The methods in this class are threadsafe: instances hold no state, so a single instance
+    /// can be shared across threads (for example, registered as a singleton).</remarks>
     public class Levenshtein : IDistance, ISimilarity {
         /// <summary>Create a new instance of Levenshtein.</summary>
         public Levenshtein() { }
@@ -47,7 +47,7 @@ namespace SoftWx.Match {
 
         /// <summary>Compute and return the Levenshtein edit distance between two strings.</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is not threadsafe.</remarks>
+        /// This method is threadsafe.</remarks>
         /// <param name="string1">One of the strings to compare.</param>
         /// <param name="string2">The other string to compare.</param>
         /// <returns>0 if the strings are equivalent, otherwise a positive number whose
@@ -57,7 +57,7 @@ namespace SoftWx.Match {
 
         /// <summary>Compute and return the Levenshtein edit distance between two strings.</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is not threadsafe.</remarks>
+        /// This method is threadsafe.</remarks>
         /// <param name="string1">One of the strings to compare.</param>
         /// <param name="string2">The other string to compare.</param>
         /// <param name="maxDistance">The maximum distance that is of interest.</param>
@@ -74,7 +74,7 @@ namespace SoftWx.Match {
         /// <summary>Return Levenshtein similarity between two strings
         /// (1 - (levenshtein distance / len of longer string)).</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is not threadsafe.</remarks>
+        /// This method is threadsafe.</remarks>
         /// <param name="string1">One of the strings to compare.</param>
         /// <param name="string2">The other string to compare.</param>
         /// <returns>The degree of similarity 0 to 1.0, where 0 represents a lack of any
@@ -88,7 +88,7 @@ namespace SoftWx.Match {
         /// <summary>Return Levenshtein similarity between two strings
         /// (1 - (levenshtein distance / len of longer string)).</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is not threadsafe.</remarks>
+        /// This method is threadsafe.</remarks>
         /// <param name="string1">One of the strings to compare.</param>
         /// <param name="string2">The other string to compare.</param>
         /// <param name="minSimilarity">The minimum similarity that is of interest.</param>
@@ -108,7 +108,7 @@ namespace SoftWx.Match {
 #if NET8_0_OR_GREATER
         /// <summary>Compute and return the Levenshtein edit distance between two character spans.</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is not threadsafe.</remarks>
+        /// This method is threadsafe.</remarks>
         /// <param name="string1">One of the character spans to compare.</param>
         /// <param name="string2">The other character span to compare.</param>
         /// <returns>0 if the spans are equivalent, otherwise a positive number whose
@@ -118,7 +118,7 @@ namespace SoftWx.Match {
 
         /// <summary>Compute and return the Levenshtein edit distance between two character spans.</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is not threadsafe.</remarks>
+        /// This method is threadsafe.</remarks>
         /// <param name="string1">One of the character spans to compare.</param>
         /// <param name="string2">The other character span to compare.</param>
         /// <param name="maxDistance">The maximum distance that is of interest.</param>
@@ -133,7 +133,7 @@ namespace SoftWx.Match {
         /// <summary>Return Levenshtein similarity between two character spans
         /// (1 - (levenshtein distance / len of longer span)).</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is not threadsafe.</remarks>
+        /// This method is threadsafe.</remarks>
         /// <param name="string1">One of the character spans to compare.</param>
         /// <param name="string2">The other character span to compare.</param>
         /// <returns>The degree of similarity 0 to 1.0, where 0 represents a lack of any
@@ -144,7 +144,7 @@ namespace SoftWx.Match {
         /// <summary>Return Levenshtein similarity between two character spans
         /// (1 - (levenshtein distance / len of longer span)).</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is not threadsafe.</remarks>
+        /// This method is threadsafe.</remarks>
         /// <param name="string1">One of the character spans to compare.</param>
         /// <param name="string2">The other character span to compare.</param>
         /// <param name="minSimilarity">The minimum similarity that is of interest.</param>
