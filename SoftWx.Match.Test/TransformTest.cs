@@ -275,7 +275,7 @@ namespace SoftWx.Match.Test {
 
         [TestMethod]
         public void SimplifiedWordShouldHandleLongAndExpandingInputsViaArrayPool() {
-            // Exceeds StackAllocCharLimit (256)
+            // Scratch need (output + ending-rewrite room) exceeds the 512-char per-thread buffer
             string longWord = "sch" + new string('b', 300) + "eigh";
             string? simplified = longWord.SimplifiedWord();
             Assert.AreEqual("shby", simplified);
@@ -476,15 +476,15 @@ namespace SoftWx.Match.Test {
 
         [TestMethod]
         public void NormalizeStringShouldHandleLongAndExpandingInputsViaArrayPool() {
-            // Oversized ASCII (> 256 chars)
-            string longAscii = "  " + new string('A', 300) + "---" + new string('B', 100) + "  ";
-            Assert.AreEqual(new string('a', 300) + " " + new string('b', 100), longAscii.NormalizeString());
+            // Oversized ASCII (> 512 chars, the per-thread buffer length)
+            string longAscii = "  " + new string('A', 600) + "---" + new string('B', 100) + "  ";
+            Assert.AreEqual(new string('a', 600) + " " + new string('b', 100), longAscii.NormalizeString());
 
-            // Oversized expanding ligatures (each U+FB03 -> "ffi", 3x expansion)
-            string ligatures = new string('\uFB03', 100);
+            // Oversized expanding ligatures (each U+FB03 -> "ffi", 3x expansion, > 512 chars)
+            string ligatures = new string('\uFB03', 200);
             string? result = ligatures.NormalizeString();
             Assert.IsNotNull(result);
-            Assert.AreEqual(300, result!.Length);
+            Assert.AreEqual(600, result!.Length);
             Assert.IsTrue(result.StartsWith("ffiffiffi", StringComparison.Ordinal));
         }
 
@@ -744,9 +744,9 @@ namespace SoftWx.Match.Test {
 
         [TestMethod]
         public void StandardizeNameShouldHandleLongInputsViaArrayPool() {
-            string longName = "abdelrahman " + new string('a', 300) + " van der pool";
+            string longName = "abdelrahman " + new string('a', 600) + " van der pool";
             string? result = longName.StandardizeName();
-            Assert.AreEqual("abdul rahman " + new string('a', 300) + " vanderpool", result);
+            Assert.AreEqual("abdul rahman " + new string('a', 600) + " vanderpool", result);
         }
 
 #if !TEST_NETSTANDARD

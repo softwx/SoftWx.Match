@@ -58,7 +58,7 @@ namespace SoftWx.Match.AotTest {
                 // expected
             }
 
-            // Transform.SimplifiedWord (string, span, TrySimplifiedWord, oversized ArrayPool path)
+            // Transform.SimplifiedWord (string, span, TrySimplifiedWord, oversized ArrayPool path beyond the 512-char per-thread buffer)
             AssertEqualString("ashly", Transform.SimplifiedWord("ashleigh"), "Transform.SimplifiedWord string");
             AssertEqualString("shnider", "schneider".SimplifiedWord(), "Transform.SimplifiedWord extension");
             AssertEqualString("alen", "allen smith".AsSpan(0, 5).SimplifiedWord(), "Transform.SimplifiedWord span");
