@@ -42,6 +42,11 @@ namespace SoftWx.Match {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static implicit operator CharSpan(string? value) => new CharSpan(value ?? string.Empty);
 
+        // Matches ReadOnlySpan<char>.ToString(): the characters as a string (not the type name).
+        public override string ToString() {
+            return (this.start == 0 && this.Length == this.str.Length) ? this.str : this.str.Substring(this.start, this.Length);
+        }
+
         public char this[int index] {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get => this.str[this.start + index];
