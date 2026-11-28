@@ -186,8 +186,9 @@ namespace SoftWx.Match {
         }
 
         private const int ThreadCacheLength = 512;
-        // Gap between the two rows sliced from one array, so the rows are never an exact multiple of
-        // 4 KB apart (which can cause CPU store-to-load aliasing stalls, e.g. with 1024-int rows).
+        // Gap between the two rows sliced from one array. Rows exactly a multiple of 4 KB apart (e.g.
+        // back-to-back 1024-int rows) can cause CPU store-to-load aliasing stalls. With the gap, cached
+        // rows (fixed offset of 528 ints) never are, and power-of-two lengths above the cache aren't.
         private const int RowGap = 16;
         [ThreadStatic]
         private static int[]? tlsCosts;
