@@ -2,16 +2,24 @@
 
   <PropertyGroup>
     <TargetFrameworks>netstandard2.0;net8.0;net10.0</TargetFrameworks>
-    <Version>3.1.0</Version>
+    <Version>3.2.0</Version>
     <Authors>Steve Hatchett</Authors>
-    <Description>C# library to support text and person name fuzzy matching. Contains Levenshtein and Damerau-Levenshtein (optimal string alignment) edit distance and normalized similarity functions optimized for speed and reduced memory consumption, including bounded max-distance and min-similarity variants.</Description>
+    <Description>C# library to support text and person name fuzzy matching. Contains Levenshtein and Damerau-Levenshtein (optimal string alignment) edit distance and normalized similarity functions optimized for speed and reduced memory consumption, including bounded max-distance and min-similarity variants, plus text normalization, person name standardization, and pseudo-phonetic word simplification transforms.</Description>
     <Copyright>Copyright © 2015-2026 Steve Hatchett</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/softwx/SoftWx.Match</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/softwx/SoftWx.Match</RepositoryUrl>
-    <PackageReleaseNotes>v3.1.0
+    <PackageReleaseNotes>v3.2.0
+- Added the Transform class: NormalizeString (folds case, diacritics/Unicode letters, digits, punctuation, and whitespace), StandardizeName (standardizes Arabic "abd" names and multi-word surname particles), and SimplifiedWord (pseudo-phonetic word simplification), with ReadOnlySpan&lt;char&gt; overloads and Try* span writers on .NET 8+ (TryNormalizeString allocates only for non-ASCII input)
+- Levenshtein and DamerauOSA instances are now stateless and thread-safe, sharing the static methods' scratch buffers; the expectedMaxStringLength constructor argument is still validated but no longer has any effect
+- Merged the bounded and unbounded edit distance paths into one DP loop per algorithm, and simplified null handling, buffer acquisition, and Transform output helpers, cutting library code size by ~23% with unchanged results
+- Scratch buffers are now a per-thread 512-element buffer allocated on first use (2 KB for Levenshtein, 4 KB for DamerauOSA, 1 KB for Transform), with ArrayPool for longer inputs on .NET 8+ and a transient array on netstandard2.0
+- On netstandard2.0, comparisons of strings longer than 512 chars now allocate a transient buffer per call (instances previously reused a buffer up to 512 chars or expectedMaxStringLength)
+- The internal netstandard2.0 IntSpan and CharBuffer shims now support nonzero slice starts, replacing the v3.1.0 start-offset hardening
+
+v3.1.0
 - Added ReadOnlySpan&lt;char&gt; default interface methods to IDistance and ISimilarity on .NET 8+ without breaking existing implementers
 - Improved single-algorithm source copyability: moved CharSpan/IntSpan aliases to per-file #if NET8_0_OR_GREATER directives (making SpanShim.cs netstandard2.0-only) and split Distance/Similarity into partial classes alongside Levenshtein.cs and DamerauOSA.cs
 - Switched instance and netstandard2.0 thread-local scratch buffers to geometric growth from a 32-element minimum to avoid repeated reallocations on varying word lengths
@@ -36,7 +44,7 @@ v3.0.0
 - Fixed inverted null handling in Similarity.DamerauOSA and Helpers.NullSimilarityResults
 - Fixed fractional and NaN maxDistance handling in Levenshtein.Distance and DamerauOSA.Distance
 - Added missing ISimilarity interface declaration to DamerauOSA</PackageReleaseNotes>
-    <PackageTags>levenshtein;damerau;damerau-levenshtein;edit-distance;similarity;matching;fuzzy;softwx</PackageTags>
+    <PackageTags>levenshtein;damerau;damerau-levenshtein;edit-distance;similarity;matching;fuzzy;normalization;names;phonetic;softwx</PackageTags>
 
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
