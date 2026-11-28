@@ -194,31 +194,18 @@ namespace SoftWx.Match {
         // CharSpan / IntSpan resolve to System.ReadOnlySpan<char> / System.Span<int> on .NET 8+
         // and to lightweight internal shims on netstandard2.0 (see SpanShim.cs).
 
+        // Unbounded callers omit maxDistance (int.MaxValue). After the fast paths, maxDistance is capped
+        // at s2.Length, where the banded DP covers every cell and computes the exact unbounded distance.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private int DistanceInternal(CharSpan s1, CharSpan s2) {
-            if (Helpers.TryFastDistance(ref s1, ref s2, out int distance)) return distance;
-            return DistanceWithBuffer(s1, s2);
-        }
-
-        private int DistanceInternal(CharSpan s1, CharSpan s2, int maxDistance) {
+        private int DistanceInternal(CharSpan s1, CharSpan s2, int maxDistance = int.MaxValue) {
             if (Helpers.TryFastDistance(ref s1, ref s2, maxDistance, allowTransposition: true, out int distance)) return distance;
-            return (maxDistance < s2.Length)
-                ? DistanceWithBuffer(s1, s2, maxDistance)
-                : DistanceWithBuffer(s1, s2);
+            return DistanceWithBuffer(s1, s2, Math.Min(maxDistance, s2.Length));
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static int DistanceStatic(CharSpan s1, CharSpan s2) {
-            if (Helpers.TryFastDistance(ref s1, ref s2, out int distance)) return distance;
-            return DistanceCore(s1, s2);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static int DistanceStatic(CharSpan s1, CharSpan s2, int maxDistance) {
+        internal static int DistanceStatic(CharSpan s1, CharSpan s2, int maxDistance = int.MaxValue) {
             if (Helpers.TryFastDistance(ref s1, ref s2, maxDistance, allowTransposition: true, out int distance)) return distance;
-            return (maxDistance < s2.Length)
-                ? DistanceCore(s1, s2, maxDistance)
-                : DistanceCore(s1, s2);
+            return DistanceCore(s1, s2, Math.Min(maxDistance, s2.Length));
         }
 
         // Computes next buffer capacity via geometric growth from MinBufferLength, capped at maxLength.
@@ -231,23 +218,6 @@ namespace SoftWx.Match {
 
         // Reuses instance buffers up to maxCachedLength; falls back to DistanceCore for oversized inputs
         // so one-off giant strings don't permanently pin large buffers on a long-lived instance.
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private int DistanceWithBuffer(CharSpan s1, CharSpan s2) {
-            int len2 = s2.Length;
-            int[] costs = this.baseChar1Costs;
-            if (len2 <= costs.Length) {
-                return Distance(s1, s2, costs, this.basePrevChar1Costs);
-            }
-            if (len2 <= this.maxCachedLength) {
-                int newLength = GrowBufferLength(len2, costs.Length, this.maxCachedLength);
-                costs = this.baseChar1Costs = new int[newLength];
-                int[] prevCosts = this.basePrevChar1Costs = new int[newLength];
-                return Distance(s1, s2, costs, prevCosts);
-            }
-            return DistanceCore(s1, s2);
-        }
-
-        // Bounded counterpart to DistanceWithBuffer.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int DistanceWithBuffer(CharSpan s1, CharSpan s2, int maxDistance) {
             int len2 = s2.Length;
@@ -269,21 +239,6 @@ namespace SoftWx.Match {
 
         // Threadsafe buffer acquisition: stackalloc up to 2 KB total (2 x 256 ints), otherwise rent a single
         // double-sized buffer from ArrayPool and slice it into both row buffers (one Rent/Return pair).
-        private static int DistanceCore(CharSpan s1, CharSpan s2) {
-            if (s2.Length <= StackAllocThreshold) {
-                Span<int> char1Costs = stackalloc int[s2.Length];
-                Span<int> prevChar1Costs = stackalloc int[s2.Length];
-                return Distance(s1, s2, char1Costs, prevChar1Costs);
-            }
-            int[] rented = System.Buffers.ArrayPool<int>.Shared.Rent(s2.Length * 2);
-            try {
-                return Distance(s1, s2, rented.AsSpan(0, s2.Length), rented.AsSpan(s2.Length, s2.Length));
-            } finally {
-                System.Buffers.ArrayPool<int>.Shared.Return(rented);
-            }
-        }
-
-        // Bounded counterpart to DistanceCore.
         private static int DistanceCore(CharSpan s1, CharSpan s2, int maxDistance) {
             if (s2.Length <= StackAllocThreshold) {
                 Span<int> char1Costs = stackalloc int[s2.Length];
@@ -305,12 +260,6 @@ namespace SoftWx.Match {
         private static int[]? tlsPrevChar1Costs;
 
         // Threadsafe buffer acquisition using a capped per-thread cache on netstandard2.0.
-        private static int DistanceCore(CharSpan s1, CharSpan s2) {
-            GetThreadCosts(s2.Length, out int[] costs, out int[] prevCosts);
-            return Distance(s1, s2, costs, prevCosts);
-        }
-
-        // Bounded counterpart to DistanceCore.
         private static int DistanceCore(CharSpan s1, CharSpan s2, int maxDistance) {
             GetThreadCosts(s2.Length, out int[] costs, out int[] prevCosts);
             return Distance(s1, s2, maxDistance, costs, prevCosts);
@@ -340,55 +289,12 @@ namespace SoftWx.Match {
         }
 #endif
 
-        // Core unbounded Damerau-Levenshtein OSA DP algorithm (expects s1.Length <= s2.Length
-        // and both scratch buffers of length at least s2.Length).
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static int Distance(CharSpan s1, CharSpan s2, IntSpan char1Costs, IntSpan prevChar1Costs) {
-            int len1 = s1.Length;
-            int len2 = s2.Length;
-            // Slice both row buffers to exact len2 so lengths match s2.Length, helping RyuJIT elide bounds checks.
-            char1Costs = char1Costs.Slice(0, len2);
-            prevChar1Costs = prevChar1Costs.Slice(0, len2);
-
-            // Two rolling 1D row buffers (O(len2) space) instead of a full 2D matrix; prevChar1Costs
-            // holds the prior row's diagonals needed for adjacent-character transposition checks.
-            for (int j = 0; j < len2;) char1Costs[j] = ++j;
-            char char1 = default;
-            int currentCost = 0;
-            for (int i = 0; i < len1; ++i) {
-                char prevChar1 = char1;
-                char1 = s1[i];
-                char char2 = default;
-                int leftCharCost = i;
-                int aboveCharCost = i;
-                int nextTransCost = 0;
-                for (int j = 0; j < s2.Length; ++j) {
-                    int thisTransCost = nextTransCost;
-                    nextTransCost = prevChar1Costs[j];
-                    prevChar1Costs[j] = currentCost = leftCharCost; // cost of diagonal (substitution)
-                    leftCharCost = char1Costs[j]; // left now equals current cost (which will be diagonal at next iteration)
-                    char prevChar2 = char2;
-                    char2 = s2[j];
-                    if (char1 != char2) {
-                        // substitution if neither of two conditions below
-                        if (aboveCharCost < currentCost) currentCost = aboveCharCost; // deletion
-                        if (leftCharCost < currentCost) currentCost = leftCharCost;   // insertion
-                        ++currentCost;
-                        if ((i != 0) && (j != 0)
-                            && (char1 == prevChar2)
-                            && (prevChar1 == char2)
-                            && (thisTransCost + 1 < currentCost)) {
-                            currentCost = thisTransCost + 1; // transposition
-                        }
-                    }
-                    char1Costs[j] = aboveCharCost = currentCost;
-                }
-            }
-            return currentCost;
-        }
-
-        // Core bounded Damerau-Levenshtein OSA DP algorithm (expects s1.Length <= s2.Length, s2.Length >= maxDistance,
+        // Core Damerau-Levenshtein OSA DP algorithm (expects s1.Length <= s2.Length, s2.Length >= maxDistance,
         // s2.Length - s1.Length <= maxDistance, and both scratch buffers of length at least s2.Length).
+        // Passing maxDistance == s2.Length computes the exact unbounded distance: the band then spans
+        // the whole row, every cell is initialized upfront, and the early exit can never trigger.
+        // Uses two rolling 1D row buffers (O(len2) space) instead of a full 2D matrix; prevChar1Costs
+        // holds the prior row's diagonals needed for adjacent-character transposition checks.
         private static int Distance(CharSpan s1, CharSpan s2, int maxDistance, IntSpan char1Costs, IntSpan prevChar1Costs) {
             int len1 = s1.Length;
             int len2 = s2.Length;
@@ -420,13 +326,21 @@ namespace SoftWx.Match {
                 // Only compute cells within the diagonal band [jStart, jEnd) that can still yield distance <= maxDistance.
                 jStart += (i > jStartOffset) ? 1 : 0;
                 if (jEnd < len2) char1Costs[jEnd++] = maxDistance + 1;
-                for (int j = jStart; j < jEnd; ++j) {
+                // Slicing the band so j runs from 0 lets RyuJIT widen j and strength-reduce the loop
+                // (one shared offset, count down to zero), matching a plain 0..Length loop.
+                // j is relative to the band, so (j != 0) skips transposition at the band's first cell even
+                // when jStart > 0. That cell's prevChar2 and thisTransCost are not real values there, and any
+                // path through the band's left edge needs maxDistance more edits, so it cannot affect a result.
+                CharSpan s2Band = s2.Slice(jStart, jEnd - jStart);
+                IntSpan costBand = char1Costs.Slice(jStart, jEnd - jStart);
+                IntSpan prevCostBand = prevChar1Costs.Slice(jStart, jEnd - jStart);
+                for (int j = 0; j < s2Band.Length; ++j) {
                     int thisTransCost = nextTransCost;
-                    nextTransCost = prevChar1Costs[j];
-                    prevChar1Costs[j] = currentCost = leftCharCost; // cost on diagonal (substitution)
-                    leftCharCost = char1Costs[j]; // left now equals current cost (which will be diagonal at next iteration)
+                    nextTransCost = prevCostBand[j];
+                    prevCostBand[j] = currentCost = leftCharCost; // cost on diagonal (substitution)
+                    leftCharCost = costBand[j]; // left now equals current cost (which will be diagonal at next iteration)
                     char prevChar2 = char2;
-                    char2 = s2[j];
+                    char2 = s2Band[j];
                     if (char1 != char2) {
                         // substitution if neither of two conditions below
                         if (aboveCharCost < currentCost) currentCost = aboveCharCost; // deletion
@@ -439,7 +353,7 @@ namespace SoftWx.Match {
                             currentCost = thisTransCost + 1; // transposition
                         }
                     }
-                    char1Costs[j] = aboveCharCost = currentCost;
+                    costBand[j] = aboveCharCost = currentCost;
                 }
                 // Values along any diagonal are monotonically non-decreasing; if the target diagonal
                 // cell already exceeds maxDistance, the final distance must also exceed maxDistance.

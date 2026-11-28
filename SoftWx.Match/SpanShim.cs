@@ -97,39 +97,38 @@ namespace SoftWx.Match {
         }
     }
 
-    // Lightweight netstandard2.0 stand-in for System.Span<int> backed by an int[] starting at index 0.
-    // Single 8-byte field so it passes in a CPU register on x64 with zero overhead vs raw int[].
+    // Lightweight netstandard2.0 stand-in for System.Span<int> backed by an int[] and a start offset.
+    // It does not track its own length; reads and writes are bounds checked against the whole array.
     // On .NET 8+, IntSpan is a per-file using alias for System.Span<int> (zero overhead).
     internal readonly struct IntSpan {
         private readonly int[] array;
+        private readonly int start;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private IntSpan(int[] array) {
+        private IntSpan(int[] array, int start) {
             this.array = array;
+            this.start = start;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static implicit operator IntSpan(int[] array) => new IntSpan(array);
+        public static implicit operator IntSpan(int[] array) => new IntSpan(array, 0);
 
         public int this[int index] {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => this.array[index];
+            get => this.array[this.start + index];
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            set => this.array[index] = value;
+            set => this.array[this.start + index] = value;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public IntSpan Slice(int start, int length) {
-            if (start != 0) ThrowInvalidSliceStart(start);
 #if DEBUG
-            if ((uint)length > (uint)this.array.Length) throw new ArgumentOutOfRangeException(nameof(length));
+            if ((uint)start > (uint)(this.array.Length - this.start)
+                || (uint)length > (uint)(this.array.Length - this.start - start)) {
+                throw new ArgumentOutOfRangeException(nameof(length));
+            }
 #endif
-            return this;
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void ThrowInvalidSliceStart(int start) {
-            throw new ArgumentOutOfRangeException(nameof(start), start, "IntSpan shim only supports slicing from index 0.");
+            return new IntSpan(this.array, this.start + start);
         }
     }
 

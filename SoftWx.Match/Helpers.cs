@@ -43,31 +43,10 @@ namespace SoftWx.Match {
             throw new ArgumentOutOfRangeException(nameof(minSimilarity), minSimilarity, "minSimilarity must be in range 0 to 1.0");
         }
 
-        // Ensures the shorter span is in span1, strips common prefix/suffix, and resolves trivial
-        // 0-char and 1-char remainders without allocating or entering DP.
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool TryFastDistance(ref CharSpan span1, ref CharSpan span2, out int distance) {
-            if (span1.Length > span2.Length) {
-                CharSpan t = span1;
-                span1 = span2;
-                span2 = t;
-            }
-            PrefixSuffixPrep(ref span1, ref span2);
-            if (span1.Length == 0) {
-                distance = span2.Length;
-                return true;
-            }
-            if (span1.Length == 1) {
-                distance = SingleCharDistance(span1, span2);
-                return true;
-            }
-            distance = 0;
-            return false;
-        }
-
-        // Bounded counterpart to TryFastDistance: resolves maxDistance <= 0, length-diff rejection,
+        // Ensures the shorter span is in span1, then resolves maxDistance <= 0, length-diff rejection,
         // prefix/suffix, maxDistance == 1 (single substitution, or transposition when allowTransposition
-        // is true), and 1-char remainders without allocating or entering DP.
+        // is true), and 0-char and 1-char remainders without allocating or entering DP.
+        // Pass maxDistance = int.MaxValue for an unbounded comparison.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryFastDistance(ref CharSpan span1, ref CharSpan span2, int maxDistance, bool allowTransposition, out int distance) {
             if (maxDistance <= 0) {
