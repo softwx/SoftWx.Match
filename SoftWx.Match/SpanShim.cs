@@ -192,7 +192,7 @@ namespace SoftWx.Match {
 
     internal static class SpanShimExtensions {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static CharSpan AsSpan(this string value) => new CharSpan(value);
+        public static CharSpan AsSpan(this string? value) => new CharSpan(value ?? string.Empty);
     }
 }
 

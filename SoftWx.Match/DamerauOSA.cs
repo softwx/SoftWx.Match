@@ -79,11 +79,8 @@ namespace SoftWx.Match {
         /// <param name="string2">The other string to compare.</param>
         /// <returns>0 if the strings are equivalent, otherwise a positive number whose
         /// magnitude increases as difference between the strings increases.</returns>
-        public double Distance(string? string1, string? string2) {
-            if (string1 == null) return (string2 ?? string.Empty).Length;
-            if (string2 == null) return string1.Length;
-            return DistanceInternal(string1.AsSpan(), string2.AsSpan());
-        }
+        public double Distance(string? string1, string? string2) =>
+            DistanceInternal(string1.AsSpan(), string2.AsSpan());
 
         /// <summary>Compute and return the Damerau-Levenshtein optimal string
         /// alignment edit distance between two strings.</summary>
@@ -97,9 +94,9 @@ namespace SoftWx.Match {
         /// difference between the strings increases.</returns>
         public double Distance(string? string1, string? string2, double maxDistance) {
             if (double.IsNaN(maxDistance)) return -1;
-            int iMaxDistance = Helpers.ClampMaxDistance(maxDistance);
-            if (string1 == null || string2 == null) return Helpers.NullDistanceResults(string1, string2, iMaxDistance);
-            return DistanceInternal(string1.AsSpan(), string2.AsSpan(), iMaxDistance);
+            // Preserves v3 behavior: with a negative maxDistance, null vs "" returns -1 (but null vs null and "" vs "" return 0).
+            if (maxDistance < 0 && Helpers.ExactlyOneNull(string1, string2)) return -1;
+            return DistanceInternal(string1.AsSpan(), string2.AsSpan(), Helpers.ClampMaxDistance(maxDistance));
         }
 
         /// <summary>Return Damerau-Levenshtein optimal string alignment similarity
@@ -111,10 +108,9 @@ namespace SoftWx.Match {
         /// <returns>The degree of similarity 0 to 1.0, where 0 represents a lack of any
         /// notable similarity, and 1 represents equivalent strings.</returns>
         public double Similarity(string? string1, string? string2) {
-            if (string1 == null) return (string2 == null) ? 1 : 0;
-            if (string2 == null) return 0;
-            return DistanceInternal(string1.AsSpan(), string2.AsSpan())
-                .ToSimilarity(Math.Max(string1.Length, string2.Length));
+            if (Helpers.ExactlyOneNull(string1, string2)) return 0;
+            CharSpan s1 = string1.AsSpan(), s2 = string2.AsSpan();
+            return DistanceInternal(s1, s2).ToSimilarity(Math.Max(s1.Length, s2.Length));
         }
 
         /// <summary>Return Damerau-Levenshtein optimal string alignment similarity
@@ -131,10 +127,10 @@ namespace SoftWx.Match {
         /// <exception cref="ArgumentOutOfRangeException">Thrown when minSimilarity is NaN or outside the range 0 to 1.0.</exception>
         public double Similarity(string? string1, string? string2, double minSimilarity) {
             Helpers.ValidateMinSimilarity(minSimilarity);
-            if (string1 == null || string2 == null) return Helpers.NullSimilarityResults(string1, string2, minSimilarity);
-            int maxLen = Math.Max(string1.Length, string2.Length);
-            return DistanceInternal(string1.AsSpan(), string2.AsSpan(), minSimilarity.ToDistance(maxLen))
-                .ToSimilarity(maxLen);
+            if (Helpers.ExactlyOneNull(string1, string2)) return (minSimilarity == 0) ? 0 : -1;
+            CharSpan s1 = string1.AsSpan(), s2 = string2.AsSpan();
+            int maxLen = Math.Max(s1.Length, s2.Length);
+            return DistanceInternal(s1, s2, minSimilarity.ToDistance(maxLen)).ToSimilarity(maxLen);
         }
 
 #if NET8_0_OR_GREATER
@@ -462,11 +458,8 @@ namespace SoftWx.Match {
         /// <param name="string2">The other string to compare.</param>
         /// <returns>0 if the strings are equivalent, otherwise a positive number whose
         /// magnitude increases as difference between the strings increases.</returns>
-        public static int DamerauOSA(this string? string1, string? string2) {
-            if (string1 == null) return (string2 ?? string.Empty).Length;
-            if (string2 == null) return string1.Length;
-            return Match.DamerauOSA.DistanceStatic(string1.AsSpan(), string2.AsSpan());
-        }
+        public static int DamerauOSA(this string? string1, string? string2) =>
+            Match.DamerauOSA.DistanceStatic(string1.AsSpan(), string2.AsSpan());
 
         /// <summary>Compute and return the Damerau-Levenshtein optimal string
         /// alignment edit distance between two strings.</summary>
@@ -479,7 +472,8 @@ namespace SoftWx.Match {
         /// are equivalent, otherwise a positive number whose magnitude increases as
         /// difference between the strings increases.</returns>
         public static int DamerauOSA(this string? string1, string? string2, int maxDistance) {
-            if (string1 == null || string2 == null) return Helpers.NullDistanceResults(string1, string2, maxDistance);
+            // Preserves v3 behavior: with a negative maxDistance, null vs "" returns -1 (but null vs null and "" vs "" return 0).
+            if (maxDistance < 0 && Helpers.ExactlyOneNull(string1, string2)) return -1;
             return Match.DamerauOSA.DistanceStatic(string1.AsSpan(), string2.AsSpan(), maxDistance);
         }
 
@@ -520,10 +514,9 @@ namespace SoftWx.Match {
         /// <returns>The degree of similarity 0 to 1.0, where 0 represents a lack of any
         /// notable similarity, and 1 represents equivalent strings.</returns>
         public static double DamerauOSA(string? string1, string? string2) {
-            if (string1 == null) return (string2 == null) ? 1 : 0;
-            if (string2 == null) return 0;
-            return Match.DamerauOSA.DistanceStatic(string1.AsSpan(), string2.AsSpan())
-                .ToSimilarity(Math.Max(string1.Length, string2.Length));
+            if (Helpers.ExactlyOneNull(string1, string2)) return 0;
+            CharSpan s1 = string1.AsSpan(), s2 = string2.AsSpan();
+            return Match.DamerauOSA.DistanceStatic(s1, s2).ToSimilarity(Math.Max(s1.Length, s2.Length));
         }
 
         /// <summary>Return Damerau-Levenshtein optimal string alignment similarity
@@ -540,10 +533,10 @@ namespace SoftWx.Match {
         /// <exception cref="ArgumentOutOfRangeException">Thrown when minSimilarity is NaN or outside the range 0 to 1.0.</exception>
         public static double DamerauOSA(string? string1, string? string2, double minSimilarity) {
             Helpers.ValidateMinSimilarity(minSimilarity);
-            if (string1 == null || string2 == null) return Helpers.NullSimilarityResults(string1, string2, minSimilarity);
-            int maxLen = Math.Max(string1.Length, string2.Length);
-            return Match.DamerauOSA.DistanceStatic(string1.AsSpan(), string2.AsSpan(), minSimilarity.ToDistance(maxLen))
-                .ToSimilarity(maxLen);
+            if (Helpers.ExactlyOneNull(string1, string2)) return (minSimilarity == 0) ? 0 : -1;
+            CharSpan s1 = string1.AsSpan(), s2 = string2.AsSpan();
+            int maxLen = Math.Max(s1.Length, s2.Length);
+            return Match.DamerauOSA.DistanceStatic(s1, s2, minSimilarity.ToDistance(maxLen)).ToSimilarity(maxLen);
         }
 
 #if NET8_0_OR_GREATER

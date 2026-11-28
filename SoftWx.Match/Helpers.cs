@@ -14,15 +14,12 @@ namespace SoftWx.Match {
     // CharSpan resolves to System.ReadOnlySpan<char> on .NET 8+
     // and to a lightweight internal shim on netstandard2.0 (see SpanShim.cs).
     internal static class Helpers {
-        // Determines the proper return value of an edit distance function when one or both strings are null.
-        public static int NullDistanceResults(string? string1, string? string2, int maxDistance) {
-            if (string1 == null) return (string2 == null) ? 0 : (string2.Length <= maxDistance) ? string2.Length : -1;
-            return (string1.Length <= maxDistance) ? string1.Length : -1;
-        }
-
-        // Determines the proper return value of a similarity function when one or both strings are null.
-        public static int NullSimilarityResults(string? string1, string? string2, double minSimilarity) {
-            return (string1 == null && string2 == null) ? 1 : (0 >= minSimilarity) ? 0 : -1;
+        // Null strings are compared as empty spans (AsSpan of null is empty). The only results where
+        // null differs from "" are when exactly one string is null: bounded distance with a negative
+        // maxDistance returns -1, and similarity returns 0 (or -1 if below minSimilarity).
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static bool ExactlyOneNull(string? string1, string? string2) {
+            return (string1 == null) != (string2 == null);
         }
 
         // Clamps a non-NaN double maxDistance to an int via floor (caller handles NaN).
