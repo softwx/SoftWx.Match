@@ -37,37 +37,19 @@ namespace SoftWx.Match {
     /// The methods in this class are not threadsafe. Use the static versions in the Distance
     /// and Similarity classes if that is required.</remarks>
     public class DamerauOSA : IDistance, ISimilarity {
-        private const int DefaultMaxCachedLength = 512;
-        private const int MinBufferLength = 32;
-        private readonly int maxCachedLength;
-        private int[] baseChar1Costs;
-        private int[] basePrevChar1Costs;
-
         /// <summary>Create a new instance of DamerauOSA.</summary>
-        public DamerauOSA() {
-            this.maxCachedLength = DefaultMaxCachedLength;
-            this.baseChar1Costs = Array.Empty<int>();
-            this.basePrevChar1Costs = Array.Empty<int>();
-        }
+        public DamerauOSA() { }
 
         /// <summary>Create a new instance of DamerauOSA using the specified expected
         /// maximum string length that will be encountered.</summary>
-        /// <remarks>By specifying the max expected string length, better memory efficiency
-        /// can be achieved.</remarks>
+        /// <remarks>The value no longer affects behavior or memory use (instances share the
+        /// static methods' scratch buffers); this constructor is retained for compatibility.</remarks>
         /// <param name="expectedMaxStringLength">The expected maximum length of strings that will
         /// be passed to the edit distance functions.</param>
         /// <exception cref="ArgumentOutOfRangeException">Thrown when expectedMaxStringLength is negative.</exception>
         public DamerauOSA(int expectedMaxStringLength) {
             if (expectedMaxStringLength < 0) {
                 throw new ArgumentOutOfRangeException(nameof(expectedMaxStringLength), expectedMaxStringLength, "expectedMaxStringLength must be non-negative.");
-            }
-            this.maxCachedLength = Math.Max(expectedMaxStringLength, DefaultMaxCachedLength);
-            if (expectedMaxStringLength == 0) {
-                this.baseChar1Costs = Array.Empty<int>();
-                this.basePrevChar1Costs = Array.Empty<int>();
-            } else {
-                this.baseChar1Costs = new int[expectedMaxStringLength];
-                this.basePrevChar1Costs = new int[expectedMaxStringLength];
             }
         }
 
@@ -80,7 +62,7 @@ namespace SoftWx.Match {
         /// <returns>0 if the strings are equivalent, otherwise a positive number whose
         /// magnitude increases as difference between the strings increases.</returns>
         public double Distance(string? string1, string? string2) =>
-            DistanceInternal(string1.AsSpan(), string2.AsSpan());
+            DistanceStatic(string1.AsSpan(), string2.AsSpan());
 
         /// <summary>Compute and return the Damerau-Levenshtein optimal string
         /// alignment edit distance between two strings.</summary>
@@ -96,7 +78,7 @@ namespace SoftWx.Match {
             if (double.IsNaN(maxDistance)) return -1;
             // Preserves v3 behavior: with a negative maxDistance, null vs "" returns -1 (but null vs null and "" vs "" return 0).
             if (maxDistance < 0 && Helpers.ExactlyOneNull(string1, string2)) return -1;
-            return DistanceInternal(string1.AsSpan(), string2.AsSpan(), Helpers.ClampMaxDistance(maxDistance));
+            return DistanceStatic(string1.AsSpan(), string2.AsSpan(), Helpers.ClampMaxDistance(maxDistance));
         }
 
         /// <summary>Return Damerau-Levenshtein optimal string alignment similarity
@@ -110,7 +92,7 @@ namespace SoftWx.Match {
         public double Similarity(string? string1, string? string2) {
             if (Helpers.ExactlyOneNull(string1, string2)) return 0;
             CharSpan s1 = string1.AsSpan(), s2 = string2.AsSpan();
-            return DistanceInternal(s1, s2).ToSimilarity(Math.Max(s1.Length, s2.Length));
+            return DistanceStatic(s1, s2).ToSimilarity(Math.Max(s1.Length, s2.Length));
         }
 
         /// <summary>Return Damerau-Levenshtein optimal string alignment similarity
@@ -130,7 +112,7 @@ namespace SoftWx.Match {
             if (Helpers.ExactlyOneNull(string1, string2)) return (minSimilarity == 0) ? 0 : -1;
             CharSpan s1 = string1.AsSpan(), s2 = string2.AsSpan();
             int maxLen = Math.Max(s1.Length, s2.Length);
-            return DistanceInternal(s1, s2, minSimilarity.ToDistance(maxLen)).ToSimilarity(maxLen);
+            return DistanceStatic(s1, s2, minSimilarity.ToDistance(maxLen)).ToSimilarity(maxLen);
         }
 
 #if NET8_0_OR_GREATER
@@ -143,7 +125,7 @@ namespace SoftWx.Match {
         /// <returns>0 if the spans are equivalent, otherwise a positive number whose
         /// magnitude increases as difference between the spans increases.</returns>
         public double Distance(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2) =>
-            DistanceInternal(string1, string2);
+            DistanceStatic(string1, string2);
 
         /// <summary>Compute and return the Damerau-Levenshtein optimal string
         /// alignment edit distance between two character spans.</summary>
@@ -157,7 +139,7 @@ namespace SoftWx.Match {
         /// difference between the spans increases.</returns>
         public double Distance(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2, double maxDistance) {
             if (double.IsNaN(maxDistance)) return -1;
-            return DistanceInternal(string1, string2, Helpers.ClampMaxDistance(maxDistance));
+            return DistanceStatic(string1, string2, Helpers.ClampMaxDistance(maxDistance));
         }
 
         /// <summary>Return Damerau-Levenshtein optimal string alignment similarity
@@ -169,7 +151,7 @@ namespace SoftWx.Match {
         /// <returns>The degree of similarity 0 to 1.0, where 0 represents a lack of any
         /// notable similarity, and 1 represents equivalent spans.</returns>
         public double Similarity(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2) =>
-            DistanceInternal(string1, string2).ToSimilarity(Math.Max(string1.Length, string2.Length));
+            DistanceStatic(string1, string2).ToSimilarity(Math.Max(string1.Length, string2.Length));
 
         /// <summary>Return Damerau-Levenshtein optimal string alignment similarity
         /// between two character spans (1 - (damerau distance / len of longer span)).</summary>
@@ -186,7 +168,7 @@ namespace SoftWx.Match {
         public double Similarity(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2, double minSimilarity) {
             Helpers.ValidateMinSimilarity(minSimilarity);
             int maxLen = Math.Max(string1.Length, string2.Length);
-            return DistanceInternal(string1, string2, minSimilarity.ToDistance(maxLen))
+            return DistanceStatic(string1, string2, minSimilarity.ToDistance(maxLen))
                 .ToSimilarity(maxLen);
         }
 #endif
@@ -194,100 +176,43 @@ namespace SoftWx.Match {
         // CharSpan / IntSpan resolve to System.ReadOnlySpan<char> / System.Span<int> on .NET 8+
         // and to lightweight internal shims on netstandard2.0 (see SpanShim.cs).
 
-        // Unbounded callers omit maxDistance (int.MaxValue). After the fast paths, maxDistance is capped
-        // at s2.Length, where the banded DP covers every cell and computes the exact unbounded distance.
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private int DistanceInternal(CharSpan s1, CharSpan s2, int maxDistance = int.MaxValue) {
-            if (Helpers.TryFastDistance(ref s1, ref s2, maxDistance, allowTransposition: true, out int distance)) return distance;
-            return DistanceWithBuffer(s1, s2, Math.Min(maxDistance, s2.Length));
-        }
-
+        // Shared by the instance and static methods. Unbounded callers omit maxDistance (int.MaxValue).
+        // After the fast paths, maxDistance is capped at s2.Length, where the banded DP covers every cell
+        // and computes the exact unbounded distance.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static int DistanceStatic(CharSpan s1, CharSpan s2, int maxDistance = int.MaxValue) {
             if (Helpers.TryFastDistance(ref s1, ref s2, maxDistance, allowTransposition: true, out int distance)) return distance;
             return DistanceCore(s1, s2, Math.Min(maxDistance, s2.Length));
         }
 
-        // Computes next buffer capacity via geometric growth from MinBufferLength, capped at maxLength.
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static int GrowBufferLength(int required, int current, int maxLength) {
-            int doubled = (current <= maxLength / 2) ? current * 2 : maxLength;
-            int grown = Math.Max(MinBufferLength, doubled);
-            return Math.Min(maxLength, Math.Max(required, grown));
-        }
+        private const int ThreadCacheLength = 512;
+        // Gap between the two rows sliced from one array, so the rows are never an exact multiple of
+        // 4 KB apart (which can cause CPU store-to-load aliasing stalls, e.g. with 1024-int rows).
+        private const int RowGap = 16;
+        [ThreadStatic]
+        private static int[]? tlsCosts;
 
-        // Reuses instance buffers up to maxCachedLength; falls back to DistanceCore for oversized inputs
-        // so one-off giant strings don't permanently pin large buffers on a long-lived instance.
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private int DistanceWithBuffer(CharSpan s1, CharSpan s2, int maxDistance) {
-            int len2 = s2.Length;
-            int[] costs = this.baseChar1Costs;
-            if (len2 <= costs.Length) {
-                return Distance(s1, s2, maxDistance, costs, this.basePrevChar1Costs);
-            }
-            if (len2 <= this.maxCachedLength) {
-                int newLength = GrowBufferLength(len2, costs.Length, this.maxCachedLength);
-                costs = this.baseChar1Costs = new int[newLength];
-                int[] prevCosts = this.basePrevChar1Costs = new int[newLength];
-                return Distance(s1, s2, maxDistance, costs, prevCosts);
-            }
-            return DistanceCore(s1, s2, maxDistance);
-        }
-
-#if NET8_0_OR_GREATER
-        private const int StackAllocThreshold = 256;
-
-        // Threadsafe buffer acquisition: stackalloc up to 2 KB total (2 x 256 ints), otherwise rent a single
-        // double-sized buffer from ArrayPool and slice it into both row buffers (one Rent/Return pair).
+        // Threadsafe buffer acquisition: a per-thread buffer holding both 512-int rows (4 KB), allocated
+        // on first use. Longer strings rent from ArrayPool on .NET 8+, or use a transient array on
+        // netstandard2.0. Both rows are sliced from the one array.
         private static int DistanceCore(CharSpan s1, CharSpan s2, int maxDistance) {
-            if (s2.Length <= StackAllocThreshold) {
-                Span<int> char1Costs = stackalloc int[s2.Length];
-                Span<int> prevChar1Costs = stackalloc int[s2.Length];
-                return Distance(s1, s2, maxDistance, char1Costs, prevChar1Costs);
+            int len2 = s2.Length;
+            if (len2 <= ThreadCacheLength) {
+                IntSpan cached = tlsCosts ??= new int[2 * ThreadCacheLength + RowGap];
+                return Distance(s1, s2, maxDistance, cached, cached.Slice(ThreadCacheLength + RowGap, len2));
             }
-            int[] rented = System.Buffers.ArrayPool<int>.Shared.Rent(s2.Length * 2);
+#if NET8_0_OR_GREATER
+            int[] rented = System.Buffers.ArrayPool<int>.Shared.Rent(2 * len2 + RowGap);
             try {
-                return Distance(s1, s2, maxDistance, rented.AsSpan(0, s2.Length), rented.AsSpan(s2.Length, s2.Length));
+                return Distance(s1, s2, maxDistance, rented, rented.AsSpan(len2 + RowGap, len2));
             } finally {
                 System.Buffers.ArrayPool<int>.Shared.Return(rented);
             }
-        }
 #else
-        private const int ThreadCacheMaxLength = 256;
-        [ThreadStatic]
-        private static int[]? tlsChar1Costs;
-        [ThreadStatic]
-        private static int[]? tlsPrevChar1Costs;
-
-        // Threadsafe buffer acquisition using a capped per-thread cache on netstandard2.0.
-        private static int DistanceCore(CharSpan s1, CharSpan s2, int maxDistance) {
-            GetThreadCosts(s2.Length, out int[] costs, out int[] prevCosts);
-            return Distance(s1, s2, maxDistance, costs, prevCosts);
-        }
-
-        // Returns reusable per-thread scratch buffers up to ThreadCacheMaxLength, or transient arrays if larger.
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void GetThreadCosts(int len2, out int[] costs, out int[] prevCosts) {
-            int[]? cachedCosts = tlsChar1Costs;
-            int[]? cachedPrev = tlsPrevChar1Costs;
-            if (cachedCosts != null && cachedPrev != null && len2 <= cachedCosts.Length) {
-                costs = cachedCosts;
-                prevCosts = cachedPrev;
-                return;
-            }
-            if (len2 <= ThreadCacheMaxLength) {
-                int currentLen = (cachedCosts != null) ? cachedCosts.Length : 0;
-                int newLength = GrowBufferLength(len2, currentLen, ThreadCacheMaxLength);
-                costs = new int[newLength];
-                prevCosts = new int[newLength];
-                tlsChar1Costs = costs;
-                tlsPrevChar1Costs = prevCosts;
-                return;
-            }
-            costs = new int[len2];
-            prevCosts = new int[len2];
-        }
+            IntSpan fresh = new int[2 * len2 + RowGap];
+            return Distance(s1, s2, maxDistance, fresh, fresh.Slice(len2 + RowGap, len2));
 #endif
+        }
 
         // Core Damerau-Levenshtein OSA DP algorithm (expects s1.Length <= s2.Length, s2.Length >= maxDistance,
         // s2.Length - s1.Length <= maxDistance, and both scratch buffers of length at least s2.Length).

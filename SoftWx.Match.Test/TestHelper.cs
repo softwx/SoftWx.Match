@@ -19,7 +19,7 @@ namespace SoftWx.Match.Test {
         /// <summary>
         /// Builds a deterministic set of longer string pairs (lengths 5..32 plus buffer-tier boundary pairs
         /// around 265 and 525 chars) exercising multi-row diagonal-band sliding, band-edge transpositions,
-        /// SIMD common-prefix stripping, and ArrayPool/maxCachedLength transitions.
+        /// SIMD common-prefix stripping, and per-thread buffer/ArrayPool transitions.
         /// </summary>
         public static List<(string S1, string S2)> BuildLongerTestPairs() {
             const string alphabet = "abcd";
@@ -51,7 +51,7 @@ namespace SoftWx.Match.Test {
                 pairs.Add((s1, s2));
             }
 
-            // 4. Buffer-tier boundary pairs (> 256 StackAlloc/TLS threshold and > 512 DefaultMaxCachedLength)
+            // 4. Buffer-tier boundary pairs (around the 512-char per-thread buffer length)
             int[] longLengths = [265, 270, 520, 530];
             foreach (int len in longLengths) {
                 string baseStr = RandomString(rng, alphabet, len);

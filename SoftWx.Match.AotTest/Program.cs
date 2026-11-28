@@ -31,7 +31,7 @@ namespace SoftWx.Match.AotTest {
             AssertEqual(0.9, dam.Similarity(span1, span3), "DamerauOSA span Similarity");
             AssertEqual(0.9, dam.Similarity(span1, span3, 0.75), "DamerauOSA span bounded Similarity");
 
-            // Thread-safe static & extension methods (stackalloc path)
+            // Thread-safe static & extension methods (per-thread buffer path)
             AssertEqual(6, Distance.Levenshtein("flintstone", "hanson"), "Static Levenshtein");
             AssertEqual(-1, "flintstone".Levenshtein("hanson", 2), "Extension Levenshtein bounded");
             AssertEqual(6, span1.Levenshtein(span2), "Span extension Levenshtein");

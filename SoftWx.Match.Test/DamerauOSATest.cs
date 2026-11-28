@@ -498,7 +498,7 @@ namespace SoftWx.Match.Test {
             Assert.AreEqual(2, Distance.DamerauOSA(s1, s2));
             Assert.AreEqual(2, Distance.DamerauOSA(s1, s2, 2));
 
-            // Exercise geometric growth capping when current capacity exceeds maxCachedLength / 2 (300 -> 512).
+            // Mixed lengths around the 512-char per-thread buffer boundary.
             string mid1 = "x" + new string('a', 398) + "y";
             string mid2 = "z" + new string('a', 398) + "w";
             var midSized = new DamerauOSA(300);

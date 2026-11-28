@@ -9,7 +9,7 @@ namespace SoftWx.Match {
     /// <remarks>The methods are static versions of methods from classes that implement
     /// the IDistance interface. In general (although not necessarily) these static
     /// methods will be about the same speed as the methods of IDistance instantiated
-    /// classes. On .NET 8 and later, these methods use stack allocation and ArrayPool
+    /// classes. On .NET 8 and later, these methods use a per-thread scratch buffer and ArrayPool
     /// for zero steady-state heap allocations. Note that since the methods in this class
     /// are not implementations of the IDistance interface, some argument types and return
     /// types may differ from the interface. The types will be those that match most closely

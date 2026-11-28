@@ -27,7 +27,7 @@ This project started as a place to publish code from a series of blog posts on o
 - [Optimizing Levenshtein Algorithm in C#](https://blog.softwx.net/2014/12/optimizing-levenshtein-algorithm-in-c.html)
 - [Optimizing Damerau-Levenshtein in C#](https://blog.softwx.net/2015/01/optimizing-damerau-levenshtein_15.html)
 
-A primary goal of the library is to provide string distance and similarity methods optimized for speed and memory efficiency. Functionality is exposed both as instantiable classes (reusing internal buffers up to 512 chars by default, or a caller-specified `expectedMaxStringLength`; not thread-safe) and as thread-safe static methods.
+A primary goal of the library is to provide string distance and similarity methods optimized for speed and memory efficiency. Functionality is exposed both as instantiable classes (not thread-safe) and as thread-safe static methods.
 
 SoftWx.Match is a 100% safe managed C# implementation of Wagner-Fischer Levenshtein and Damerau-Levenshtein OSA — ideal for short strings (person names, words, identifiers) and bounded `maxDistance` / `minSimilarity` filtering, with zero steady-state allocations on `.NET 8+`. For unbounded edit distance on long strings (or bulk 1-to-many ASCII searches against a fixed query), bit-parallel algorithms such as Myers/Hyyrö are asymptotically faster.
 
@@ -44,8 +44,7 @@ Computes the Levenshtein edit distance (insertions, deletions, and substitutions
 ```csharp
 using SoftWx.Match;
 
-// Instantiated class version (reuses internal buffer; not thread-safe)
-// Optional: pass expectedMaxStringLength to pre-size and raise the retained buffer cap
+// Instantiated class version (not thread-safe)
 var ed = new Levenshtein();
 double dist = ed.Distance("flintstone", "hanson");        // 6
 // Specify a maxDistance for significant speed improvements
@@ -67,7 +66,7 @@ Computes the Damerau-Levenshtein optimal string alignment (OSA) edit distance, w
 ```csharp
 using SoftWx.Match;
 
-// Instantiated class version (reuses internal buffers; not thread-safe)
+// Instantiated class version (not thread-safe)
 var ed = new DamerauOSA();
 double dist = ed.Distance("flintstone", "hanson");        // 6
 dist = ed.Distance("flintstone", "flintsotne");           // 1 (adjacent transposition)
