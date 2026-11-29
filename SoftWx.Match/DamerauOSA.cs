@@ -185,33 +185,43 @@ namespace SoftWx.Match {
             return DistanceCore(s1, s2, Math.Min(maxDistance, s2.Length));
         }
 
-        private const int ThreadCacheLength = 512;
-        // Gap between the two rows sliced from one array. Rows exactly a multiple of 4 KB apart (e.g.
-        // back-to-back 1024-int rows) can cause CPU store-to-load aliasing stalls. With the gap, cached
-        // rows (fixed offset of 528 ints) never are, and power-of-two lengths above the cache aren't.
-        private const int RowGap = 16;
+        private const int ThreadCacheMinLength = 512;
+        private const int ThreadCacheMaxLength = 4096;
         [ThreadStatic]
         private static int[]? tlsCosts;
+        [ThreadStatic]
+        private static int[]? tlsPrevCosts;
 
-        // Threadsafe buffer acquisition: a per-thread buffer holding both 512-int rows (4 KB), allocated
-        // on first use. Longer strings rent from ArrayPool on .NET 8+, or use a transient array on
-        // netstandard2.0. Both rows are sliced from the one array.
+        // Threadsafe buffer acquisition: two per-thread row buffers, allocated on first use at 512 ints
+        // each (4 KB total), doubling as needed up to 4096 ints each (32 KB total). Longer strings rent
+        // from ArrayPool on .NET 8+, or use transient arrays on netstandard2.0. The rows are separate
+        // arrays, never adjacent slices of one: rows exactly a multiple of 4 KB apart (e.g. back-to-back
+        // 1024-int rows) can cause CPU store-to-load aliasing stalls, and each array's object header
+        // keeps separately allocated rows off that spacing.
         private static int DistanceCore(CharSpan s1, CharSpan s2, int maxDistance) {
             int len2 = s2.Length;
-            if (len2 <= ThreadCacheLength) {
-                IntSpan cached = tlsCosts ??= new int[2 * ThreadCacheLength + RowGap];
-                return Distance(s1, s2, maxDistance, cached, cached.Slice(ThreadCacheLength + RowGap, len2));
+            if (len2 <= ThreadCacheMaxLength) {
+                int[]? cached = tlsCosts;
+                int[]? prevCached = tlsPrevCosts;
+                if (cached == null || prevCached == null || cached.Length < len2) {
+                    int size = ThreadCacheMinLength;
+                    while (size < len2) size *= 2;
+                    tlsCosts = cached = new int[size];
+                    tlsPrevCosts = prevCached = new int[size];
+                }
+                return Distance(s1, s2, maxDistance, cached, prevCached);
             }
 #if NET8_0_OR_GREATER
-            int[] rented = System.Buffers.ArrayPool<int>.Shared.Rent(2 * len2 + RowGap);
+            int[] rented = System.Buffers.ArrayPool<int>.Shared.Rent(len2);
+            int[] prevRented = System.Buffers.ArrayPool<int>.Shared.Rent(len2);
             try {
-                return Distance(s1, s2, maxDistance, rented, rented.AsSpan(len2 + RowGap, len2));
+                return Distance(s1, s2, maxDistance, rented, prevRented);
             } finally {
+                System.Buffers.ArrayPool<int>.Shared.Return(prevRented);
                 System.Buffers.ArrayPool<int>.Shared.Return(rented);
             }
 #else
-            IntSpan fresh = new int[2 * len2 + RowGap];
-            return Distance(s1, s2, maxDistance, fresh, fresh.Slice(len2 + RowGap, len2));
+            return Distance(s1, s2, maxDistance, new int[len2], new int[len2]);
 #endif
         }
 
@@ -254,13 +264,22 @@ namespace SoftWx.Match {
                 if (jEnd < len2) char1Costs[jEnd++] = maxDistance + 1;
                 // Slicing the band so j runs from 0 lets RyuJIT widen j and strength-reduce the loop
                 // (one shared offset, count down to zero), matching a plain 0..Length loop.
-                // j is relative to the band, so (j != 0) skips transposition at the band's first cell even
-                // when jStart > 0. That cell's prevChar2 and thisTransCost are not real values there, and any
+                // (j != jFirst) skips transposition at the band's first cell even when jStart > 0. That cell's prevChar2 and thisTransCost are not real values there, and any
                 // path through the band's left edge needs maxDistance more edits, so it cannot affect a result.
+                // The .NET Framework JIT is faster indexing the unsliced rows with absolute j.
+#if NET8_0_OR_GREATER
                 CharSpan s2Band = s2.Slice(jStart, jEnd - jStart);
                 IntSpan costBand = char1Costs.Slice(jStart, jEnd - jStart);
                 IntSpan prevCostBand = prevChar1Costs.Slice(jStart, jEnd - jStart);
+                const int jFirst = 0;
                 for (int j = 0; j < s2Band.Length; ++j) {
+#else
+                CharSpan s2Band = s2;
+                IntSpan costBand = char1Costs;
+                IntSpan prevCostBand = prevChar1Costs;
+                int jFirst = jStart;
+                for (int j = jStart; j < jEnd; ++j) {
+#endif
                     int thisTransCost = nextTransCost;
                     nextTransCost = prevCostBand[j];
                     prevCostBand[j] = currentCost = leftCharCost; // cost on diagonal (substitution)
@@ -272,7 +291,7 @@ namespace SoftWx.Match {
                         if (aboveCharCost < currentCost) currentCost = aboveCharCost; // deletion
                         if (leftCharCost < currentCost) currentCost = leftCharCost;   // insertion
                         ++currentCost;
-                        if ((i != 0) && (j != 0)
+                        if ((i != 0) && (j != jFirst)
                             && (char1 == prevChar2)
                             && (prevChar1 == char2)
                             && (thisTransCost + 1 < currentCost)) {

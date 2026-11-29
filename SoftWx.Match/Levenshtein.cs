@@ -173,15 +173,24 @@ namespace SoftWx.Match {
             return DistanceCore(s1, s2, Math.Min(maxDistance, s2.Length));
         }
 
-        private const int ThreadCacheLength = 512;
+        private const int ThreadCacheMinLength = 512;
+        private const int ThreadCacheMaxLength = 4096;
         [ThreadStatic]
         private static int[]? tlsChar1Costs;
 
-        // Threadsafe buffer acquisition: a per-thread 512-int (2 KB) scratch buffer, allocated on first use.
-        // Longer strings rent from ArrayPool on .NET 8+, or use a transient array on netstandard2.0.
+        // Threadsafe buffer acquisition: a per-thread scratch buffer allocated on first use at 512 ints
+        // (2 KB), doubling as needed up to 4096 ints (16 KB). Longer strings rent from ArrayPool on
+        // .NET 8+, or use a transient array on netstandard2.0.
         private static int DistanceCore(CharSpan s1, CharSpan s2, int maxDistance) {
-            if (s2.Length <= ThreadCacheLength) {
-                return Distance(s1, s2, maxDistance, tlsChar1Costs ??= new int[ThreadCacheLength]);
+            int len2 = s2.Length;
+            if (len2 <= ThreadCacheMaxLength) {
+                int[]? cached = tlsChar1Costs;
+                if (cached == null || cached.Length < len2) {
+                    int size = ThreadCacheMinLength;
+                    while (size < len2) size *= 2;
+                    tlsChar1Costs = cached = new int[size];
+                }
+                return Distance(s1, s2, maxDistance, cached);
             }
 #if NET8_0_OR_GREATER
             int[] rented = System.Buffers.ArrayPool<int>.Shared.Rent(s2.Length);
@@ -201,7 +210,11 @@ namespace SoftWx.Match {
         // the whole row, every cell is initialized upfront, and the early exit can never trigger.
         // Uses a single 1D row buffer (O(len2) space) instead of a full 2D matrix; leftCharCost/aboveCharCost
         // carry the diagonal and previous-column values in registers.
+        // Inlining measured faster on .NET Framework for short strings, but slower on .NET 8+ for longer
+        // bounded calls (up to ~30% at 256-1024 chars), so it is applied on netstandard2.0 only.
+#if !NET8_0_OR_GREATER
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#endif
         private static int Distance(CharSpan s1, CharSpan s2, int maxDistance, IntSpan char1Costs) {
             int len1 = s1.Length;
             int len2 = s2.Length;
@@ -229,9 +242,16 @@ namespace SoftWx.Match {
                 if (jEnd < len2) char1Costs[jEnd++] = maxDistance + 1;
                 // Slicing the band so j runs from 0 lets RyuJIT widen j and strength-reduce the loop
                 // (one shared offset, count down to zero), matching a plain 0..Length loop.
+                // The .NET Framework JIT is faster indexing the unsliced row with absolute j.
+#if NET8_0_OR_GREATER
                 CharSpan s2Band = s2.Slice(jStart, jEnd - jStart);
                 IntSpan costBand = char1Costs.Slice(jStart, jEnd - jStart);
                 for (int j = 0; j < s2Band.Length; ++j) {
+#else
+                CharSpan s2Band = s2;
+                IntSpan costBand = char1Costs;
+                for (int j = jStart; j < jEnd; ++j) {
+#endif
                     currentCost = leftCharCost; // cost on diagonal (substitution)
                     leftCharCost = costBand[j];
                     if (s2Band[j] != char1) {

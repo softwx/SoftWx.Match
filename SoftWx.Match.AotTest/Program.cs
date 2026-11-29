@@ -40,9 +40,9 @@ namespace SoftWx.Match.AotTest {
             AssertEqual(0.4, Similarity.Levenshtein(span1, span2), "Static Similarity.Levenshtein span");
             AssertEqual(0.9, Similarity.DamerauOSA(span1, span3, 0.75), "Static Similarity.DamerauOSA span bounded");
 
-            // Oversized (> 512 chars) path exercising ArrayPool<int>.Shared
-            string long1 = "x" + new string('a', 598) + "y";
-            string long2 = "z" + new string('a', 598) + "w";
+            // Oversized (> 4096 chars, the per-thread buffer cap) path exercising ArrayPool<int>.Shared
+            string long1 = "x" + new string('a', 4198) + "y";
+            string long2 = "z" + new string('a', 4198) + "w";
             AssertEqual(2.0, lev.Distance(long1, long2), "Levenshtein oversized");
             AssertEqual(2, Distance.Levenshtein(long1, long2, 2), "Static Levenshtein oversized bounded");
             AssertEqual(2.0, dam.Distance(long1, long2), "DamerauOSA oversized");

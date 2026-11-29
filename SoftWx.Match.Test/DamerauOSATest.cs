@@ -506,6 +506,23 @@ namespace SoftWx.Match.Test {
             Assert.AreEqual(2, midSized.Distance(mid1, mid2, 2));
             Assert.AreEqual(-1, midSized.Distance(mid1, mid2, 1));
         }
+
+        [TestMethod]
+        public void DamerauOSAShouldHandleBufferGrowthTiers() {
+            // Per-thread buffer starts at 512 per row and doubles up to 4096; longer strings use ArrayPool
+            // or a transient array. Order exercises fallback, growth, reuse of a larger buffer, and exact cap.
+            var ed = new DamerauOSA();
+            foreach (int len in new[] { 4200, 2000, 600, 300, 4096, 1025, 4097 }) {
+                string s1 = "xy" + new string('a', len - 3) + "z";
+                string s2 = "yx" + new string('a', len - 3) + "w";
+                Assert.AreEqual(2, ed.Distance(s1, s2), $"len {len}");
+                Assert.AreEqual(2, ed.Distance(s1, s2, 2), $"len {len}");
+                Assert.AreEqual(-1, ed.Distance(s1, s2, 1), $"len {len}");
+                Assert.AreEqual(2, Distance.DamerauOSA(s1, s2), $"len {len}");
+                Assert.AreEqual(2, Distance.DamerauOSA(s1, s2, 3), $"len {len}");
+                Assert.AreEqual(len, Distance.DamerauOSA(new string('b', len), s2), $"len {len}");
+            }
+        }
     }
 }
 /*

@@ -218,9 +218,7 @@ dotnet run --project SoftWx.Match.Benchmark -c Release
 - Added the `Transform` class: `NormalizeString` (folds case, diacritics/Unicode letters, digits, punctuation, and whitespace), `StandardizeName` (standardizes Arabic `abd` names and multi-word surname particles), and `SimplifiedWord` (pseudo-phonetic word simplification), with `ReadOnlySpan<char>` overloads and `Try*` span writers on `.NET 8+` (`TryNormalizeString` allocates only for non-ASCII input)
 - `Levenshtein` and `DamerauOSA` instances are now stateless and thread-safe, sharing the static methods' scratch buffers; the `expectedMaxStringLength` constructor argument is still validated but no longer has any effect
 - Merged the bounded and unbounded edit distance paths into one DP loop per algorithm, and simplified null handling and buffer acquisition, cutting the edit distance code by over a quarter with unchanged results
-- Edit distance scratch buffers are now a per-thread 512-element buffer allocated on first use (2 KB for `Levenshtein`, 4 KB for `DamerauOSA`), with `ArrayPool` for longer inputs on `.NET 8+` and a transient array on `netstandard2.0`
-- On `netstandard2.0`, comparisons of strings longer than 512 chars now allocate a transient buffer per call (instances previously reused a buffer up to 512 chars or `expectedMaxStringLength`)
-- The internal `netstandard2.0` `IntSpan` shim now supports nonzero slice starts, replacing the v3.1.0 start-offset hardening
+- Edit distance scratch buffers are now one per-thread buffer allocated on first use at 512 elements (2 KB for `Levenshtein`, 4 KB for `DamerauOSA`) and doubled as needed up to 4096 elements (16 KB / 32 KB), with `ArrayPool` for longer inputs on `.NET 8+` and a transient array on `netstandard2.0`; static methods no longer allocate or rent for strings between 512 and 4096 chars
 
 **v3.1.0**
 - Added `ReadOnlySpan<char>` default interface methods to `IDistance` and `ISimilarity` on `.NET 8+` without breaking existing implementers

@@ -529,6 +529,23 @@ namespace SoftWx.Match.Test {
             Assert.AreEqual(2, midSized.Distance(mid1, mid2, 2));
             Assert.AreEqual(-1, midSized.Distance(mid1, mid2, 1));
         }
+
+        [TestMethod]
+        public void LevShouldHandleBufferGrowthTiers() {
+            // Per-thread buffer starts at 512 and doubles up to 4096; longer strings use ArrayPool or a
+            // transient array. Order exercises fallback, growth, reuse of a larger buffer, and exact cap.
+            var ed = new Levenshtein();
+            foreach (int len in new[] { 4200, 2000, 600, 300, 4096, 1025, 4097 }) {
+                string s1 = "x" + new string('a', len - 2) + "y";
+                string s2 = "z" + new string('a', len - 2) + "w";
+                Assert.AreEqual(2, ed.Distance(s1, s2), $"len {len}");
+                Assert.AreEqual(2, ed.Distance(s1, s2, 2), $"len {len}");
+                Assert.AreEqual(-1, ed.Distance(s1, s2, 1), $"len {len}");
+                Assert.AreEqual(2, Distance.Levenshtein(s1, s2), $"len {len}");
+                Assert.AreEqual(2, Distance.Levenshtein(s1, s2, 3), $"len {len}");
+                Assert.AreEqual(len, Distance.Levenshtein(new string('b', len), s2), $"len {len}");
+            }
+        }
     }
 }
 /*
