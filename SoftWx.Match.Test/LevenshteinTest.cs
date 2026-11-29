@@ -1,4 +1,4 @@
-﻿// Copyright © 2015-2026 Steve Hatchett
+// Copyright © 2015-2026 Steve Hatchett
 // SPDX-License-Identifier: MIT
 // Released under the MIT License the text of which appears at the end of this file.
 // <authors> Steve Hatchett
@@ -358,7 +358,6 @@ namespace SoftWx.Match.Test {
             });
         }
 
-#if !TEST_NETSTANDARD
         [TestMethod]
         public void LevSpanOverloadsShouldMatchStringOverloads() {
             var ed = new Levenshtein();
@@ -437,7 +436,6 @@ namespace SoftWx.Match.Test {
             Assert.AreEqual(0.4, isim.Similarity(slice1, slice2), 1e-12);
             Assert.AreEqual(-1, isim.Similarity(slice1, slice2, 0.5));
         }
-#endif
 
         [TestMethod]
         public void LevBoundedShouldHandleLongerStringsWithCommonPrefix() {
@@ -485,10 +483,8 @@ namespace SoftWx.Match.Test {
                     int expectedBounded = (expectedDist <= maxDist) ? expectedDist : -1;
                     Assert.AreEqual(expectedBounded, (int)ed.Distance(s1, s2, maxDist), $"len1={s1.Length}, len2={s2.Length}, max={maxDist}");
                     Assert.AreEqual(expectedBounded, Distance.Levenshtein(s1, s2, maxDist), $"len1={s1.Length}, len2={s2.Length}, max={maxDist}");
-#if !TEST_NETSTANDARD
                     Assert.AreEqual(expectedBounded, (int)ed.Distance(s1.AsSpan(), s2.AsSpan(), maxDist), $"span len1={s1.Length}, len2={s2.Length}, max={maxDist}");
                     Assert.AreEqual(expectedBounded, Distance.Levenshtein(s1.AsSpan(), s2.AsSpan(), maxDist), $"span len1={s1.Length}, len2={s2.Length}, max={maxDist}");
-#endif
                 }
 
                 foreach (double minSim in minSimilarities) {

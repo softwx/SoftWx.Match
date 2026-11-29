@@ -40,16 +40,10 @@ jobs:
       - name: Test (.NET 8 & .NET 10)
         run: dotnet test SoftWx.Match.Test/SoftWx.Match.Test.csproj --configuration Release --no-build --verbosity normal
 
-      - name: Test (netstandard2.0 target)
-        run: dotnet test SoftWx.Match.Test/SoftWx.Match.Test.csproj --configuration Release -f net8.0 -p:TestNetStandard=true --verbosity normal
-
       - name: Test (.NET 8, Debug)
         run: dotnet test SoftWx.Match.Test/SoftWx.Match.Test.csproj --configuration Debug -f net8.0 --verbosity normal
 
-      - name: Test (netstandard2.0 target, Debug)
-        run: dotnet test SoftWx.Match.Test/SoftWx.Match.Test.csproj --configuration Debug -f net8.0 -p:TestNetStandard=true --verbosity normal
-
-      - name: Verify standalone single-algorithm copyability (.NET 8 & netstandard2.0)
+      - name: Verify standalone single-algorithm copyability (.NET 8)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -100,26 +94,9 @@ jobs:
               }
               dotnet run --project (Join-Path $dir 'copytest.csproj') -c Release
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-              $nsDir = Join-Path $root "$algo-ns20"
-              New-Item -ItemType Directory -Path $nsDir -Force | Out-Null
-              Copy-Item $srcPath, "SoftWx.Match/Helpers.cs", "SoftWx.Match/SpanShim.cs" $nsDir
-              @'
-          <Project Sdk="Microsoft.NET.Sdk">
-            <PropertyGroup>
-              <TargetFramework>netstandard2.0</TargetFramework>
-              <LangVersion>latest</LangVersion>
-              <Nullable>enable</Nullable>
-              <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-            </PropertyGroup>
-          </Project>
-          '@ | Set-Content (Join-Path $nsDir 'copytest-ns20.csproj')
-              dotnet build (Join-Path $nsDir 'copytest-ns20.csproj') -c Release
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
 
-            # Verify Transform.cs compiles and runs standalone on .NET 8 (no Helpers.cs or SpanShim.cs)
-            # and with SpanShim.cs on netstandard2.0 (matching Levenshtein.cs / DamerauOSA.cs)
+            # Verify Transform.cs compiles and runs standalone on .NET 8 (no Helpers.cs)
             $tDir = Join-Path $root 'Transform'
             New-Item -ItemType Directory -Path $tDir -Force | Out-Null
             Copy-Item "SoftWx.Match/Transform.cs" $tDir
@@ -154,22 +131,6 @@ jobs:
           Console.WriteLine("Transform standalone copy check passed.");
           '@ | Set-Content (Join-Path $tDir 'Program.cs')
             dotnet run --project (Join-Path $tDir 'copytest.csproj') -c Release
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-            $tNsDir = Join-Path $root 'Transform-ns20'
-            New-Item -ItemType Directory -Path $tNsDir -Force | Out-Null
-            Copy-Item "SoftWx.Match/Transform.cs", "SoftWx.Match/SpanShim.cs" $tNsDir
-            @'
-          <Project Sdk="Microsoft.NET.Sdk">
-            <PropertyGroup>
-              <TargetFramework>netstandard2.0</TargetFramework>
-              <LangVersion>latest</LangVersion>
-              <Nullable>enable</Nullable>
-              <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-            </PropertyGroup>
-          </Project>
-          '@ | Set-Content (Join-Path $tNsDir 'copytest-ns20.csproj')
-            dotnet build (Join-Path $tNsDir 'copytest-ns20.csproj') -c Release
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } finally {
             Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue

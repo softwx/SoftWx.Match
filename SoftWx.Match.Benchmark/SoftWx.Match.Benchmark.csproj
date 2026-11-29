@@ -11,12 +11,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="wordlist.txt">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\SoftWx.Match\SoftWx.Match.csproj" />
   </ItemGroup>
 

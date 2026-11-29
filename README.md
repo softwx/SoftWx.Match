@@ -4,7 +4,7 @@
 [![CI](https://github.com/softwx/SoftWx.Match/actions/workflows/ci.yml/badge.svg)](https://github.com/softwx/SoftWx.Match/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-C# library to support text and person name fuzzy matching, targeting `.NET Standard 2.0`, `.NET 8`, and `.NET 10` (with nullable annotations, Source Link, and NativeAOT/trimming compatibility).
+C# library to support text and person name fuzzy matching, targeting `.NET 8` and `.NET 10` (with nullable annotations, Source Link, and NativeAOT/trimming compatibility).
 
 ## Installation
 
@@ -16,9 +16,8 @@ dotnet add package SoftWx.Match
 
 SoftWx.Match has no external dependencies, and minimal internal dependencies. Each source file carries its MIT license so you can copy only the files you need directly into your project:
 
-- **`.NET 8+` (single algorithm — instance + static `Distance`/`Similarity` methods):** copy `Levenshtein.cs` (or `DamerauOSA.cs`) and `Helpers.cs`. If you don't need the interfaces, remove `: IDistance, ISimilarity` from the class declaration; otherwise also copy `IDistance.cs` and `ISimilarity.cs`.
-- **`.NET 8+` (`Transform` — `NormalizeString`, `StandardizeName`, `SimplifiedWord`):** copy `Transform.cs` alone (zero internal dependencies).
-- **`.NET Standard 2.0` / older frameworks:** also include `SpanShim.cs`.
+- **Single algorithm (instance + static `Distance`/`Similarity` methods):** copy `Levenshtein.cs` (or `DamerauOSA.cs`) and `Helpers.cs`. If you don't need the interfaces, remove `: IDistance, ISimilarity` from the class declaration; otherwise also copy `IDistance.cs` and `ISimilarity.cs`.
+- **`Transform` (`NormalizeString`, `StandardizeName`, `SimplifiedWord`):** copy `Transform.cs` alone (zero internal dependencies).
 
 ## Overview
 
@@ -29,7 +28,7 @@ This project started as a place to publish code from a series of blog posts on o
 
 A primary goal of the library is to provide string distance and similarity methods optimized for speed and memory efficiency. Functionality is exposed both as instantiable classes (implementing `IDistance` / `ISimilarity`) and as static methods; both are thread-safe, and instances hold no state, so a single instance can be shared across threads.
 
-SoftWx.Match is a 100% safe managed C# implementation of Wagner-Fischer Levenshtein and Damerau-Levenshtein OSA — ideal for short strings (person names, words, identifiers) and bounded `maxDistance` / `minSimilarity` filtering, with zero steady-state allocations on `.NET 8+`. For unbounded edit distance on long strings (or bulk 1-to-many ASCII searches against a fixed query), bit-parallel algorithms such as Myers/Hyyrö are asymptotically faster.
+SoftWx.Match is a 100% safe managed C# implementation of Wagner-Fischer Levenshtein and Damerau-Levenshtein OSA — ideal for short strings (person names, words, identifiers) and bounded `maxDistance` / `minSimilarity` filtering, with zero steady-state allocations. For unbounded edit distance on long strings (or bulk 1-to-many ASCII searches against a fixed query), bit-parallel algorithms such as Myers/Hyyrö are asymptotically faster.
 
 ## Distance
 
@@ -49,14 +48,14 @@ var ed = new Levenshtein();
 double dist = ed.Distance("flintstone", "hanson");        // 6
 // Specify a maxDistance for significant speed improvements
 dist = ed.Distance("flintstone", "hanson", 2);            // -1 (exceeds maxDistance)
-// ReadOnlySpan<char> overloads (.NET 8+) avoid substring allocations
+// ReadOnlySpan<char> overloads avoid substring allocations
 dist = ed.Distance("fred flintstone".AsSpan(5), "hanson".AsSpan()); // 6
 
 // Thread-safe static (and string / ReadOnlySpan<char> extension) methods
 int staticDist = Distance.Levenshtein("flintstone", "hanson");      // 6
 staticDist = Distance.Levenshtein("flintstone", "hanson", 2);       // -1
 staticDist = "flintstone".Levenshtein("hanson");                    // 6
-staticDist = "fred flintstone".AsSpan(5).Levenshtein("hanson".AsSpan(), 2); // -1 (.NET 8+)
+staticDist = "fred flintstone".AsSpan(5).Levenshtein("hanson".AsSpan(), 2); // -1
 ```
 
 ### Damerau-Levenshtein OSA
@@ -72,14 +71,14 @@ double dist = ed.Distance("flintstone", "hanson");        // 6
 dist = ed.Distance("flintstone", "flintsotne");           // 1 (adjacent transposition)
 // Specify a maxDistance for significant speed improvements
 dist = ed.Distance("flintstone", "hanson", 2);            // -1
-// ReadOnlySpan<char> overloads (.NET 8+) avoid substring allocations
+// ReadOnlySpan<char> overloads avoid substring allocations
 dist = ed.Distance("fred flintstone".AsSpan(5), "flintsotne".AsSpan(), 2); // 1
 
 // Thread-safe static (and string / ReadOnlySpan<char> extension) methods
 int staticDist = Distance.DamerauOSA("flintstone", "hanson");       // 6
 staticDist = Distance.DamerauOSA("flintstone", "flintsotne", 2);    // 1
 staticDist = "flintstone".DamerauOSA("flintsotne");                 // 1
-staticDist = "fred flintstone".AsSpan(5).DamerauOSA("flintsotne".AsSpan()); // 1 (.NET 8+)
+staticDist = "fred flintstone".AsSpan(5).DamerauOSA("flintsotne".AsSpan()); // 1
 ```
 
 ## Similarity
@@ -96,12 +95,12 @@ var ed = new Levenshtein();
 double sim = ed.Similarity("flintstone", "hanson");       // 0.4
 // Specify a minSimilarity for significant speed improvements
 sim = ed.Similarity("flintstone", "hanson", 0.75);        // -1 (below minSimilarity)
-sim = ed.Similarity("fred flintstone".AsSpan(5), "hanson".AsSpan()); // 0.4 (.NET 8+)
+sim = ed.Similarity("fred flintstone".AsSpan(5), "hanson".AsSpan()); // 0.4
 
 // Thread-safe static methods
 sim = Similarity.Levenshtein("flintstone", "hanson");     // 0.4
 sim = Similarity.Levenshtein("flintstone", "hanson", 0.75); // -1
-sim = Similarity.Levenshtein("fred flintstone".AsSpan(5), "hanson".AsSpan(), 0.4); // 0.4 (.NET 8+)
+sim = Similarity.Levenshtein("fred flintstone".AsSpan(5), "hanson".AsSpan(), 0.4); // 0.4
 ```
 
 ### Damerau-Levenshtein OSA
@@ -114,12 +113,12 @@ var ed = new DamerauOSA();
 double sim = ed.Similarity("flintstone", "flintsotne");   // 0.9
 // Specify a minSimilarity for significant speed improvements
 sim = ed.Similarity("flintstone", "flintsotne", 0.75);    // 0.9
-sim = ed.Similarity("fred flintstone".AsSpan(5), "flintsotne".AsSpan()); // 0.9 (.NET 8+)
+sim = ed.Similarity("fred flintstone".AsSpan(5), "flintsotne".AsSpan()); // 0.9
 
 // Thread-safe static methods
 sim = Similarity.DamerauOSA("flintstone", "flintsotne");  // 0.9
 sim = Similarity.DamerauOSA("flintstone", "hanson", 0.75); // -1
-sim = Similarity.DamerauOSA("fred flintstone".AsSpan(5), "flintsotne".AsSpan(), 0.75); // 0.9 (.NET 8+)
+sim = Similarity.DamerauOSA("fred flintstone".AsSpan(5), "flintsotne".AsSpan(), 0.75); // 0.9
 ```
 
 ## Transform
@@ -149,7 +148,7 @@ norm = "J0hn 10pez 99".NormalizeString(digitHandling: DigitHandling.CommonTypos)
 // Preserve Unicode letters (NFC + invariant lowercase) for non-English edit distance
 norm = "Jose\u0301 Mun\u0303oz".NormalizeString(foldToEnglishChars: false); // "josé muñoz"
 
-// .NET 8+ zero-allocation span writer (zero heap allocations for ASCII inputs)
+// Zero-allocation span writer (zero heap allocations for ASCII inputs)
 Span<char> normBuf = stackalloc char[64];
 if (Transform.TryNormalizeString("  St. John O'Brien  ".AsSpan(), normBuf, out int nLen)) {
     ReadOnlySpan<char> normalized = normBuf.Slice(0, nLen);                // "st john obrien"
@@ -178,7 +177,7 @@ std = "de la cruz".StandardizeName();                               // "delacruz
 std = "van william".StandardizeName();                              // "van william"
 std = "van dyke".StandardizeName(isFamilyName: true);               // "vandyke"
 
-// .NET 8+ zero-allocation span writer
+// Zero-allocation span writer
 Span<char> stdBuf = stackalloc char[64];
 if (Transform.TryStandardizeName("abdelaziz".AsSpan(), stdBuf, out int sLen)) {
     ReadOnlySpan<char> standardized = stdBuf.Slice(0, sLen);        // "abdul aziz"
@@ -196,10 +195,10 @@ using SoftWx.Match;
 string? key = Transform.SimplifiedWord("ashleigh");         // "ashly"
 key = "schneider".SimplifiedWord();                         // "shnider"
 
-// .NET 8+ ReadOnlySpan<char> overload (avoids substring allocation)
+// ReadOnlySpan<char> overload (avoids substring allocation)
 key = "allen smith".AsSpan(0, 5).SimplifiedWord();          // "alen"
 
-// .NET 8+ zero-allocation span writer for high-throughput indexing
+// Zero-allocation span writer for high-throughput indexing
 Span<char> buffer = stackalloc char[64];
 if (Transform.TrySimplifiedWord("jacqueline".AsSpan(), buffer, out int written)) {
     ReadOnlySpan<char> simplified = buffer.Slice(0, written); // "jaceline"

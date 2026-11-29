@@ -292,7 +292,6 @@ namespace SoftWx.Match.Test {
             Assert.IsTrue(expandedResult.StartsWith("acsacs", StringComparison.Ordinal));
         }
 
-#if !TEST_NETSTANDARD
         [TestMethod]
         public void SimplifiedWordSpanAndTryOverloadsShouldMatchStringOverload() {
             string[] words = [
@@ -337,7 +336,6 @@ namespace SoftWx.Match.Test {
             Assert.IsTrue(Transform.TrySimplifiedWord(longWord.AsSpan(), buf, out int longWritten));
             Assert.AreEqual("macby", new string(buf.Slice(0, longWritten)));
         }
-#endif
 
         [TestMethod]
         public void SimplifiedWordShouldBeThreadSafe() {
@@ -353,11 +351,9 @@ namespace SoftWx.Match.Test {
             Parallel.For(0, 2000, iter => {
                 int idx = iter % words.Length;
                 Assert.AreEqual(expected[idx], words[idx].SimplifiedWord());
-#if !TEST_NETSTANDARD
                 Span<char> dst = stackalloc char[32];
                 Assert.IsTrue(Transform.TrySimplifiedWord(words[idx].AsSpan(), dst, out int written));
                 Assert.AreEqual(expected[idx], new string(dst.Slice(0, written)));
-#endif
             });
         }
 
@@ -384,13 +380,11 @@ namespace SoftWx.Match.Test {
         public void NormalizeStringShouldRejectInvalidDigitHandling() {
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => "abc".NormalizeString(digitHandling: (DigitHandling)99));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Transform.NormalizeString((string?)null, digitHandling: (DigitHandling)(-1)));
-#if !TEST_NETSTANDARD
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => "abc".AsSpan().NormalizeString(digitHandling: (DigitHandling)99));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => {
                 Span<char> dst = stackalloc char[16];
                 Transform.TryNormalizeString("abc".AsSpan(), dst, out _, digitHandling: (DigitHandling)99);
             });
-#endif
         }
 
         [TestMethod]
@@ -488,7 +482,6 @@ namespace SoftWx.Match.Test {
             Assert.IsTrue(result.StartsWith("ffiffiffi", StringComparison.Ordinal));
         }
 
-#if !TEST_NETSTANDARD
         [TestMethod]
         public void NormalizeStringSpanAndTryOverloadsShouldMatchStringOverload() {
             string[] samples = [
@@ -528,7 +521,6 @@ namespace SoftWx.Match.Test {
                 }
             }
         }
-#endif
 
         [TestMethod]
         public void NormalizeStringShouldBeThreadSafe() {
@@ -544,11 +536,9 @@ namespace SoftWx.Match.Test {
             Parallel.For(0, 2000, iter => {
                 int idx = iter % samples.Length;
                 Assert.AreEqual(expected[idx], samples[idx].NormalizeString(digitHandling: DigitHandling.CommonTypos));
-#if !TEST_NETSTANDARD
                 Span<char> dst = stackalloc char[64];
                 Assert.IsTrue(Transform.TryNormalizeString(samples[idx].AsSpan(), dst, out int written, digitHandling: DigitHandling.CommonTypos));
                 Assert.AreEqual(expected[idx], new string(dst.Slice(0, written)));
-#endif
             });
         }
 
@@ -749,7 +739,6 @@ namespace SoftWx.Match.Test {
             Assert.AreEqual("abdul rahman " + new string('a', 600) + " vanderpool", result);
         }
 
-#if !TEST_NETSTANDARD
         [TestMethod]
         public void StandardizeNameSpanAndTryOverloadsShouldMatchStringOverload() {
             string[] samples = [
@@ -785,7 +774,6 @@ namespace SoftWx.Match.Test {
                 }
             }
         }
-#endif
 
         [TestMethod]
         public void StandardizeNameShouldBeThreadSafe() {
@@ -801,11 +789,9 @@ namespace SoftWx.Match.Test {
             Parallel.For(0, 2000, iter => {
                 int idx = iter % samples.Length;
                 Assert.AreEqual(expected[idx], samples[idx].StandardizeName(isFamilyName: true));
-#if !TEST_NETSTANDARD
                 Span<char> dst = stackalloc char[64];
                 Assert.IsTrue(Transform.TryStandardizeName(samples[idx].AsSpan(), dst, out int written, isFamilyName: true));
                 Assert.AreEqual(expected[idx], new string(dst.Slice(0, written)));
-#endif
             });
         }
     }

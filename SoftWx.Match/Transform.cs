@@ -4,15 +4,11 @@
 // <authors> Steve Hatchett
 
 using System;
+using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text;
-#if NET8_0_OR_GREATER
-using System.Buffers;
-using CharSpan = System.ReadOnlySpan<char>;
-using CharBuffer = System.Span<char>;
-#endif
 
 namespace SoftWx.Match {
     /// <summary>Specifies how ASCII digits (<c>'0'</c>–<c>'9'</c>) are handled by
@@ -35,7 +31,7 @@ namespace SoftWx.Match {
     /// <remarks>https://github.com/softwx/SoftWx.Match
     /// All methods in this class are stateless and thread-safe. Methods use a per-thread scratch
     /// buffer to avoid intermediate heap allocations, with an <c>ArrayPool&lt;char&gt;</c> fallback
-    /// for long inputs on .NET 8 and later (a transient array on .NET Standard 2.0).</remarks>
+    /// for long inputs.</remarks>
     public static class Transform {
         /// <summary>Normalizes a string by folding case, Unicode characters/diacritics, digits,
         /// punctuation, and whitespace into a clean, consistent form for fuzzy matching.</summary>
@@ -133,7 +129,6 @@ namespace SoftWx.Match {
             return ToResult(buf, length, word.AsSpan(), word);
         }
 
-#if NET8_0_OR_GREATER
         /// <summary>Normalizes a character span by folding case, Unicode characters/diacritics,
         /// digits, punctuation, and whitespace into a clean, consistent form for fuzzy matching.</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
@@ -285,25 +280,16 @@ namespace SoftWx.Match {
             ReleaseBuffer(buf);
             return fits;
         }
-#endif
-
-        // CharSpan / CharBuffer resolve to System.ReadOnlySpan<char> / System.Span<char> on .NET 8+
-        // and to lightweight internal shims on netstandard2.0 (see SpanShim.cs).
 
         private const int ThreadCacheLength = 512;
         [ThreadStatic]
         private static char[]? tlsBuffer;
 
         // Threadsafe scratch buffer acquisition: a per-thread 512-char (1 KB) buffer, allocated on first use.
-        // Longer requests rent from ArrayPool on .NET 8+, or use a transient array on netstandard2.0.
-        // Callers release the buffer with ReleaseBuffer (via ToResult or TryCopy) when done with it.
+        // Longer requests rent from ArrayPool. Callers release the buffer with ReleaseBuffer (via ToResult or TryCopy).
         private static char[] GetBuffer(int length) {
             if (length <= ThreadCacheLength) return tlsBuffer ??= new char[ThreadCacheLength];
-#if NET8_0_OR_GREATER
             return ArrayPool<char>.Shared.Rent(length);
-#else
-            return new char[length];
-#endif
         }
 
         // Returns a rented buffer to ArrayPool (only rented buffers are longer than the thread cache).
@@ -311,24 +297,16 @@ namespace SoftWx.Match {
         // the pool, which ArrayPool permits (it is then garbage collected).
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void ReleaseBuffer(char[] buf) {
-#if NET8_0_OR_GREATER
             if (buf.Length > ThreadCacheLength) ArrayPool<char>.Shared.Return(buf);
-#endif
         }
 
         // Converts the result in the scratch buffer to a string and releases the buffer. Returns original
         // instead of a new string when the result equals the source (original is null for span inputs).
-        private static string ToResult(char[] buf, int length, CharSpan src, string? original) {
-#if NET8_0_OR_GREATER
-            CharBuffer result = ((CharBuffer)buf).Slice(0, length);
+        private static string ToResult(char[] buf, int length, ReadOnlySpan<char> src, string? original) {
+            ReadOnlySpan<char> result = buf.AsSpan(0, length);
             string str = (length == 0) ? string.Empty
                 : (original != null && result.SequenceEqual(src)) ? original
                 : result.ToString();
-#else
-            string str = (length == 0) ? string.Empty
-                : (original != null && CharBuffer.SequenceEqual(buf, length, src)) ? original
-                : new string(buf, 0, length);
-#endif
             ReleaseBuffer(buf);
             return str;
         }
@@ -336,13 +314,13 @@ namespace SoftWx.Match {
         // The *ToBuffer methods write the transformed text into a scratch buffer sized for the worst case,
         // so the core methods never check capacity. Callers pass the buffer to ToResult or TryCopy.
         private static char[] NormalizeToBuffer(
-            CharSpan src,
+            ReadOnlySpan<char> src,
             string? original,
             bool foldToEnglishChars,
             DigitHandling digitHandling,
             out int length) {
             bool hasNonAscii = ContainsNonAscii(src);
-            CharSpan work = hasNonAscii
+            ReadOnlySpan<char> work = hasNonAscii
                 ? PrepareUnicodeString(original ?? src.ToString(), foldToEnglishChars).AsSpan()
                 : src;
             char[] buf = GetBuffer(GetMaxNormalizedLength(work.Length, hasNonAscii && foldToEnglishChars));
@@ -350,14 +328,14 @@ namespace SoftWx.Match {
             return buf;
         }
 
-        private static char[] StandardizeToBuffer(CharSpan src, bool isFamilyName, out int length) {
+        private static char[] StandardizeToBuffer(ReadOnlySpan<char> src, bool isFamilyName, out int length) {
             char[] buf = GetBuffer(GetMaxStandardizedLength(src.Length));
             length = StandardizeCore(src, buf, isFamilyName);
             return buf;
         }
 
-        private static char[] SimplifyToBuffer(CharSpan src, out int length) {
-            // Room for the output plus, on .NET 8+, the rare ending rewrite's copy of the source (see SimplifyWithEndingPrep).
+        private static char[] SimplifyToBuffer(ReadOnlySpan<char> src, out int length) {
+            // Room for the output plus the rare ending rewrite's copy of the source (see SimplifyWithEndingPrep).
             char[] buf = GetBuffer(GetMaxOutputLength(src.Length) + src.Length);
             length = SimplifyEntry(src, buf);
             return buf;
@@ -376,30 +354,11 @@ namespace SoftWx.Match {
             return mayExpandLigatures ? workLen * 3 : workLen;
         }
 
-#if !NET8_0_OR_GREATER
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#endif
-        private static bool ContainsNonAscii(CharSpan text) {
-#if NET8_0_OR_GREATER
+        private static bool ContainsNonAscii(ReadOnlySpan<char> text) {
             for (int i = 0; i < text.Length; i++) {
                 if (text[i] > 127) return true;
             }
             return false;
-#else
-            string s = text.str;
-            int len = text.Length;
-            int o = text.start;
-            if (o == 0) {
-                for (int i = 0; i < len; i++) {
-                    if (s[i] > 127) return true;
-                }
-            } else {
-                for (int i = 0; i < len; i++) {
-                    if (s[o + i] > 127) return true;
-                }
-            }
-            return false;
-#endif
         }
 
         private static string PrepareUnicodeString(string text, bool foldToEnglishChars) {
@@ -413,8 +372,8 @@ namespace SoftWx.Match {
         /// <paramref name="outBuf"/> (which must hold at least GetMaxNormalizedLength chars)
         /// and returns the written length.</summary>
         private static int NormalizeCore(
-            CharSpan source,
-            CharBuffer outBuf,
+            ReadOnlySpan<char> source,
+            Span<char> outBuf,
             bool foldToEnglishChars,
             DigitHandling digitHandling) {
             int srcLen = source.Length;
@@ -546,7 +505,7 @@ namespace SoftWx.Match {
 
         // NormalizeCore output: writes any pending word-separating space, then the character(s).
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void Emit(CharBuffer outBuf, ref int outLen, ref bool pendingSpace, char c) {
+        private static void Emit(Span<char> outBuf, ref int outLen, ref bool pendingSpace, char c) {
             if (pendingSpace) {
                 outBuf[outLen++] = ' ';
                 pendingSpace = false;
@@ -555,7 +514,7 @@ namespace SoftWx.Match {
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void Emit(CharBuffer outBuf, ref int outLen, ref bool pendingSpace, CharSpan chars) {
+        private static void Emit(Span<char> outBuf, ref int outLen, ref bool pendingSpace, ReadOnlySpan<char> chars) {
             if (pendingSpace) {
                 outBuf[outLen++] = ' ';
                 pendingSpace = false;
@@ -632,18 +591,18 @@ namespace SoftWx.Match {
         /// <summary>Standardizes pre-normalized lowercase space-separated name tokens from
         /// <paramref name="source"/> into <paramref name="outBuf"/> (which must hold at least
         /// GetMaxStandardizedLength chars) and returns the written length.</summary>
-        private static int StandardizeCore(CharSpan source, CharBuffer outBuf, bool isFamilyName) {
+        private static int StandardizeCore(ReadOnlySpan<char> source, Span<char> outBuf, bool isFamilyName) {
             int srcLen = source.Length;
             int outLen = 0;
             int pos = 0;
 
             while (pos < srcLen) {
-                CharSpan t0 = NextToken(source, pos, out int after0);
+                ReadOnlySpan<char> t0 = NextToken(source, pos, out int after0);
                 if (t0.Length == 0) break;
 
-                CharSpan t1 = NextToken(source, after0, out int after1);
+                ReadOnlySpan<char> t1 = NextToken(source, after0, out int after1);
                 int after2 = after1;
-                CharSpan t2 = (t1.Length > 0) ? NextToken(source, after1, out after2) : CharSpan.Empty;
+                ReadOnlySpan<char> t2 = (t1.Length > 0) ? NextToken(source, after1, out after2) : ReadOnlySpan<char>.Empty;
 
                 // 1. Arabic theophoric "abd" / transposed "adb" forms (always evaluated first)
                 if (t0.Length >= 3 && t0[0] == 'a'
@@ -705,10 +664,10 @@ namespace SoftWx.Match {
         /// <summary>Attempts to handle Arabic theophoric <c>abd</c> / transposed <c>adb</c> tokens.
         /// Returns <c>true</c> (after appending the standardized form) if handled.</summary>
         private static bool TryAppendArabicAbd(
-            CharSpan t0,
-            CharSpan t1,
-            CharSpan t2,
-            CharBuffer outBuf,
+            ReadOnlySpan<char> t0,
+            ReadOnlySpan<char> t1,
+            ReadOnlySpan<char> t2,
+            Span<char> outBuf,
             ref int outLen,
             out int tokensConsumed) {
             tokensConsumed = 0;
@@ -753,7 +712,7 @@ namespace SoftWx.Match {
                 // "abd" + article glued onto root ("abd alrahman", "abd elaziz", "abd ellah")
                 int artLen = GetMoonArticlePrefixLength(t1);
                 if (artLen > 0 && t1.Length > artLen) {
-                    CharSpan rem = t1.Slice(artLen);
+                    ReadOnlySpan<char> rem = t1.Slice(artLen);
                     if (TryAppendAbdullah(rem, outBuf, ref outLen)) {
                         tokensConsumed = 2;
                         return true;
@@ -790,7 +749,7 @@ namespace SoftWx.Match {
                 }
 
                 // Concatenated "abd(a|e|u|i|ou)l<rem>"
-                CharSpan rem = t0.Slice(fullPrefixLen);
+                ReadOnlySpan<char> rem = t0.Slice(fullPrefixLen);
                 if (TryAppendAbdullah(rem, outBuf, ref outLen)) {
                     tokensConsumed = 1;
                     return true;
@@ -825,7 +784,7 @@ namespace SoftWx.Match {
             if (len0 >= 8 && (t0[3] == 'a' || t0[3] == 'e' || t0[3] == 'u')) {
                 char c4 = t0[4];
                 if (c4 == t0[5] && (c4 == 'r' || c4 == 's' || c4 == 'n' || c4 == 't' || c4 == 'd' || c4 == 'z')) {
-                    CharSpan rem = t0.Slice(5);
+                    ReadOnlySpan<char> rem = t0.Slice(5);
                     if (rem.Length >= 4 && !EndsWithSlavicPatronymic(rem)) {
                         tokensConsumed = 1;
                         AppendWord(outBuf, ref outLen, "abdul");
@@ -835,7 +794,7 @@ namespace SoftWx.Match {
                 }
                 // "abdushshakur" -> "abdul shakur"
                 if (len0 >= 10 && c4 == 's' && t0[5] == 'h' && t0[6] == 's' && t0[7] == 'h') {
-                    CharSpan rem = t0.Slice(6);
+                    ReadOnlySpan<char> rem = t0.Slice(6);
                     if (!EndsWithSlavicPatronymic(rem)) {
                         tokensConsumed = 1;
                         AppendWord(outBuf, ref outLen, "abdul");
@@ -849,7 +808,7 @@ namespace SoftWx.Match {
             // and East African "abdi<rem>" (e.g. "abdirahman", "abdikadir").
             // Guard English "abduct*" and Slavic patronymics; short tails (len <= 3, e.g. "abdiel", "abdias") stay untouched.
             if (len0 >= 8 && (t0[3] == 'u' || t0[3] == 'i')) {
-                CharSpan rem = t0.Slice(4);
+                ReadOnlySpan<char> rem = t0.Slice(4);
                 bool isEnglishAbduct = (t0[3] == 'u' && SpanStartsWith(rem, "ct"));
                 if (!isEnglishAbduct && !EndsWithSlavicPatronymic(rem)) {
                     tokensConsumed = 1;
@@ -862,7 +821,7 @@ namespace SoftWx.Match {
             return false;
         }
 
-        private static bool TryAppendAbdullah(CharSpan rem, CharBuffer outBuf, ref int outLen) {
+        private static bool TryAppendAbdullah(ReadOnlySpan<char> rem, Span<char> outBuf, ref int outLen) {
             if (SpanEquals(rem, "lah") || SpanEquals(rem, "ah") || SpanEquals(rem, "allah")) {
                 AppendWord(outBuf, ref outLen, "abdullah");
                 return true;
@@ -881,13 +840,13 @@ namespace SoftWx.Match {
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static bool IsMoonArticle(CharSpan s) {
+        private static bool IsMoonArticle(ReadOnlySpan<char> s) {
             return SpanEquals(s, "al") || SpanEquals(s, "el") || SpanEquals(s, "ul")
                 || SpanEquals(s, "il") || SpanEquals(s, "oul");
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static int GetMoonArticlePrefixLength(CharSpan s) {
+        private static int GetMoonArticlePrefixLength(ReadOnlySpan<char> s) {
             if (s.Length >= 2 && s[1] == 'l' && (s[0] == 'a' || s[0] == 'e' || s[0] == 'u' || s[0] == 'i')) {
                 return 2;
             }
@@ -898,7 +857,7 @@ namespace SoftWx.Match {
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static bool IsSunArticleMatching(CharSpan article, CharSpan nextWord) {
+        private static bool IsSunArticleMatching(ReadOnlySpan<char> article, ReadOnlySpan<char> nextWord) {
             if (nextWord.Length == 0) return false;
             if (article.Length == 2 && (article[0] == 'a' || article[0] == 'e' || article[0] == 'u')) {
                 char c = article[1];
@@ -911,13 +870,13 @@ namespace SoftWx.Match {
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static bool EndsWithSlavicPatronymic(CharSpan s) {
+        private static bool EndsWithSlavicPatronymic(ReadOnlySpan<char> s) {
             int len = s.Length;
             return (len >= 3 && (s[len - 2] == 'o' || s[len - 2] == 'e') && s[len - 1] == 'v')
                 || (len >= 4 && (s[len - 3] == 'o' || s[len - 3] == 'e') && s[len - 2] == 'v' && s[len - 1] == 'a');
         }
 
-        private static bool IsSurnameOnlyParticle(CharSpan t) {
+        private static bool IsSurnameOnlyParticle(ReadOnlySpan<char> t) {
             switch (t.Length) {
                 case 2:
                     return SpanEquals(t, "de") || SpanEquals(t, "da") || SpanEquals(t, "di") || SpanEquals(t, "du")
@@ -934,13 +893,13 @@ namespace SoftWx.Match {
             }
         }
 
-        private static CharSpan NextToken(CharSpan source, int start, out int nextPos) {
+        private static ReadOnlySpan<char> NextToken(ReadOnlySpan<char> source, int start, out int nextPos) {
             int len = source.Length;
             int i = start;
             while (i < len && source[i] == ' ') i++;
             if (i >= len) {
                 nextPos = len;
-                return CharSpan.Empty;
+                return ReadOnlySpan<char>.Empty;
             }
             int tokStart = i;
             while (i < len && source[i] != ' ') i++;
@@ -949,7 +908,7 @@ namespace SoftWx.Match {
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static bool SpanEquals(CharSpan span, string literal) {
+        private static bool SpanEquals(ReadOnlySpan<char> span, string literal) {
             if (span.Length != literal.Length) return false;
             for (int i = 0; i < literal.Length; i++) {
                 if (span[i] != literal[i]) return false;
@@ -958,7 +917,7 @@ namespace SoftWx.Match {
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static bool SpanStartsWith(CharSpan span, string prefix) {
+        private static bool SpanStartsWith(ReadOnlySpan<char> span, string prefix) {
             if (span.Length < prefix.Length) return false;
             for (int i = 0; i < prefix.Length; i++) {
                 if (span[i] != prefix[i]) return false;
@@ -968,14 +927,14 @@ namespace SoftWx.Match {
 
         // StandardizeCore output: starts a new word (with a separating space unless it is the first).
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void AppendWord(CharBuffer outBuf, ref int outLen, CharSpan word) {
+        private static void AppendWord(Span<char> outBuf, ref int outLen, ReadOnlySpan<char> word) {
             if (outLen > 0) outBuf[outLen++] = ' ';
             Append(outBuf, ref outLen, word);
         }
 
         // Appends characters with no separator (e.g. joining a particle onto the following word).
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void Append(CharBuffer outBuf, ref int outLen, CharSpan chars) {
+        private static void Append(Span<char> outBuf, ref int outLen, ReadOnlySpan<char> chars) {
             for (int i = 0; i < chars.Length; i++) outBuf[outLen++] = chars[i];
         }
 
@@ -987,9 +946,9 @@ namespace SoftWx.Match {
         }
 
         // Writes the simplified word to the start of buf, which must hold GetMaxOutputLength(len) + len
-        // chars on .NET 8+ (the extra room holds the rare ending rewrite's copy of the source).
+        // chars (the extra room holds the rare ending rewrite's copy of the source).
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static int SimplifyEntry(CharSpan source, CharBuffer buf) {
+        private static int SimplifyEntry(ReadOnlySpan<char> source, Span<char> buf) {
             int len = source.Length;
             bool eeEnd = false;
             if (len >= 2) {
@@ -1009,29 +968,20 @@ namespace SoftWx.Match {
             return SimplifyCore(source, eeEnd, buf);
         }
 
-        // Cold Stage-1 ending rewrite for the rare ~0.8% of words ending in een/eet/icci/iccy. On .NET 8+,
-        // the rewritten copy goes in buf after the output region so one scratch buffer serves both.
+        // Cold Stage-1 ending rewrite for the rare ~0.8% of words ending in een/eet/icci/iccy. The rewritten
+        // copy of the source goes in buf after the output region, so one scratch buffer serves both.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static int SimplifyWithEndingPrep(CharSpan source, CharBuffer buf) {
+        private static int SimplifyWithEndingPrep(ReadOnlySpan<char> source, Span<char> buf) {
             int srcLen = source.Length;
-#if NET8_0_OR_GREATER
-            CharBuffer prep = buf.Slice(GetMaxOutputLength(srcLen), srcLen);
+            Span<char> prep = buf.Slice(GetMaxOutputLength(srcLen), srcLen);
             for (int k = 0; k < srcLen; k++) prep[k] = source[k];
             int pLen = ApplyEndingPrep(prep, srcLen);
-            CharSpan prepped = prep.Slice(0, pLen);
-#else
-            // On netstandard2.0, CharBuffer is offset-free and CharSpan is string-backed, so use a
-            // small transient array and materialize the rewritten word as a string.
-            char[] prep = new char[srcLen];
-            for (int k = 0; k < srcLen; k++) prep[k] = source[k];
-            int pLen = ApplyEndingPrep(prep, srcLen);
-            CharSpan prepped = new string(prep, 0, pLen).AsSpan();
-#endif
+            ReadOnlySpan<char> prepped = prep.Slice(0, pLen);
             return SimplifyCore(prepped, eeEnd: false, buf);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static int ApplyEndingPrep(CharBuffer prep, int pLen) {
+        private static int ApplyEndingPrep(Span<char> prep, int pLen) {
             if (prep[pLen - 2] == 'e') {
                 // een -> ene, eet -> ete
                 prep[pLen - 2] = prep[pLen - 1];
@@ -1044,7 +994,7 @@ namespace SoftWx.Match {
             return pLen - 1;
         }
 
-        private static int SimplifyCore(CharSpan src, bool eeEnd, CharBuffer outBuf) {
+        private static int SimplifyCore(ReadOnlySpan<char> src, bool eeEnd, Span<char> outBuf) {
             int pLen = src.Length;
             bool mcName = (pLen > 4 && src[0] == 'm' && src[1] == 'a' && src[2] == 'c' && src[3] == 'c');
             bool isExactLeigh = (pLen == 5 && src[0] == 'l' && src[1] == 'e' && src[2] == 'i' && src[3] == 'g' && src[4] == 'h');
@@ -1415,7 +1365,7 @@ namespace SoftWx.Match {
 
         // SimplifyCore output: appends c unless it would repeat the previous output char.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void AppendUnlessRepeat(CharBuffer outBuf, ref int outLen, ref char prev, char c) {
+        private static void AppendUnlessRepeat(Span<char> outBuf, ref int outLen, ref char prev, char c) {
             if (outLen == 0 || prev != c) {
                 outBuf[outLen++] = c;
                 prev = c;

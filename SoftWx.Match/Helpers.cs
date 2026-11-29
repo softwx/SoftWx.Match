@@ -5,14 +5,9 @@
 
 using System;
 using System.Runtime.CompilerServices;
-#if NET8_0_OR_GREATER
-using CharSpan = System.ReadOnlySpan<char>;
-#endif
 
 namespace SoftWx.Match {
     // Internal helper methods shared across distance and similarity implementations.
-    // CharSpan resolves to System.ReadOnlySpan<char> on .NET 8+
-    // and to a lightweight internal shim on netstandard2.0 (see SpanShim.cs).
     internal static class Helpers {
         // Null strings are compared as empty spans (AsSpan of null is empty). The only results where
         // null differs from "" are when exactly one string is null: bounded distance with a negative
@@ -48,13 +43,13 @@ namespace SoftWx.Match {
         // is true), and 0-char and 1-char remainders without allocating or entering DP.
         // Pass maxDistance = int.MaxValue for an unbounded comparison.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool TryFastDistance(ref CharSpan span1, ref CharSpan span2, int maxDistance, bool allowTransposition, out int distance) {
+        public static bool TryFastDistance(ref ReadOnlySpan<char> span1, ref ReadOnlySpan<char> span2, int maxDistance, bool allowTransposition, out int distance) {
             if (maxDistance <= 0) {
                 distance = span1.SequenceEqual(span2) ? 0 : -1;
                 return true;
             }
             if (span1.Length > span2.Length) {
-                CharSpan t = span1;
+                ReadOnlySpan<char> t = span1;
                 span1 = span2;
                 span2 = t;
             }
@@ -84,17 +79,17 @@ namespace SoftWx.Match {
 
         // Trims common prefix and suffix from two spans (expects span1.Length <= span2.Length).
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void PrefixSuffixPrep(ref CharSpan span1, ref CharSpan span2) {
+        public static void PrefixSuffixPrep(ref ReadOnlySpan<char> span1, ref ReadOnlySpan<char> span2) {
             int len1 = span1.Length;
             int len2 = span2.Length;
             int start = 0;
             // Guard with a single-char check to avoid CommonPrefixLength call overhead when first chars differ,
-            // while using SIMD-vectorized CommonPrefixLength on .NET 8+ whenever a shared prefix exists.
+            // while using SIMD-vectorized CommonPrefixLength whenever a shared prefix exists.
             if (len1 != 0 && span1[0] == span2[0]) {
                 start = span1.CommonPrefixLength(span2);
                 // If the entire shorter span matched as a prefix, skip suffix scanning.
                 if (start == len1) {
-                    span1 = CharSpan.Empty;
+                    span1 = ReadOnlySpan<char>.Empty;
                     span2 = span2.Slice(start);
                     return;
                 }
@@ -111,7 +106,7 @@ namespace SoftWx.Match {
         // Computes exact Levenshtein / DamerauOSA distance when span1.Length == 1 after PrefixSuffixPrep
         // (assumes span1[0] != span2[0] and span1[0] != span2[len2 - 1]).
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static int SingleCharDistance(CharSpan span1, CharSpan span2) {
+        public static int SingleCharDistance(ReadOnlySpan<char> span1, ReadOnlySpan<char> span2) {
             int len2 = span2.Length;
             // After PrefixSuffixPrep, span1[0] cannot match span2[0] or span2[len2 - 1], so for len2 <= 2
             // no match is possible (distance == len2). For len2 >= 3, only the interior can match.
@@ -121,7 +116,7 @@ namespace SoftWx.Match {
 
         // Returns true if the remaining trimmed spans represent a single adjacent transposition.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool IsSingleTransposition(CharSpan span1, CharSpan span2) {
+        public static bool IsSingleTransposition(ReadOnlySpan<char> span1, ReadOnlySpan<char> span2) {
             // After PrefixSuffixPrep, first and last chars differ, so a single adjacent transposition
             // can only exist if both trimmed spans have length 2 and are reversed.
             return span1.Length == 2 && span2.Length == 2 && span1[0] == span2[1] && span1[1] == span2[0];
