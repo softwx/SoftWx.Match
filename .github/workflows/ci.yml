@@ -137,7 +137,7 @@ jobs:
           using System;
           using SoftWx.Match;
           Span<char> buf = stackalloc char[64];
-          if ("  Jos� O'Brien-Mu�oz  ".NormalizeString() != "jose obrien munoz"
+          if ("  Jos\u00E9 O'Brien-Mu\u00F1oz  ".NormalizeString() != "jose obrien munoz"
               || "J0hn 10pez".NormalizeString(digitHandling: DigitHandling.CommonTypos) != "john lopez"
               || !Transform.TryNormalizeString("St. John".AsSpan(), buf, out int nNorm)
               || !buf.Slice(0, nNorm).SequenceEqual("st john".AsSpan())
