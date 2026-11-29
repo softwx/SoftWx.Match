@@ -129,8 +129,8 @@ namespace SoftWx.Match.Test {
             Assert.AreEqual(0, ed.Distance("abc", "abc", (double)int.MinValue - 1));
             Assert.AreEqual(-1, ed.Distance("ab", "ba", (double)int.MinValue - 1));
             Assert.AreEqual(0, ed.Distance(null, null, double.NegativeInfinity));
-            Assert.AreEqual(-1, ed.Distance(null, "", double.NegativeInfinity));
-            Assert.AreEqual(-1, ed.Distance("", null, double.NegativeInfinity));
+            Assert.AreEqual(0, ed.Distance(null, "", double.NegativeInfinity));
+            Assert.AreEqual(0, ed.Distance("", null, double.NegativeInfinity));
             Assert.AreEqual(-1, ed.Distance("a", "a", double.NaN));
             Assert.AreEqual(-1, ed.Distance("a", "b", double.NaN));
             Assert.AreEqual(-1, ed.Distance(null, null, double.NaN));
@@ -140,8 +140,8 @@ namespace SoftWx.Match.Test {
             Assert.AreEqual(0, Distance.DamerauOSA("abc", "abc", int.MinValue));
             Assert.AreEqual(-1, Distance.DamerauOSA("ab", "ba", int.MinValue));
             Assert.AreEqual(0, Distance.DamerauOSA(null, null, -1));
-            Assert.AreEqual(-1, Distance.DamerauOSA(null, "", -1));
-            Assert.AreEqual(-1, Distance.DamerauOSA("", null, -1));
+            Assert.AreEqual(0, Distance.DamerauOSA(null, "", -1));
+            Assert.AreEqual(0, Distance.DamerauOSA("", null, -1));
         }
 
         [TestMethod]
@@ -295,10 +295,16 @@ namespace SoftWx.Match.Test {
         public void DamerauOSASimilarityShouldHandleNulls() {
             var ed = new DamerauOSA();
             Assert.AreEqual(1.0, ed.Similarity(null, null));
+            Assert.AreEqual(1.0, ed.Similarity(null, ""));
+            Assert.AreEqual(1.0, ed.Similarity("", null));
             Assert.AreEqual(0, ed.Similarity(null, "hi"));
             Assert.AreEqual(0, ed.Similarity("hi", null));
 
             Assert.AreEqual(1.0, ed.Similarity(null, null, 0.5));
+            Assert.AreEqual(1.0, ed.Similarity(null, "", 0.5));
+            Assert.AreEqual(1.0, ed.Similarity("", null, 0.5));
+            Assert.AreEqual(1.0, ed.Similarity(null, "", 0.0));
+            Assert.AreEqual(1.0, ed.Similarity("", null, 0.0));
             Assert.AreEqual(0, ed.Similarity(null, "hi", 0.0));
             Assert.AreEqual(-1, ed.Similarity(null, "hi", 0.5));
             Assert.AreEqual(0, ed.Similarity("hi", null, 0.0));
@@ -308,10 +314,16 @@ namespace SoftWx.Match.Test {
         [TestMethod]
         public void StaticDamerauOSASimilarityShouldHandleNulls() {
             Assert.AreEqual(1.0, Similarity.DamerauOSA(null, null));
+            Assert.AreEqual(1.0, Similarity.DamerauOSA(null, ""));
+            Assert.AreEqual(1.0, Similarity.DamerauOSA("", null));
             Assert.AreEqual(0, Similarity.DamerauOSA(null, "hi"));
             Assert.AreEqual(0, Similarity.DamerauOSA("hi", null));
 
             Assert.AreEqual(1.0, Similarity.DamerauOSA(null, null, 0.5));
+            Assert.AreEqual(1.0, Similarity.DamerauOSA(null, "", 0.5));
+            Assert.AreEqual(1.0, Similarity.DamerauOSA("", null, 0.5));
+            Assert.AreEqual(1.0, Similarity.DamerauOSA(null, "", 0.0));
+            Assert.AreEqual(1.0, Similarity.DamerauOSA("", null, 0.0));
             Assert.AreEqual(0, Similarity.DamerauOSA(null, "hi", 0.0));
             Assert.AreEqual(-1, Similarity.DamerauOSA(null, "hi", 0.5));
             Assert.AreEqual(0, Similarity.DamerauOSA("hi", null, 0.0));

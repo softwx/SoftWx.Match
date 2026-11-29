@@ -129,8 +129,8 @@ namespace SoftWx.Match.Test {
             Assert.AreEqual(0, ed.Distance("abc", "abc", (double)int.MinValue - 1));
             Assert.AreEqual(-1, ed.Distance("abc", "abd", (double)int.MinValue - 1));
             Assert.AreEqual(0, ed.Distance(null, null, double.NegativeInfinity));
-            Assert.AreEqual(-1, ed.Distance(null, "", double.NegativeInfinity));
-            Assert.AreEqual(-1, ed.Distance("", null, double.NegativeInfinity));
+            Assert.AreEqual(0, ed.Distance(null, "", double.NegativeInfinity));
+            Assert.AreEqual(0, ed.Distance("", null, double.NegativeInfinity));
             Assert.AreEqual(-1, ed.Distance("a", "a", double.NaN));
             Assert.AreEqual(-1, ed.Distance("a", "b", double.NaN));
             Assert.AreEqual(-1, ed.Distance(null, null, double.NaN));
@@ -140,8 +140,8 @@ namespace SoftWx.Match.Test {
             Assert.AreEqual(0, Distance.Levenshtein("abc", "abc", int.MinValue));
             Assert.AreEqual(-1, Distance.Levenshtein("abc", "abd", int.MinValue));
             Assert.AreEqual(0, Distance.Levenshtein(null, null, -1));
-            Assert.AreEqual(-1, Distance.Levenshtein(null, "", -1));
-            Assert.AreEqual(-1, Distance.Levenshtein("", null, -1));
+            Assert.AreEqual(0, Distance.Levenshtein(null, "", -1));
+            Assert.AreEqual(0, Distance.Levenshtein("", null, -1));
         }
 
         [TestMethod]
@@ -293,10 +293,16 @@ namespace SoftWx.Match.Test {
         public void LevSimilarityShouldHandleNulls() {
             var ed = new Levenshtein();
             Assert.AreEqual(1.0, ed.Similarity(null, null));
+            Assert.AreEqual(1.0, ed.Similarity(null, ""));
+            Assert.AreEqual(1.0, ed.Similarity("", null));
             Assert.AreEqual(0, ed.Similarity(null, "hi"));
             Assert.AreEqual(0, ed.Similarity("hi", null));
 
             Assert.AreEqual(1.0, ed.Similarity(null, null, 0.5));
+            Assert.AreEqual(1.0, ed.Similarity(null, "", 0.5));
+            Assert.AreEqual(1.0, ed.Similarity("", null, 0.5));
+            Assert.AreEqual(1.0, ed.Similarity(null, "", 0.0));
+            Assert.AreEqual(1.0, ed.Similarity("", null, 0.0));
             Assert.AreEqual(0, ed.Similarity(null, "hi", 0.0));
             Assert.AreEqual(-1, ed.Similarity(null, "hi", 0.5));
             Assert.AreEqual(0, ed.Similarity("hi", null, 0.0));
@@ -306,10 +312,16 @@ namespace SoftWx.Match.Test {
         [TestMethod]
         public void StaticLevSimilarityShouldHandleNulls() {
             Assert.AreEqual(1.0, Similarity.Levenshtein(null, null));
+            Assert.AreEqual(1.0, Similarity.Levenshtein(null, ""));
+            Assert.AreEqual(1.0, Similarity.Levenshtein("", null));
             Assert.AreEqual(0, Similarity.Levenshtein(null, "hi"));
             Assert.AreEqual(0, Similarity.Levenshtein("hi", null));
 
             Assert.AreEqual(1.0, Similarity.Levenshtein(null, null, 0.5));
+            Assert.AreEqual(1.0, Similarity.Levenshtein(null, "", 0.5));
+            Assert.AreEqual(1.0, Similarity.Levenshtein("", null, 0.5));
+            Assert.AreEqual(1.0, Similarity.Levenshtein(null, "", 0.0));
+            Assert.AreEqual(1.0, Similarity.Levenshtein("", null, 0.0));
             Assert.AreEqual(0, Similarity.Levenshtein(null, "hi", 0.0));
             Assert.AreEqual(-1, Similarity.Levenshtein(null, "hi", 0.5));
             Assert.AreEqual(0, Similarity.Levenshtein("hi", null, 0.0));

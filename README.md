@@ -6,6 +6,12 @@
 
 C# library to support text and person name fuzzy matching, targeting `.NET 8` and `.NET 10` (with nullable annotations, Source Link, and NativeAOT/trimming compatibility).
 
+> **Breaking changes in v4.0.0**
+> - **Requires .NET 8 or later.** `netstandard2.0` (including .NET Framework) is no longer supported; v3.2.0 remains available for those targets.
+> - **`null` is now treated exactly like `""`** in all `Levenshtein` and `DamerauOSA` distance and similarity methods. For example, `Similarity(null, "")` now returns 1 (previously 0). `Transform` methods are unchanged and still return `null` for `null` input.
+>
+> See the [Release Notes](#release-notes) for details.
+
 ## Installation
 
 ```bash
@@ -220,6 +226,15 @@ dotnet run --project SoftWx.Match.Benchmark -c Release
 ```
 
 ## Release Notes
+
+**v4.0.0**
+- **Breaking:** Dropped the `netstandard2.0` target (including .NET Framework support); the library now targets `.NET 8` and `.NET 10`. Use v3.2.0 for older targets.
+- **Breaking:** `null` is now treated exactly like `""` in every `Levenshtein` and `DamerauOSA` `Distance` and `Similarity` overload (instance, static, and extension methods), matching the `ReadOnlySpan<char>` overloads. The only results that change are comparisons of `null` with `""`:
+  - `Similarity(null, "")` returns 1 (previously 0)
+  - `Similarity(null, "", minSimilarity)` returns 1 (previously 0 when `minSimilarity` is 0, otherwise -1)
+  - `Distance(null, "", maxDistance)` with a negative `maxDistance` returns 0 (previously -1)
+- `NormalizeString` with `foldToEnglishChars: false` no longer allocates when checking letters outside the Basic Multilingual Plane (surrogate pairs)
+- `StandardizeName` is about 20% faster, `NormalizeString` up to about 10% faster for ASCII input, and `TryNormalizeString` about 25% faster for ASCII input
 
 **v3.2.0**
 - Added the `Transform` class: `NormalizeString` (folds case, diacritics/Unicode letters, digits, punctuation, and whitespace), `StandardizeName` (standardizes Arabic `abd` names and multi-word surname particles), and `SimplifiedWord` (pseudo-phonetic word simplification), with `ReadOnlySpan<char>` overloads and `Try*` span writers on `.NET 8+` (`TryNormalizeString` allocates only for non-ASCII input)

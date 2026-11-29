@@ -8,15 +8,9 @@ using System.Runtime.CompilerServices;
 
 namespace SoftWx.Match {
     // Internal helper methods shared across distance and similarity implementations.
+    // Null strings are compared as empty spans (AsSpan of null is empty), so null and "" always give
+    // the same results.
     internal static class Helpers {
-        // Null strings are compared as empty spans (AsSpan of null is empty). The only results where
-        // null differs from "" are when exactly one string is null: bounded distance with a negative
-        // maxDistance returns -1, and similarity returns 0 (or -1 if below minSimilarity).
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool ExactlyOneNull(string? string1, string? string2) {
-            return (string1 == null) != (string2 == null);
-        }
-
         // Clamps a non-NaN double maxDistance to an int via floor (caller handles NaN).
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static int ClampMaxDistance(double maxDistance) {
