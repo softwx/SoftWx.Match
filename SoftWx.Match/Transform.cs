@@ -319,10 +319,16 @@ namespace SoftWx.Match {
         // Converts the result in the scratch buffer to a string and releases the buffer. Returns original
         // instead of a new string when the result equals the source (original is null for span inputs).
         private static string ToResult(char[] buf, int length, CharSpan src, string? original) {
+#if NET8_0_OR_GREATER
             CharBuffer result = ((CharBuffer)buf).Slice(0, length);
             string str = (length == 0) ? string.Empty
                 : (original != null && result.SequenceEqual(src)) ? original
                 : result.ToString();
+#else
+            string str = (length == 0) ? string.Empty
+                : (original != null && CharBuffer.SequenceEqual(buf, length, src)) ? original
+                : new string(buf, 0, length);
+#endif
             ReleaseBuffer(buf);
             return str;
         }
@@ -351,7 +357,7 @@ namespace SoftWx.Match {
         }
 
         private static char[] SimplifyToBuffer(CharSpan src, out int length) {
-            // Room for the output plus the rare ending rewrite's copy of the source (see SimplifyWithEndingPrep).
+            // Room for the output plus, on .NET 8+, the rare ending rewrite's copy of the source (see SimplifyWithEndingPrep).
             char[] buf = GetBuffer(GetMaxOutputLength(src.Length) + src.Length);
             length = SimplifyEntry(src, buf);
             return buf;
@@ -370,11 +376,30 @@ namespace SoftWx.Match {
             return mayExpandLigatures ? workLen * 3 : workLen;
         }
 
+#if !NET8_0_OR_GREATER
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#endif
         private static bool ContainsNonAscii(CharSpan text) {
+#if NET8_0_OR_GREATER
             for (int i = 0; i < text.Length; i++) {
                 if (text[i] > 127) return true;
             }
             return false;
+#else
+            string s = text.str;
+            int len = text.Length;
+            int o = text.start;
+            if (o == 0) {
+                for (int i = 0; i < len; i++) {
+                    if (s[i] > 127) return true;
+                }
+            } else {
+                for (int i = 0; i < len; i++) {
+                    if (s[o + i] > 127) return true;
+                }
+            }
+            return false;
+#endif
         }
 
         private static string PrepareUnicodeString(string text, bool foldToEnglishChars) {
@@ -962,7 +987,7 @@ namespace SoftWx.Match {
         }
 
         // Writes the simplified word to the start of buf, which must hold GetMaxOutputLength(len) + len
-        // chars (the extra room holds the rare ending rewrite's copy of the source).
+        // chars on .NET 8+ (the extra room holds the rare ending rewrite's copy of the source).
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static int SimplifyEntry(CharSpan source, CharBuffer buf) {
             int len = source.Length;
@@ -984,19 +1009,23 @@ namespace SoftWx.Match {
             return SimplifyCore(source, eeEnd, buf);
         }
 
-        // Cold Stage-1 ending rewrite for the rare ~0.8% of words ending in een/eet/icci/iccy. The rewritten
-        // copy of the source goes in buf after the output region, so one scratch buffer serves both.
+        // Cold Stage-1 ending rewrite for the rare ~0.8% of words ending in een/eet/icci/iccy. On .NET 8+,
+        // the rewritten copy goes in buf after the output region so one scratch buffer serves both.
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static int SimplifyWithEndingPrep(CharSpan source, CharBuffer buf) {
             int srcLen = source.Length;
+#if NET8_0_OR_GREATER
             CharBuffer prep = buf.Slice(GetMaxOutputLength(srcLen), srcLen);
             for (int k = 0; k < srcLen; k++) prep[k] = source[k];
             int pLen = ApplyEndingPrep(prep, srcLen);
-#if NET8_0_OR_GREATER
             CharSpan prepped = prep.Slice(0, pLen);
 #else
-            // The netstandard2.0 CharSpan shim is string-backed, so it cannot view the char[] directly.
-            CharSpan prepped = prep.Slice(0, pLen).ToString().AsSpan();
+            // On netstandard2.0, CharBuffer is offset-free and CharSpan is string-backed, so use a
+            // small transient array and materialize the rewritten word as a string.
+            char[] prep = new char[srcLen];
+            for (int k = 0; k < srcLen; k++) prep[k] = source[k];
+            int pLen = ApplyEndingPrep(prep, srcLen);
+            CharSpan prepped = new string(prep, 0, pLen).AsSpan();
 #endif
             return SimplifyCore(prepped, eeEnd: false, buf);
         }

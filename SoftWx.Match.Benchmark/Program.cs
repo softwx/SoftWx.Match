@@ -223,6 +223,11 @@ namespace SoftWx.Match.Benchmark {
             "Smith;Jones|Brown", "Robert \"Bob\" Miller", "N. Main St.", "Mary-Anne Watson"
         ];
 
+        private readonly string[] digitInputs = [
+            "123 Oak St., Apt #4B", "J0hn 5mith", "R0bert M1ller", "P.O. Box 4567",
+            "Suite 89B, Bldg 2", "42nd Street", "3rd Floor, Rm 201", "Order #7890-A6"
+        ];
+
         private readonly string[] unicodeInputs = [
             "  José O’Brien-Muñoz  ", "Müller Schröder", "Weiß Strauß", "Łukasz Paweł",
             "Søren Kierkegaard", "René François", "Đorđe Đặng", "Þór Guðmundsson"
@@ -233,6 +238,15 @@ namespace SoftWx.Match.Benchmark {
             int sum = 0;
             for (int i = 0; i < this.asciiInputs.Length; i++) {
                 sum += this.asciiInputs[i].NormalizeString()!.Length;
+            }
+            return sum;
+        }
+
+        [Benchmark(OperationsPerInvoke = 8)]
+        public int AsciiSpan() {
+            int sum = 0;
+            for (int i = 0; i < this.asciiInputs.Length; i++) {
+                sum += this.asciiInputs[i].AsSpan().NormalizeString().Length;
             }
             return sum;
         }
@@ -250,10 +264,67 @@ namespace SoftWx.Match.Benchmark {
         }
 
         [Benchmark(OperationsPerInvoke = 8)]
+        public int DigitsKeep() {
+            int sum = 0;
+            for (int i = 0; i < this.digitInputs.Length; i++) {
+                sum += this.digitInputs[i].NormalizeString(digitHandling: DigitHandling.Keep)!.Length;
+            }
+            return sum;
+        }
+
+        [Benchmark(OperationsPerInvoke = 8)]
+        public int DigitsRemove() {
+            int sum = 0;
+            for (int i = 0; i < this.digitInputs.Length; i++) {
+                sum += this.digitInputs[i].NormalizeString(digitHandling: DigitHandling.Remove)!.Length;
+            }
+            return sum;
+        }
+
+        [Benchmark(OperationsPerInvoke = 8)]
+        public int DigitsCommonTypos() {
+            int sum = 0;
+            for (int i = 0; i < this.digitInputs.Length; i++) {
+                sum += this.digitInputs[i].NormalizeString(digitHandling: DigitHandling.CommonTypos)!.Length;
+            }
+            return sum;
+        }
+
+        [Benchmark(OperationsPerInvoke = 8)]
+        public int DigitsAllToLetters() {
+            int sum = 0;
+            for (int i = 0; i < this.digitInputs.Length; i++) {
+                sum += this.digitInputs[i].NormalizeString(digitHandling: DigitHandling.AllToLetters)!.Length;
+            }
+            return sum;
+        }
+
+        [Benchmark(OperationsPerInvoke = 8)]
         public int UnicodeString() {
             int sum = 0;
             for (int i = 0; i < this.unicodeInputs.Length; i++) {
                 sum += this.unicodeInputs[i].NormalizeString()!.Length;
+            }
+            return sum;
+        }
+
+        [Benchmark(OperationsPerInvoke = 8)]
+        public int UnicodeSpan() {
+            int sum = 0;
+            for (int i = 0; i < this.unicodeInputs.Length; i++) {
+                sum += this.unicodeInputs[i].AsSpan().NormalizeString().Length;
+            }
+            return sum;
+        }
+
+        [Benchmark(OperationsPerInvoke = 8)]
+        public int UnicodeTrySpan() {
+            Span<char> buffer = stackalloc char[128];
+            int sum = 0;
+            for (int i = 0; i < this.unicodeInputs.Length; i++) {
+                if (Transform.TryNormalizeString(this.unicodeInputs[i].AsSpan(), buffer, out int written)) {
+                    sum += written;
+                }
             }
             return sum;
         }
@@ -273,6 +344,15 @@ namespace SoftWx.Match.Benchmark {
             int sum = 0;
             for (int i = 0; i < this.sampleNames.Length; i++) {
                 sum += this.sampleNames[i].StandardizeName(isFamilyName: true)!.Length;
+            }
+            return sum;
+        }
+
+        [Benchmark(OperationsPerInvoke = 16)]
+        public int SpanOverload() {
+            int sum = 0;
+            for (int i = 0; i < this.sampleNames.Length; i++) {
+                sum += this.sampleNames[i].AsSpan().StandardizeName(isFamilyName: true).Length;
             }
             return sum;
         }

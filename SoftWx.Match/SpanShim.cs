@@ -11,8 +11,8 @@ namespace SoftWx.Match {
     // Lightweight netstandard2.0 stand-in for System.ReadOnlySpan<char> backed by a string slice.
     // On .NET 8+, CharSpan is a per-file using alias for System.ReadOnlySpan<char> (zero overhead).
     internal readonly struct CharSpan {
-        private readonly string str;
-        private readonly int start;
+        internal readonly string str;
+        internal readonly int start;
 
         public int Length {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -144,57 +144,43 @@ namespace SoftWx.Match {
         }
     }
 
-    // Lightweight netstandard2.0 stand-in for System.Span<char> backed by a char[] slice.
+    // Lightweight netstandard2.0 stand-in for System.Span<char> backed by a whole char[].
+    // It has no start offset or length: every Transform output starts at index 0, so avoiding
+    // an offset add on every character write keeps Transform tight on the .NET Framework JIT.
     // On .NET 8+, CharBuffer is a per-file using alias for System.Span<char> (zero overhead).
     internal readonly struct CharBuffer {
         private readonly char[] array;
-        private readonly int start;
-
-        public int Length {
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get;
-        }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private CharBuffer(char[] array, int start, int length) {
+        private CharBuffer(char[] array) {
             this.array = array;
-            this.start = start;
-            this.Length = length;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static implicit operator CharBuffer(char[] array) => new CharBuffer(array, 0, array.Length);
+        public static implicit operator CharBuffer(char[] array) => new CharBuffer(array);
 
         public char this[int index] {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => this.array[this.start + index];
+            get => this.array[index];
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            set => this.array[this.start + index] = value;
+            set => this.array[index] = value;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CharBuffer Slice(int start, int length) {
-#if DEBUG
-            if ((uint)start > (uint)this.Length || (uint)length > (uint)(this.Length - start)) {
-                throw new ArgumentOutOfRangeException(nameof(length));
-            }
-#endif
-            return new CharBuffer(this.array, this.start + start, length);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool SequenceEqual(CharSpan other) {
-            int len = this.Length;
-            if (len != other.Length) return false;
-            for (int i = 0; i < len; i++) {
-                if (this.array[this.start + i] != other[i]) return false;
+        public static bool SequenceEqual(char[] array, int length, CharSpan other) {
+            if (length != other.Length) return false;
+            string s = other.str;
+            int o = other.start;
+            if (o == 0) {
+                for (int i = 0; i < length; i++) {
+                    if (array[i] != s[i]) return false;
+                }
+            } else {
+                for (int i = 0; i < length; i++) {
+                    if (array[i] != s[o + i]) return false;
+                }
             }
             return true;
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public override string ToString() {
-            return (this.Length == 0) ? string.Empty : new string(this.array, this.start, this.Length);
         }
     }
 
