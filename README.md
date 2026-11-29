@@ -126,6 +126,8 @@ sim = Similarity.DamerauOSA("fred flintstone".AsSpan(5), "flintsotne".AsSpan(), 
 
 Static and extension methods on `Transform` prepare and simplify strings and words for fuzzy matching without requiring instance state.
 
+For person names, a typical pipeline runs `NormalizeString` on the raw text (with digit handling suited to names, such as `DigitHandling.CommonTypos`), then `StandardizeName` on each normalized name field, then `SimplifiedWord` on each resulting word. The simplified words can serve as blocking (bucket) keys, or as inputs to `DamerauOSA` and `Similarity` comparisons. See [Background](#background) for how these transforms were used in practice.
+
 ### NormalizeString
 
 Normalizes strings — useful broadly across general text, addresses, and person names, and as preprocessing before `SimplifiedWord`, `Levenshtein`, or `DamerauOSA`.
@@ -203,6 +205,12 @@ if (Transform.TrySimplifiedWord("jacqueline".AsSpan(), buffer, out int written))
     ReadOnlySpan<char> simplified = buffer.Slice(0, written); // "jaceline"
 }
 ```
+
+### Background
+
+Years ago, I developed a complete person-matching project for record linkage in a large system. It stored each person's name in two fields, givenNames and familyNames, each of which could hold multiple name words. I found that normalizing and standardizing names made name matching much more successful. The matching itself used a combination of simplified names (an improved version of that function is included here as `SimplifiedWord`), Damerau-Levenshtein distance, ordered bigrams, and a more traditional phonetic algorithm (not Soundex). Simplified names were also paired with a weighted grouping mechanism that connected buckets: spelling variants of the same canonical name that were spread across more than one bucket, nicknames, and non-English names translated to English (Guillermo → William). For instance, this grouping made it easy to link all variants of Bill (bill, bil, billy, etc.) to all variants of William, which worked much better than a simple nickname lookup table. This focus on name variants was needed because it seems common for people to give their children extremely creative spellings of common given names. For example, our database held over 100 legal name spellings of Jacqueline, and many of them did not match well at all using distance functions like Damerau-Levenshtein or phonetic algorithms like Double Metaphone.
+
+This library includes the normalization, standardization, and word simplification transforms. The ordered bigrams, phonetic algorithm, and bucket grouping mechanism (including nickname and translated-name linking) are not part of it, though I may add some of those parts in the future.
 
 ## Benchmarks
 
