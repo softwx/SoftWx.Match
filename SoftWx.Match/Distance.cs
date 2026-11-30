@@ -9,14 +9,14 @@ namespace SoftWx.Match {
     /// <remarks>The methods are static versions of methods from classes that implement
     /// the IDistance interface. In general (although not necessarily) these static
     /// methods will be about the same speed as the methods of IDistance instantiated
-    /// classes. On .NET 8 and later, these methods use a per-thread scratch buffer and ArrayPool
+    /// classes. These methods use a per-thread scratch buffer and ArrayPool
     /// for zero steady-state heap allocations. Note that since the methods in this class
     /// are not implementations of the IDistance interface, some argument types and return
     /// types may differ from the interface. The types will be those that match most closely
     /// to the nature of the algorithm. For example, the Levenshtein methods take an int
     /// maxDistance and return an int value instead of double since it only deals with
     /// integral values.
-    /// The methods in this class also can be used as string (and on .NET 8+, ReadOnlySpan&lt;char&gt;)
+    /// The methods in this class also can be used as string and ReadOnlySpan&lt;char&gt;
     /// extension methods as in this example:
     ///   <code>var distance = "hello".Levenshtein("goodbye");</code>
     /// </remarks>

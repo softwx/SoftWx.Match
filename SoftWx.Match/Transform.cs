@@ -578,7 +578,9 @@ namespace SoftWx.Match {
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static int GetMaxStandardizedLength(int srcLen) {
-            // Maximum expansion is +2 chars per >=8-char token (e.g. "abdirahman" -> "abdul rahman"), well within 1.5x + 4.
+            // Fastest growth is +2 chars per 4 input chars: "abd" before a word becomes "abdul" ("abd abd abd" ->
+            // "abdul abdul abd"). Other rules add at most +2 chars per >=7-char token ("abdihaq" -> "abdul haq").
+            // So output never exceeds 1.5x + 4; don't tighten this without rechecking those rules.
             return srcLen + (srcLen >> 1) + 4;
         }
 
@@ -677,7 +679,7 @@ namespace SoftWx.Match {
                     return true;
                 }
 
-                // "abd" + moon article ("al", "el", "ul", "il", "oul")
+                // "abd" + moon article ("al", "el", "ul", "ol", "oul", etc.; see IsMoonArticle)
                 if (IsMoonArticle(t1)) {
                     if (t2 is "lah" or "allah") {
                         tokensConsumed = 3;
@@ -709,22 +711,30 @@ namespace SoftWx.Match {
                         tokensConsumed = 2;
                         return true;
                     }
-                    if (rem.Length >= 4) {
+                    if (rem.Length >= 4 || IsShortDivineName(rem)) {
                         tokensConsumed = 2;
                         AppendWord(outBuf, ref outLen, "abdul");
                         AppendWord(outBuf, ref outLen, rem);
                         return true;
                     }
                 }
+
+                // "abd" + root with no article ("abd manaf", "abd rabbo", "abd shams")
+                if (!isTransposed && t1.Length >= 3) {
+                    tokensConsumed = 1;
+                    AppendWord(outBuf, ref outLen, "abdul");
+                    return true;
+                }
                 return false;
             }
 
-            // Case B: "abd" + moon article ("abdul", "abdel", "abdal", "abdil", "abdoul", incl. transposed "adb*")
+            // Case B: "abd" + joined moon article ("abdul", "abdel", "abdal", "abdil", "abdol", "abdoul", "abdool",
+            // "abdoel", incl. transposed "adb*")
             int prefixArtLen = GetMoonArticlePrefixLength(t0.Slice(3));
             if (prefixArtLen > 0) {
                 int fullPrefixLen = 3 + prefixArtLen;
                 if (len0 == fullPrefixLen) {
-                    // Standalone "abdul"/"abdel"/"abdal"/"abdil"/"abdoul"
+                    // Standalone prefix ("abdul", "abdel", "abdol", "abdool", etc.)
                     if (t1 is "lah" or "allah") {
                         tokensConsumed = 2;
                         AppendWord(outBuf, ref outLen, "abdullah");
@@ -740,13 +750,13 @@ namespace SoftWx.Match {
                     return true;
                 }
 
-                // Concatenated "abd(a|e|u|i|ou)l<rem>"
+                // Concatenated "abd<article><rem>"
                 ReadOnlySpan<char> rem = t0.Slice(fullPrefixLen);
                 if (TryAppendAbdullah(rem, outBuf, ref outLen)) {
                     tokensConsumed = 1;
                     return true;
                 }
-                if (rem.Length >= 4 && !EndsWithSlavicPatronymic(rem)) {
+                if ((rem.Length >= 4 && !EndsWithSlavicPatronymic(rem)) || IsShortDivineName(rem)) {
                     tokensConsumed = 1;
                     AppendWord(outBuf, ref outLen, "abdul");
                     AppendWord(outBuf, ref outLen, rem);
@@ -765,8 +775,9 @@ namespace SoftWx.Match {
             // Remaining rules apply only to non-transposed "abd*"
             if (isTransposed) return false;
 
-            // Case C: Sun-letter prefix before space ("abdur rahman", "abdus salam", "abdush shakur", "abdun nasir")
-            if (t1.Length > 0 && IsSunArticleMatching(t0.Slice(3), t1)) {
+            // Case C: Sun-letter prefix before space ("abdur rahman", "abdus salam", "abdush shakur", "abdun nasir"),
+            // or a standalone "abdur"/"abdus" (standalone "abdun" is its own name, Abdun)
+            if (t0 is "abdur" or "abdus" || (t1.Length > 0 && IsSunArticleMatching(t0.Slice(3), t1))) {
                 tokensConsumed = 1;
                 AppendWord(outBuf, ref outLen, "abdul");
                 return true;
@@ -777,7 +788,7 @@ namespace SoftWx.Match {
                 char c4 = t0[4];
                 if (c4 == t0[5] && (c4 == 'r' || c4 == 's' || c4 == 'n' || c4 == 't' || c4 == 'd' || c4 == 'z')) {
                     ReadOnlySpan<char> rem = t0.Slice(5);
-                    if (rem.Length >= 4 && !EndsWithSlavicPatronymic(rem)) {
+                    if ((rem.Length >= 4 && !EndsWithSlavicPatronymic(rem)) || IsShortDivineName(rem)) {
                         tokensConsumed = 1;
                         AppendWord(outBuf, ref outLen, "abdul");
                         AppendWord(outBuf, ref outLen, rem);
@@ -796,13 +807,15 @@ namespace SoftWx.Match {
                 }
             }
 
-            // Case E: Joined "abdu<rem>" (article/consonant dropped, e.g. "abdurahman", "abdurhman", "abduwahab")
-            // and East African "abdi<rem>" (e.g. "abdirahman", "abdikadir").
-            // Guard English "abduct*" and Slavic patronymics; short tails (len <= 3, e.g. "abdiel", "abdias") stay untouched.
-            if (len0 >= 8 && (t0[3] == 'u' || t0[3] == 'i')) {
-                ReadOnlySpan<char> rem = t0.Slice(4);
+            // Case E: Joined "abdu<rem>" (article/consonant dropped, e.g. "abdurahman", "abdurhman", "abduwahab"),
+            // West African "abdou<rem>" (e.g. "abdourahman"), and East African "abdi<rem>" (e.g. "abdirahman", "abdikadir").
+            // Guard English "abduct*" and Slavic patronymics; short tails (len <= 3, e.g. "abdiel", "abdias") stay
+            // untouched unless they are short divine names ("abdihaq", "abdurab").
+            int rootStart = (t0[3] == 'u' || t0[3] == 'i') ? 4 : (t0[3] == 'o' && len0 > 4 && t0[4] == 'u') ? 5 : 0;
+            if (rootStart > 0) {
+                ReadOnlySpan<char> rem = t0.Slice(rootStart);
                 bool isEnglishAbduct = (t0[3] == 'u' && rem.StartsWith("ct"));
-                if (!isEnglishAbduct && !EndsWithSlavicPatronymic(rem)) {
+                if ((rem.Length >= 4 && !isEnglishAbduct && !EndsWithSlavicPatronymic(rem)) || IsShortDivineName(rem)) {
                     tokensConsumed = 1;
                     AppendWord(outBuf, ref outLen, "abdul");
                     AppendWord(outBuf, ref outLen, rem);
@@ -831,20 +844,28 @@ namespace SoftWx.Match {
             return false;
         }
 
+        // Moon article spellings after "abd", including the Persian/Turkish "ol", French "oul",
+        // South Asian "ool", and Dutch/Indonesian "oel" forms.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool IsMoonArticle(ReadOnlySpan<char> s) =>
-            s is "al" or "el" or "ul" or "il" or "oul";
+            s is "al" or "el" or "ul" or "il" or "ol" or "oul" or "ool" or "oel";
 
+        // Length of a moon article joined to the start of s (see IsMoonArticle), or 0 if none.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static int GetMoonArticlePrefixLength(ReadOnlySpan<char> s) {
-            if (s.Length >= 2 && s[1] == 'l' && (s[0] == 'a' || s[0] == 'e' || s[0] == 'u' || s[0] == 'i')) {
+            if (s.Length >= 2 && s[1] == 'l' && (s[0] == 'a' || s[0] == 'e' || s[0] == 'u' || s[0] == 'i' || s[0] == 'o')) {
                 return 2;
             }
-            if (s.StartsWith("oul")) {
+            if (s.StartsWith("oul") || s.StartsWith("ool") || s.StartsWith("oel")) {
                 return 3;
             }
             return 0;
         }
+
+        // Three-letter divine names, which are otherwise too short to split from a joined "abdul" prefix.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool IsShortDivineName(ReadOnlySpan<char> s) =>
+            s is "haq" or "hak" or "hay" or "hai" or "rab";
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool IsSunArticleMatching(ReadOnlySpan<char> article, ReadOnlySpan<char> nextWord) {
@@ -853,17 +874,22 @@ namespace SoftWx.Match {
                 char c = article[1];
                 return c == nextWord[0] && (c == 'r' || c == 's' || c == 'n' || c == 't' || c == 'd' || c == 'z');
             }
-            if (article.Length == 3 && (article[0] == 'a' || article[0] == 'u') && article[1] == 's' && article[2] == 'h') {
-                return nextWord.Length >= 2 && nextWord[0] == 's' && nextWord[1] == 'h';
+            // Two-letter sun letters: "ash shakur", "ath thani", "adh dhahir"
+            if (article.Length == 3 && (article[0] == 'a' || article[0] == 'u') && article[2] == 'h') {
+                char c = article[1];
+                return (c == 's' || c == 't' || c == 'd') && nextWord.Length >= 2 && nextWord[0] == c && nextWord[1] == 'h';
             }
             return false;
         }
 
+        // Slavic patronymic surname endings: -ov/-ev and -ova/-eva, their Polish/German spellings
+        // -ow/-ew and -owa/-ewa, and South Slavic -ic (normalized from -ić).
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool EndsWithSlavicPatronymic(ReadOnlySpan<char> s) {
             int len = s.Length;
-            return (len >= 3 && (s[len - 2] == 'o' || s[len - 2] == 'e') && s[len - 1] == 'v')
-                || (len >= 4 && (s[len - 3] == 'o' || s[len - 3] == 'e') && s[len - 2] == 'v' && s[len - 1] == 'a');
+            return (len >= 3 && (s[len - 2] == 'o' || s[len - 2] == 'e') && (s[len - 1] == 'v' || s[len - 1] == 'w'))
+                || (len >= 4 && (s[len - 3] == 'o' || s[len - 3] == 'e') && (s[len - 2] == 'v' || s[len - 2] == 'w') && s[len - 1] == 'a')
+                || (len >= 3 && s[len - 2] == 'i' && s[len - 1] == 'c');
         }
 
         private static bool IsSurnameOnlyParticle(ReadOnlySpan<char> t) =>

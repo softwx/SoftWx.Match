@@ -9,6 +9,7 @@ C# library to support text and person name fuzzy matching, targeting `.NET 8` an
 > **Breaking changes in v4.0.0**
 > - **Requires .NET 8 or later.** `netstandard2.0` (including .NET Framework) is no longer supported; v3.2.0 remains available for those targets.
 > - **`null` is now treated exactly like `""`** in all `Levenshtein` and `DamerauOSA` distance and similarity methods. For example, `Similarity(null, "")` now returns 1 (previously 0). `Transform` methods are unchanged and still return `null` for `null` input.
+> - **`StandardizeName` recognizes more Arabic `abd` name spellings**, so results change for names that use them. For example, `"abdolreza"` now gives `"abdul reza"` and `"abd manaf"` gives `"abdul manaf"`.
 >
 > See the [Release Notes](#release-notes) for details.
 
@@ -233,6 +234,14 @@ dotnet run --project SoftWx.Match.Benchmark -c Release
   - `Similarity(null, "")` returns 1 (previously 0)
   - `Similarity(null, "", minSimilarity)` returns 1 (previously 0 when `minSimilarity` is 0, otherwise -1)
   - `Distance(null, "", maxDistance)` with a negative `maxDistance` returns 0 (previously -1)
+- **Breaking:** `StandardizeName` recognizes more Arabic `abd` name spellings, so results change for names that use them:
+  - Persian/Turkish `ol`, South Asian `ool`, and Dutch/Indonesian `oel` articles: `"abdolreza"` gives `"abdul reza"`, `"abdool"` gives `"abdul"`, and `"abdoelrahman"` gives `"abdul rahman"`
+  - West African `abdou` + root: `"abdourahman"` gives `"abdul rahman"`
+  - Two-letter sun letters: `"abd adh dhahir"` gives `"abdul dhahir"`
+  - Standalone `"abdur"` and `"abdus"` give `"abdul"`
+  - The three-letter divine names haq, hak, hay, hai, and rab: `"abdelhaq"` gives `"abdul haq"`
+  - `abd` followed by a word with no article: `"abd manaf"` gives `"abdul manaf"`
+  - Joined names ending in a Slavic patronymic spelled `-ow`, `-ew`, `-owa`, `-ewa`, or `-ic` are no longer split: `"abdurachmanow"` stays `"abdurachmanow"` (previously `"abdul rachmanow"`)
 - `NormalizeString` with `foldToEnglishChars: false` no longer allocates when checking letters outside the Basic Multilingual Plane (surrogate pairs)
 - `StandardizeName` is about 20% faster, `NormalizeString` up to about 10% faster for ASCII input, and `TryNormalizeString` about 25% faster for ASCII input
 - Additional speed and code simplifications across `DamerauOSA`, `Levenshtein`, and `Transform` (including faster `DamerauOSA` inner-loop transposition checks, faster ASCII `NormalizeString`/`TryNormalizeString` and `StandardizeName`, and cleaner span pattern matching and method forwarding)
