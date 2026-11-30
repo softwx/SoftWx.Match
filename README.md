@@ -243,8 +243,7 @@ dotnet run --project SoftWx.Match.Benchmark -c Release
   - `abd` followed by a word with no article: `"abd manaf"` gives `"abdul manaf"`
   - Joined names ending in a Slavic patronymic spelled `-ow`, `-ew`, `-owa`, `-ewa`, or `-ic` are no longer split: `"abdurachmanow"` stays `"abdurachmanow"` (previously `"abdul rachmanow"`)
 - `NormalizeString` with `foldToEnglishChars: false` no longer allocates when checking letters outside the Basic Multilingual Plane (surrogate pairs)
-- `StandardizeName` is about 20% faster, `NormalizeString` up to about 10% faster for ASCII input, and `TryNormalizeString` about 25% faster for ASCII input
-- Additional speed and code simplifications across `DamerauOSA`, `Levenshtein`, and `Transform` (including faster `DamerauOSA` inner-loop transposition checks, faster ASCII `NormalizeString`/`TryNormalizeString` and `StandardizeName`, and cleaner span pattern matching and method forwarding)
+- Performance improvements (measured against v3.2.0 on `.NET 10`): `StandardizeName` is ~15% faster, `NormalizeString` (ASCII) is ~19% faster, `TryNormalizeString` (ASCII) is ~32% faster, and `DamerauOSA` is ~18% faster on 25-character DP comparisons, alongside general code simplifications across `DamerauOSA`, `Levenshtein`, and `Transform`
 
 **v3.2.0**
 - Added the `Transform` class: `NormalizeString` (folds case, diacritics/Unicode letters, digits, punctuation, and whitespace), `StandardizeName` (standardizes Arabic `abd` names and multi-word surname particles), and `SimplifiedWord` (pseudo-phonetic word simplification), with `ReadOnlySpan<char>` overloads and `Try*` span writers on `.NET 8+` (`TryNormalizeString` allocates only for non-ASCII input)
