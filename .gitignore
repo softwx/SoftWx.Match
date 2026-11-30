@@ -214,3 +214,6 @@ FakesAssemblies/
 GeneratedArtifacts/
 _Pvt_Extensions/
 ModelManifest.xml
+
+# Full name regression data (kept out of the repo; see SoftWx.Match.Test/NameData/README.md)
+SoftWx.Match.Test/FullNameData/
