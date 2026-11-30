@@ -11,12 +11,14 @@ namespace SoftWx.Match {
     // Null strings are compared as empty spans (AsSpan of null is empty), so null and "" always give
     // the same results.
     internal static class Helpers {
-        // Clamps a non-NaN double maxDistance to an int via floor (caller handles NaN).
+        // Clamps a non-NaN double maxDistance to a non-negative int (caller handles NaN).
+        // Values below 1 clamp to 0 because TryFastDistance treats every maxDistance <= 0 identically;
+        // for values >= 1, (int) truncation matches Math.Floor.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static int ClampMaxDistance(double maxDistance) {
-            return (maxDistance < int.MinValue) ? int.MinValue
-                : (maxDistance > int.MaxValue) ? int.MaxValue
-                : (int)Math.Floor(maxDistance);
+            return (maxDistance < 1.0) ? 0
+                : (maxDistance >= int.MaxValue) ? int.MaxValue
+                : (int)maxDistance;
         }
 
         // Validates that minSimilarity is in [0, 1.0].

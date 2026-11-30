@@ -235,6 +235,7 @@ dotnet run --project SoftWx.Match.Benchmark -c Release
   - `Distance(null, "", maxDistance)` with a negative `maxDistance` returns 0 (previously -1)
 - `NormalizeString` with `foldToEnglishChars: false` no longer allocates when checking letters outside the Basic Multilingual Plane (surrogate pairs)
 - `StandardizeName` is about 20% faster, `NormalizeString` up to about 10% faster for ASCII input, and `TryNormalizeString` about 25% faster for ASCII input
+- Additional speed and code simplifications across `DamerauOSA`, `Levenshtein`, and `Transform` (including faster `DamerauOSA` inner-loop transposition checks, faster ASCII `NormalizeString`/`TryNormalizeString` and `StandardizeName`, and cleaner span pattern matching and method forwarding)
 
 **v3.2.0**
 - Added the `Transform` class: `NormalizeString` (folds case, diacritics/Unicode letters, digits, punctuation, and whitespace), `StandardizeName` (standardizes Arabic `abd` names and multi-word surname particles), and `SimplifiedWord` (pseudo-phonetic word simplification), with `ReadOnlySpan<char>` overloads and `Try*` span writers on `.NET 8+` (`TryNormalizeString` allocates only for non-ASCII input)

@@ -83,7 +83,7 @@ namespace SoftWx.Match {
         /// <returns>The degree of similarity 0 to 1.0, where 0 represents a lack of any
         /// notable similarity, and 1 represents equivalent strings.</returns>
         public double Similarity(string? string1, string? string2) =>
-            Similarity(string1.AsSpan(), string2.AsSpan());
+            Match.Similarity.DamerauOSA(string1.AsSpan(), string2.AsSpan());
 
         /// <summary>Return Damerau-Levenshtein optimal string alignment similarity
         /// between two strings (1 - (damerau distance / len of longer string)).</summary>
@@ -98,7 +98,7 @@ namespace SoftWx.Match {
         /// strings.</returns>
         /// <exception cref="ArgumentOutOfRangeException">Thrown when minSimilarity is NaN or outside the range 0 to 1.0.</exception>
         public double Similarity(string? string1, string? string2, double minSimilarity) =>
-            Similarity(string1.AsSpan(), string2.AsSpan(), minSimilarity);
+            Match.Similarity.DamerauOSA(string1.AsSpan(), string2.AsSpan(), minSimilarity);
 
         /// <summary>Compute and return the Damerau-Levenshtein optimal string
         /// alignment edit distance between two character spans.</summary>
@@ -135,7 +135,7 @@ namespace SoftWx.Match {
         /// <returns>The degree of similarity 0 to 1.0, where 0 represents a lack of any
         /// notable similarity, and 1 represents equivalent spans.</returns>
         public double Similarity(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2) =>
-            DistanceStatic(string1, string2).ToSimilarity(Math.Max(string1.Length, string2.Length));
+            Match.Similarity.DamerauOSA(string1, string2);
 
         /// <summary>Return Damerau-Levenshtein optimal string alignment similarity
         /// between two character spans (1 - (damerau distance / len of longer span)).</summary>
@@ -149,12 +149,8 @@ namespace SoftWx.Match {
         /// represents a lack of any notable similarity, and 1 represents equivalent
         /// spans.</returns>
         /// <exception cref="ArgumentOutOfRangeException">Thrown when minSimilarity is NaN or outside the range 0 to 1.0.</exception>
-        public double Similarity(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2, double minSimilarity) {
-            Helpers.ValidateMinSimilarity(minSimilarity);
-            int maxLen = Math.Max(string1.Length, string2.Length);
-            return DistanceStatic(string1, string2, minSimilarity.ToDistance(maxLen))
-                .ToSimilarity(maxLen);
-        }
+        public double Similarity(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2, double minSimilarity) =>
+            Match.Similarity.DamerauOSA(string1, string2, minSimilarity);
 
         // Shared by the instance and static methods. Unbounded callers omit maxDistance (int.MaxValue).
         // After the fast paths, maxDistance is capped at s2.Length, where the banded DP covers every cell
@@ -179,19 +175,24 @@ namespace SoftWx.Match {
         // stalls, and each array's object header keeps separately allocated rows off that spacing.
         private static int DistanceCore(ReadOnlySpan<char> s1, ReadOnlySpan<char> s2, int maxDistance) {
             int len2 = s2.Length;
-            if (len2 <= ThreadCacheMaxLength) {
-                int[]? cached = tlsCosts;
-                int[]? prevCached = tlsPrevCosts;
-                if (cached == null || prevCached == null || cached.Length < len2) {
-                    int size = ThreadCacheMinLength;
-                    while (size < len2) size *= 2;
-                    tlsCosts = cached = new int[size];
-                    tlsPrevCosts = prevCached = new int[size];
-                }
-                return Distance(s1, s2, maxDistance, cached, prevCached);
+            if (len2 > ThreadCacheMaxLength) {
+                return DistanceRented(s1, s2, maxDistance);
             }
-            int[] rented = ArrayPool<int>.Shared.Rent(len2);
-            int[] prevRented = ArrayPool<int>.Shared.Rent(len2);
+            int[]? cached = tlsCosts;
+            int[]? prevCached = tlsPrevCosts;
+            if (cached == null || prevCached == null || cached.Length < len2) {
+                int size = ThreadCacheMinLength;
+                while (size < len2) size *= 2;
+                tlsCosts = cached = new int[size];
+                tlsPrevCosts = prevCached = new int[size];
+            }
+            return Distance(s1, s2, maxDistance, cached, prevCached);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int DistanceRented(ReadOnlySpan<char> s1, ReadOnlySpan<char> s2, int maxDistance) {
+            int[] rented = ArrayPool<int>.Shared.Rent(s2.Length);
+            int[] prevRented = ArrayPool<int>.Shared.Rent(s2.Length);
             try {
                 return Distance(s1, s2, maxDistance, rented, prevRented);
             } finally {
@@ -241,9 +242,10 @@ namespace SoftWx.Match {
                 // (one shared offset, count down to zero), matching a plain 0..Length loop.
                 // (j != 0) skips transposition at the band's first cell even when jStart > 0. That cell's prevChar2 and thisTransCost are not real values there, and any
                 // path through the band's left edge needs maxDistance more edits, so it cannot affect a result.
-                ReadOnlySpan<char> s2Band = s2.Slice(jStart, jEnd - jStart);
-                Span<int> costBand = char1Costs.Slice(jStart, jEnd - jStart);
-                Span<int> prevCostBand = prevChar1Costs.Slice(jStart, jEnd - jStart);
+                int bandLen = jEnd - jStart;
+                ReadOnlySpan<char> s2Band = s2.Slice(jStart, bandLen);
+                Span<int> costBand = char1Costs.Slice(jStart, bandLen);
+                Span<int> prevCostBand = prevChar1Costs.Slice(jStart, bandLen);
                 for (int j = 0; j < s2Band.Length; ++j) {
                     int thisTransCost = nextTransCost;
                     nextTransCost = prevCostBand[j];
@@ -256,9 +258,9 @@ namespace SoftWx.Match {
                         if (aboveCharCost < currentCost) currentCost = aboveCharCost; // deletion
                         if (leftCharCost < currentCost) currentCost = leftCharCost;   // insertion
                         ++currentCost;
-                        if ((i != 0) && (j != 0)
-                            && (char1 == prevChar2)
+                        if ((char1 == prevChar2)
                             && (prevChar1 == char2)
+                            && (i != 0) && (j != 0)
                             && (thisTransCost + 1 < currentCost)) {
                             currentCost = thisTransCost + 1; // transposition
                         }

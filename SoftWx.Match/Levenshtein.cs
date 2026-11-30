@@ -73,7 +73,7 @@ namespace SoftWx.Match {
         /// <returns>The degree of similarity 0 to 1.0, where 0 represents a lack of any
         /// notable similarity, and 1 represents equivalent strings.</returns>
         public double Similarity(string? string1, string? string2) =>
-            Similarity(string1.AsSpan(), string2.AsSpan());
+            Match.Similarity.Levenshtein(string1.AsSpan(), string2.AsSpan());
 
         /// <summary>Return Levenshtein similarity between two strings
         /// (1 - (levenshtein distance / len of longer string)).</summary>
@@ -88,7 +88,7 @@ namespace SoftWx.Match {
         /// strings.</returns>
         /// <exception cref="ArgumentOutOfRangeException">Thrown when minSimilarity is NaN or outside the range 0 to 1.0.</exception>
         public double Similarity(string? string1, string? string2, double minSimilarity) =>
-            Similarity(string1.AsSpan(), string2.AsSpan(), minSimilarity);
+            Match.Similarity.Levenshtein(string1.AsSpan(), string2.AsSpan(), minSimilarity);
 
         /// <summary>Compute and return the Levenshtein edit distance between two character spans.</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
@@ -123,7 +123,7 @@ namespace SoftWx.Match {
         /// <returns>The degree of similarity 0 to 1.0, where 0 represents a lack of any
         /// notable similarity, and 1 represents equivalent spans.</returns>
         public double Similarity(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2) =>
-            DistanceStatic(string1, string2).ToSimilarity(Math.Max(string1.Length, string2.Length));
+            Match.Similarity.Levenshtein(string1, string2);
 
         /// <summary>Return Levenshtein similarity between two character spans
         /// (1 - (levenshtein distance / len of longer span)).</summary>
@@ -137,12 +137,8 @@ namespace SoftWx.Match {
         /// represents a lack of any notable similarity, and 1 represents equivalent
         /// spans.</returns>
         /// <exception cref="ArgumentOutOfRangeException">Thrown when minSimilarity is NaN or outside the range 0 to 1.0.</exception>
-        public double Similarity(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2, double minSimilarity) {
-            Helpers.ValidateMinSimilarity(minSimilarity);
-            int maxLen = Math.Max(string1.Length, string2.Length);
-            return DistanceStatic(string1, string2, minSimilarity.ToDistance(maxLen))
-                .ToSimilarity(maxLen);
-        }
+        public double Similarity(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2, double minSimilarity) =>
+            Match.Similarity.Levenshtein(string1, string2, minSimilarity);
 
         // Shared by the instance and static methods. Unbounded callers omit maxDistance (int.MaxValue).
         // After the fast paths, maxDistance is capped at s2.Length, where the banded DP covers every cell
@@ -162,16 +158,21 @@ namespace SoftWx.Match {
         // (2 KB), doubling as needed up to 4096 ints (16 KB). Longer strings rent from ArrayPool.
         private static int DistanceCore(ReadOnlySpan<char> s1, ReadOnlySpan<char> s2, int maxDistance) {
             int len2 = s2.Length;
-            if (len2 <= ThreadCacheMaxLength) {
-                int[]? cached = tlsChar1Costs;
-                if (cached == null || cached.Length < len2) {
-                    int size = ThreadCacheMinLength;
-                    while (size < len2) size *= 2;
-                    tlsChar1Costs = cached = new int[size];
-                }
-                return Distance(s1, s2, maxDistance, cached);
+            if (len2 > ThreadCacheMaxLength) {
+                return DistanceRented(s1, s2, maxDistance);
             }
-            int[] rented = ArrayPool<int>.Shared.Rent(len2);
+            int[]? cached = tlsChar1Costs;
+            if (cached == null || cached.Length < len2) {
+                int size = ThreadCacheMinLength;
+                while (size < len2) size *= 2;
+                tlsChar1Costs = cached = new int[size];
+            }
+            return Distance(s1, s2, maxDistance, cached);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int DistanceRented(ReadOnlySpan<char> s1, ReadOnlySpan<char> s2, int maxDistance) {
+            int[] rented = ArrayPool<int>.Shared.Rent(s2.Length);
             try {
                 return Distance(s1, s2, maxDistance, rented);
             } finally {
@@ -212,8 +213,9 @@ namespace SoftWx.Match {
                 if (jEnd < len2) char1Costs[jEnd++] = maxDistance + 1;
                 // Slicing the band so j runs from 0 lets RyuJIT widen j and strength-reduce the loop
                 // (one shared offset, count down to zero), matching a plain 0..Length loop.
-                ReadOnlySpan<char> s2Band = s2.Slice(jStart, jEnd - jStart);
-                Span<int> costBand = char1Costs.Slice(jStart, jEnd - jStart);
+                int bandLen = jEnd - jStart;
+                ReadOnlySpan<char> s2Band = s2.Slice(jStart, bandLen);
+                Span<int> costBand = char1Costs.Slice(jStart, bandLen);
                 for (int j = 0; j < s2Band.Length; ++j) {
                     currentCost = leftCharCost; // cost on diagonal (substitution)
                     leftCharCost = costBand[j];

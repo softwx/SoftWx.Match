@@ -349,8 +349,13 @@ namespace SoftWx.Match {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void ValidateDigitHandling(DigitHandling digitHandling) {
             if ((uint)digitHandling > (uint)DigitHandling.AllToLetters) {
-                throw new ArgumentOutOfRangeException(nameof(digitHandling), "DigitHandling value is not defined.");
+                ThrowInvalidDigitHandling(digitHandling);
             }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ThrowInvalidDigitHandling(DigitHandling digitHandling) {
+            throw new ArgumentOutOfRangeException(nameof(digitHandling), digitHandling, "DigitHandling value is not defined.");
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -381,26 +386,15 @@ namespace SoftWx.Match {
             for (int i = 0; i < srcLen; i++) {
                 char c = source[i];
 
-                // Fold full-width ASCII (U+FF01..U+FF5E) when reducing to English characters
-                if (foldToEnglishChars && c >= '\uFF01' && c <= '\uFF5E') {
-                    c = (char)(c - 0xFEE0);
-                }
-
                 // Fast path: ASCII range
                 if (c <= 127) {
-                    if (c >= 'a' && c <= 'z') {
-                        Emit(outBuf, ref outLen, ref pendingSpace, c);
-                    } else if (c >= 'A' && c <= 'Z') {
-                        Emit(outBuf, ref outLen, ref pendingSpace, (char)(c + ('a' - 'A')));
-                    } else if (c >= '0' && c <= '9') {
-                        char mapped = MapDigit(c, digitHandling);
-                        if (mapped != '\0') {
-                            Emit(outBuf, ref outLen, ref pendingSpace, mapped);
-                        }
-                    } else if (IsAsciiSpaceDelimiter(c)) {
-                        if (outLen > 0) pendingSpace = true;
-                    }
-                    // Remaining ASCII chars (', ", `, !, DEL) are deleted with no space
+                    NormalizeAsciiChar(c, outBuf, ref outLen, ref pendingSpace, digitHandling);
+                    continue;
+                }
+
+                // Fold full-width ASCII (U+FF01..U+FF5E) when reducing to English characters
+                if (foldToEnglishChars && c >= '\uFF01' && c <= '\uFF5E') {
+                    NormalizeAsciiChar((char)(c - 0xFEE0), outBuf, ref outLen, ref pendingSpace, digitHandling);
                     continue;
                 }
 
@@ -501,6 +495,28 @@ namespace SoftWx.Match {
             return outLen;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void NormalizeAsciiChar(
+            char c,
+            Span<char> outBuf,
+            ref int outLen,
+            ref bool pendingSpace,
+            DigitHandling digitHandling) {
+            if (c >= 'a' && c <= 'z') {
+                Emit(outBuf, ref outLen, ref pendingSpace, c);
+            } else if (c >= 'A' && c <= 'Z') {
+                Emit(outBuf, ref outLen, ref pendingSpace, (char)(c + ('a' - 'A')));
+            } else if (c >= '0' && c <= '9') {
+                char mapped = MapDigit(c, digitHandling);
+                if (mapped != '\0') {
+                    Emit(outBuf, ref outLen, ref pendingSpace, mapped);
+                }
+            } else if (IsAsciiSpaceDelimiter(c)) {
+                if (outLen > 0) pendingSpace = true;
+            }
+            // Remaining ASCII chars (', ", `, !, DEL) are deleted with no space
+        }
+
         // NormalizeCore output: writes any pending word-separating space, then the character(s).
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void Emit(Span<char> outBuf, ref int outLen, ref bool pendingSpace, char c) {
@@ -579,12 +595,12 @@ namespace SoftWx.Match {
                 if (t0.Length == 0) break;
 
                 ReadOnlySpan<char> t1 = NextToken(source, after0, out int after1);
-                int after2 = after1;
-                ReadOnlySpan<char> t2 = (t1.Length > 0) ? NextToken(source, after1, out after2) : ReadOnlySpan<char>.Empty;
 
                 // 1. Arabic theophoric "abd" / transposed "adb" forms (always evaluated first)
                 if (t0.Length >= 3 && t0[0] == 'a'
                     && ((t0[1] == 'b' && t0[2] == 'd') || (t0[1] == 'd' && t0[2] == 'b'))) {
+                    int after2 = after1;
+                    ReadOnlySpan<char> t2 = (t1.Length > 0) ? NextToken(source, after1, out after2) : ReadOnlySpan<char>.Empty;
                     if (TryAppendArabicAbd(t0, t1, t2, outBuf, ref outLen, out int tokensConsumed)) {
                         pos = (tokensConsumed == 3) ? after2 : ((tokensConsumed == 2) ? after1 : after0);
                         continue;
@@ -592,12 +608,11 @@ namespace SoftWx.Match {
                 }
 
                 // 2. Multi-word Dutch/German & Romance particles (3-token forms, always safe)
-                if (t2.Length >= 2) {
-                    bool join3 =
-                        (t0.SequenceEqual("van") && (t1.SequenceEqual("der") || t1.SequenceEqual("den") || t1.SequenceEqual("de")))
-                        || (t0.SequenceEqual("von") && t1.SequenceEqual("der"))
-                        || (t0.SequenceEqual("de") && (t1.SequenceEqual("la") || t1.SequenceEqual("los") || t1.SequenceEqual("las")));
-                    if (join3) {
+                if ((t0 is "van" && t1 is "der" or "den" or "de")
+                    || (t0 is "von" && t1 is "der")
+                    || (t0 is "de" && t1 is "la" or "los" or "las")) {
+                    ReadOnlySpan<char> t2 = NextToken(source, after1, out int after2);
+                    if (t2.Length >= 2) {
                         AppendWord(outBuf, ref outLen, t0);
                         Append(outBuf, ref outLen, t1);
                         Append(outBuf, ref outLen, t2);
@@ -610,16 +625,15 @@ namespace SoftWx.Match {
                 if (t1.Length >= 2) {
                     bool join2 =
                         // Split form where article was already joined to root: "van derpool", "de lacruz", "de losreyes"
-                        (t0.SequenceEqual("van") && ((t1.StartsWith("der") && t1.Length >= 5)
-                                                   || (t1.StartsWith("den") && t1.Length >= 5)
-                                                   || (t1.StartsWith("de") && t1.Length >= 4)))
-                        || (t0.SequenceEqual("von") && t1.StartsWith("der") && t1.Length >= 5)
-                        || (t0.SequenceEqual("de") && ((t1.StartsWith("la") && t1.Length >= 4)
-                                                     || (t1.StartsWith("los") && t1.Length >= 5)
-                                                     || (t1.StartsWith("las") && t1.Length >= 5)))
+                        (t0 is "van" && ((t1.StartsWith("der") && t1.Length >= 5)
+                                      || (t1.StartsWith("den") && t1.Length >= 5)
+                                      || (t1.StartsWith("de") && t1.Length >= 4)))
+                        || (t0 is "von" && t1.StartsWith("der") && t1.Length >= 5)
+                        || (t0 is "de" && ((t1.StartsWith("la") && t1.Length >= 4)
+                                        || (t1.StartsWith("los") && t1.Length >= 5)
+                                        || (t1.StartsWith("las") && t1.Length >= 5)))
                         // Unambiguous pre-joined Dutch/German particles & mc/st
-                        || t0.SequenceEqual("vander") || t0.SequenceEqual("vanden") || t0.SequenceEqual("vande") || t0.SequenceEqual("vonder")
-                        || t0.SequenceEqual("mc") || t0.SequenceEqual("st")
+                        || t0 is "vander" or "vanden" or "vande" or "vonder" or "mc" or "st"
                         // Surname-only particles (enabled only when isFamilyName == true)
                         || (isFamilyName && IsSurnameOnlyParticle(t0));
 
@@ -657,7 +671,7 @@ namespace SoftWx.Match {
                 if (t1.Length == 0) return false;
 
                 // "abd allah" -> "abdullah"
-                if (t1.SequenceEqual("allah")) {
+                if (t1 is "allah") {
                     tokensConsumed = 2;
                     AppendWord(outBuf, ref outLen, "abdullah");
                     return true;
@@ -665,12 +679,12 @@ namespace SoftWx.Match {
 
                 // "abd" + moon article ("al", "el", "ul", "il", "oul")
                 if (IsMoonArticle(t1)) {
-                    if (t2.SequenceEqual("lah") || t2.SequenceEqual("allah")) {
+                    if (t2 is "lah" or "allah") {
                         tokensConsumed = 3;
                         AppendWord(outBuf, ref outLen, "abdullah");
                         return true;
                     }
-                    if (t2.SequenceEqual("la")) {
+                    if (t2 is "la") {
                         tokensConsumed = 3;
                         AppendWord(outBuf, ref outLen, "abdulla");
                         return true;
@@ -711,12 +725,12 @@ namespace SoftWx.Match {
                 int fullPrefixLen = 3 + prefixArtLen;
                 if (len0 == fullPrefixLen) {
                     // Standalone "abdul"/"abdel"/"abdal"/"abdil"/"abdoul"
-                    if (t1.SequenceEqual("lah") || t1.SequenceEqual("allah")) {
+                    if (t1 is "lah" or "allah") {
                         tokensConsumed = 2;
                         AppendWord(outBuf, ref outLen, "abdullah");
                         return true;
                     }
-                    if (t1.SequenceEqual("la")) {
+                    if (t1 is "la") {
                         tokensConsumed = 2;
                         AppendWord(outBuf, ref outLen, "abdulla");
                         return true;
@@ -800,11 +814,11 @@ namespace SoftWx.Match {
         }
 
         private static bool TryAppendAbdullah(ReadOnlySpan<char> rem, Span<char> outBuf, ref int outLen) {
-            if (rem.SequenceEqual("lah") || rem.SequenceEqual("ah") || rem.SequenceEqual("allah")) {
+            if (rem is "lah" or "ah" or "allah") {
                 AppendWord(outBuf, ref outLen, "abdullah");
                 return true;
             }
-            if (rem.SequenceEqual("la")) {
+            if (rem is "la") {
                 AppendWord(outBuf, ref outLen, "abdulla");
                 return true;
             }
@@ -818,10 +832,8 @@ namespace SoftWx.Match {
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static bool IsMoonArticle(ReadOnlySpan<char> s) {
-            return s.SequenceEqual("al") || s.SequenceEqual("el") || s.SequenceEqual("ul")
-                || s.SequenceEqual("il") || s.SequenceEqual("oul");
-        }
+        private static bool IsMoonArticle(ReadOnlySpan<char> s) =>
+            s is "al" or "el" or "ul" or "il" or "oul";
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static int GetMoonArticlePrefixLength(ReadOnlySpan<char> s) {
@@ -854,22 +866,11 @@ namespace SoftWx.Match {
                 || (len >= 4 && (s[len - 3] == 'o' || s[len - 3] == 'e') && s[len - 2] == 'v' && s[len - 1] == 'a');
         }
 
-        private static bool IsSurnameOnlyParticle(ReadOnlySpan<char> t) {
-            switch (t.Length) {
-                case 2:
-                    return t.SequenceEqual("de") || t.SequenceEqual("da") || t.SequenceEqual("di") || t.SequenceEqual("du")
-                        || t.SequenceEqual("la") || t.SequenceEqual("le") || t.SequenceEqual("al") || t.SequenceEqual("el");
-                case 3:
-                    return t.SequenceEqual("van") || t.SequenceEqual("von") || t.SequenceEqual("del")
-                        || t.SequenceEqual("san") || t.SequenceEqual("mac");
-                case 4:
-                    return t.SequenceEqual("dela");
-                case 5:
-                    return t.SequenceEqual("delos") || t.SequenceEqual("delas") || t.SequenceEqual("della") || t.SequenceEqual("santa");
-                default:
-                    return false;
-            }
-        }
+        private static bool IsSurnameOnlyParticle(ReadOnlySpan<char> t) =>
+            t is "de" or "da" or "di" or "du" or "la" or "le" or "al" or "el"
+              or "van" or "von" or "del" or "san" or "mac"
+              or "dela"
+              or "delos" or "delas" or "della" or "santa";
 
         private static ReadOnlySpan<char> NextToken(ReadOnlySpan<char> source, int start, out int nextPos) {
             int len = source.Length;
@@ -958,7 +959,6 @@ namespace SoftWx.Match {
         private static int SimplifyCore(ReadOnlySpan<char> src, bool eeEnd, Span<char> outBuf) {
             int pLen = src.Length;
             bool mcName = pLen > 4 && src.StartsWith("macc");
-            bool isExactLeigh = src.SequenceEqual("leigh");
 
             // Stage 2: Single-pass spelling normalization (with fused Stage 1 oo->ou, ae->ai, eigh->ei, iegh->ie)
             int outLen = 0;
@@ -1003,7 +1003,7 @@ namespace SoftWx.Match {
                         skipH = !(next == 'h' && i + 1 < pLen && src[i + 1] == 'a');
                         break;
                     case 'e':
-                        if (next == 'i' && !isExactLeigh && i + 2 < pLen && src[i + 1] == 'g' && src[i + 2] == 'h') {
+                        if (next == 'i' && i + 2 < pLen && src[i + 1] == 'g' && src[i + 2] == 'h' && !src.SequenceEqual("leigh")) {
                             // Inline Stage 1: eigh -> ei (except exact "leigh")
                             AppendUnlessRepeat(outBuf, ref outLen, ref prev, 'e');
                             i += 3; // skip i, g, h
@@ -1018,16 +1018,14 @@ namespace SoftWx.Match {
                         skipH = !(next == 'h' && i + 1 < pLen && src[i + 1] == 'e');
                         break;
                     case 'i':
-                        if (next == 'e' && !isExactLeigh && i + 2 < pLen && src[i + 1] == 'g' && src[i + 2] == 'h') {
+                        if (next == 'e' && i + 2 < pLen && src[i + 1] == 'g' && src[i + 2] == 'h') {
                             // Inline Stage 1: iegh -> ie
                             AppendUnlessRepeat(outBuf, ref outLen, ref prev, 'i');
                             hasI = true;
                             i += 3; // skip e, g, h
                             if (i < pLen && src[i] == 'e') continue;
-                            if (outLen == 0 || prev != 'e' || (i >= pLen && outLen > 1 && prev == 'e')) {
-                                outBuf[outLen++] = 'e';
-                                prev = 'e';
-                            }
+                            outBuf[outLen++] = 'e';
+                            prev = 'e';
                             if (!(i + 1 < pLen && src[i] == 'h' && src[i + 1] == 'e')) {
                                 while (i < pLen && src[i] == 'h') i++;
                             }
@@ -1129,7 +1127,7 @@ namespace SoftWx.Match {
                         break;
                     case 'w':
                         if (outLen != 0 && pLen > 2
-                            && (next == '\0' || (prev != 'i' && prev != 'y'))
+                            && (next == '\0' || prev != 'i')
                             && next != 'o') {
                             current = 'u';
                         }
@@ -1261,7 +1259,7 @@ namespace SoftWx.Match {
                                     outBuf[outLen - 2] = 'e';
                                 }
                             }
-                        } else if (outLen > 4 && (last == 's' || last == 'z')
+                        } else if (outLen > 4 && last == 's'
                                    && (last1 == 'a' || last1 == 'o' || last1 == 'i' || last1 == 'u'
                                        || (last1 == 'e' && last2 == 's'))) {
                             // Convert -as/-os/-is/-us/-ses to -us
