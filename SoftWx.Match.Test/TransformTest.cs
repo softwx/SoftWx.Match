@@ -20,12 +20,12 @@ namespace SoftWx.Match.Test {
             Assert.AreEqual("ben", "ben".SimplifiedWord());
             Assert.AreEqual("sam", "sam".SimplifiedWord());
             Assert.AreEqual("sim", "cim".SimplifiedWord());
-            Assert.AreEqual("cim", "kim".SimplifiedWord());
+            Assert.AreEqual("kim", "kim".SimplifiedWord());
         }
 
         [TestMethod]
         public void SimplifiedWordShouldReturnSameStringInstanceWhenUnchanged() {
-            string[] unchanged = ["sara", "eric", "paul", "rose", "james", "nicole", "lisa", "maria", "mary"];
+            string[] unchanged = ["sara", "erik", "paul", "rose", "james", "nikole", "lisa", "maria", "mary"];
             foreach (string word in unchanged) {
                 string? result = word.SimplifiedWord();
                 Assert.AreSame(word, result, $"Expected unchanged instance for '{word}'");
@@ -251,22 +251,22 @@ namespace SoftWx.Match.Test {
         [TestMethod]
         public void SimplifiedWordShouldProduceExpectedKeysForRepresentativeWords() {
             Assert.AreEqual("alen", "allen".SimplifiedWord());
-            Assert.AreEqual("carel", "carol".SimplifiedWord());
-            Assert.AreEqual("carl", "carl".SimplifiedWord());
+            Assert.AreEqual("karel", "carol".SimplifiedWord());
+            Assert.AreEqual("karl", "carl".SimplifiedWord());
             Assert.AreEqual("brien", "brian".SimplifiedWord());
             Assert.AreEqual("brin", "bryn".SimplifiedWord());
             Assert.AreEqual("michel", "michael".SimplifiedWord());
-            Assert.AreEqual("micel", "mikael".SimplifiedWord());
+            Assert.AreEqual("mikel", "mikael".SimplifiedWord());
             Assert.AreEqual("mishel", "michelle".SimplifiedWord());
-            Assert.AreEqual("cristel", "crystal".SimplifiedWord());
+            Assert.AreEqual("kristel", "crystal".SimplifiedWord());
             Assert.AreEqual("ashly", "ashleigh".SimplifiedWord());
             Assert.AreEqual("shnider", "schneider".SimplifiedWord());
-            Assert.AreEqual("calahen", "callahan".SimplifiedWord());
+            Assert.AreEqual("kalahen", "callahan".SimplifiedWord());
             Assert.AreEqual("abrahem", "abraham".SimplifiedWord());
             Assert.AreEqual("fransus", "francis".SimplifiedWord());
             Assert.AreEqual("fransus", "frances".SimplifiedWord());
-            Assert.AreEqual("alecsander", "alexander".SimplifiedWord());
-            Assert.AreEqual("jaceline", "jacqueline".SimplifiedWord());
+            Assert.AreEqual("aleksander", "alexander".SimplifiedWord());
+            Assert.AreEqual("jakeline", "jacqueline".SimplifiedWord());
             Assert.AreEqual("saver", "xavier".SimplifiedWord());
             Assert.AreEqual("giesler", "geisler".SimplifiedWord());
             Assert.AreEqual("giesler", "giesler".SimplifiedWord());
@@ -280,7 +280,7 @@ namespace SoftWx.Match.Test {
             string? simplified = longWord.SimplifiedWord();
             Assert.AreEqual("shby", simplified);
 
-            // Worst-case expansion: alternating "ax" expands each 'x' to "cs" (1.5x length)
+            // Worst-case expansion: alternating "ax" expands each 'x' to "ks" (1.5x length)
             char[] alt = new char[300];
             for (int i = 0; i < alt.Length; i++) {
                 alt[i] = (i % 2 == 0) ? 'a' : 'x';
@@ -289,7 +289,7 @@ namespace SoftWx.Match.Test {
             string? expandedResult = expanding.SimplifiedWord();
             Assert.IsNotNull(expandedResult);
             Assert.IsTrue(expandedResult!.Length > expanding.Length);
-            Assert.IsTrue(expandedResult.StartsWith("acsacs", StringComparison.Ordinal));
+            Assert.IsTrue(expandedResult.StartsWith("aksaks", StringComparison.Ordinal));
         }
 
         [TestMethod]
@@ -327,14 +327,14 @@ namespace SoftWx.Match.Test {
 
             // Slicing a word out of a multi-word string avoids substring allocation
             ReadOnlySpan<char> fullName = "christopher schneider".AsSpan();
-            Assert.AreEqual("cristofer", fullName.Slice(0, 11).SimplifiedWord());
+            Assert.AreEqual("kristofer", fullName.Slice(0, 11).SimplifiedWord());
             Assert.AreEqual("shnider", fullName.Slice(12).SimplifiedWord());
 
             // Oversized span (> 256 chars)
             string longWord = "mc" + new string('b', 280) + "eigh";
-            Assert.AreEqual("macby", longWord.AsSpan().SimplifiedWord());
+            Assert.AreEqual("makby", longWord.AsSpan().SimplifiedWord());
             Assert.IsTrue(Transform.TrySimplifiedWord(longWord.AsSpan(), buf, out int longWritten));
-            Assert.AreEqual("macby", new string(buf.Slice(0, longWritten)));
+            Assert.AreEqual("makby", new string(buf.Slice(0, longWritten)));
         }
 
         [TestMethod]
@@ -561,34 +561,36 @@ namespace SoftWx.Match.Test {
         [DataRow("abd ul rahman", "abdul rahman")]
         [DataRow("abd al aziz", "abdul aziz")]
         [DataRow("abd el aziz", "abdul aziz")]
-        [DataRow("abd alrahman", "abdul rahman")]
-        [DataRow("abd elaziz", "abdul aziz")]
-        // Article glued to a divine-name root after a separate "abd" is split off, including spelling variants
-        [DataRow("abd elrahman", "abdul rahman")]
-        [DataRow("abd elhamid", "abdul hamid")]
-        [DataRow("abd elkarim", "abdul karim")]
-        [DataRow("abd elhafidh", "abdul hafidh")]
-        [DataRow("abd elhossein", "abdul hossein")]
-        [DataRow("abd elmohsen", "abdul mohsen")]
-        [DataRow("abd elgawad", "abdul gawad")]
-        [DataRow("abd elqader", "abdul qader")]
-        [DataRow("abd elnasser", "abdul nasser")]
-        [DataRow("abd elilah", "abdul ilah")]
-        [DataRow("abd elghani", "abdul ghani")]
-        [DataRow("abd olrahman", "abdul rahman")]
-        [DataRow("abd elaziz bin salman", "abdul aziz bin salman")]
-        // Western names that start like an article are kept whole
-        [DataRow("abd oliver", "abdul oliver")]
-        [DataRow("abd olivia", "abdul olivia")]
-        [DataRow("abd albert", "abdul albert")]
-        [DataRow("abd alberta", "abdul alberta")]
-        [DataRow("abd alfred", "abdul alfred")]
-        [DataRow("abd alfonso", "abdul alfonso")]
-        [DataRow("abd alexander", "abdul alexander")]
-        [DataRow("abd elizabeth", "abdul elizabeth")]
-        [DataRow("abd eleanor", "abdul eleanor")]
-        [DataRow("abd elijah", "abdul elijah")]
-        [DataRow("abd ulrich", "abdul ulrich")]
+        // A word after a separate "abd" is left whole, even when it starts like an article, because splitting
+        // it could break a non-Arabic name; only a glued "lah" still gives "abdullah"
+        [DataRow("abd alrahman", "abd alrahman")]
+        [DataRow("abd elaziz", "abd elaziz")]
+        [DataRow("abd ellah", "abdullah")]
+        [DataRow("abd ulla", "abdulla")]
+        [DataRow("abd elrahman", "abd elrahman")]
+        [DataRow("abd elhamid", "abd elhamid")]
+        [DataRow("abd elkarim", "abd elkarim")]
+        [DataRow("abd elhafidh", "abd elhafidh")]
+        [DataRow("abd elhossein", "abd elhossein")]
+        [DataRow("abd elmohsen", "abd elmohsen")]
+        [DataRow("abd elgawad", "abd elgawad")]
+        [DataRow("abd elqader", "abd elqader")]
+        [DataRow("abd elnasser", "abd elnasser")]
+        [DataRow("abd elilah", "abd elilah")]
+        [DataRow("abd elghani", "abd elghani")]
+        [DataRow("abd olrahman", "abd olrahman")]
+        [DataRow("abd elaziz bin salman", "abd elaziz bin salman")]
+        [DataRow("abd oliver", "abd oliver")]
+        [DataRow("abd olivia", "abd olivia")]
+        [DataRow("abd albert", "abd albert")]
+        [DataRow("abd alberta", "abd alberta")]
+        [DataRow("abd alfred", "abd alfred")]
+        [DataRow("abd alfonso", "abd alfonso")]
+        [DataRow("abd alexander", "abd alexander")]
+        [DataRow("abd elizabeth", "abd elizabeth")]
+        [DataRow("abd eleanor", "abd eleanor")]
+        [DataRow("abd elijah", "abd elijah")]
+        [DataRow("abd ulrich", "abd ulrich")]
         // Standalone & concatenated abdul/abdel/abdal/abdil/abdoul
         [DataRow("abdul rahman", "abdul rahman")]
         [DataRow("abdel rahman", "abdul rahman")]
@@ -673,17 +675,19 @@ namespace SoftWx.Match.Test {
         [DataRow("abdulhak", "abdul hak")]
         [DataRow("abdelhay", "abdul hay")]
         [DataRow("abdulrab", "abdul rab")]
-        [DataRow("abd alhaq", "abdul haq")]
+        [DataRow("abd alhaq", "abd alhaq")]
         [DataRow("abdurrab", "abdul rab")]
         [DataRow("abdurab", "abdul rab")]
         [DataRow("abdihaq", "abdul haq")]
         [DataRow("abdouhay", "abdul hay")]
         [DataRow("abdulali", "abdulali")]
-        // abd + root with no article
-        [DataRow("abd manaf", "abdul manaf")]
-        [DataRow("abd rabbo", "abdul rabbo")]
-        [DataRow("abd smith", "abdul smith")]
-        [DataRow("abd abd abd abd abd abd abd abd", "abdul abdul abdul abdul abdul abdul abdul abd")]
+        // A separate "abd" before a word with no article is left as is
+        [DataRow("abd manaf", "abd manaf")]
+        [DataRow("abd rabbo", "abd rabbo")]
+        [DataRow("abd smith", "abd smith")]
+        [DataRow("abd abd abd abd abd abd abd abd", "abd abd abd abd abd abd abd abd")]
+        // Fastest output growth (see GetMaxStandardizedLength)
+        [DataRow("abdihaq abdihaq abdihaq abdihaq", "abdul haq abdul haq abdul haq abdul haq")]
         // Initials & non-theophoric names preserved
         [DataRow("abdul a", "abdul a")]
         [DataRow("abdel k", "abdul k")]
@@ -789,7 +793,7 @@ namespace SoftWx.Match.Test {
 
             string? s1 = "Mc Donald".NormalizeString().StandardizeName(isFamilyName: true).SimplifiedWord();
             string? s2 = "MacDonald".NormalizeString().StandardizeName(isFamilyName: true).SimplifiedWord();
-            Assert.AreEqual("macdonald", s1);
+            Assert.AreEqual("makdonald", s1);
             Assert.AreEqual(s1, s2);
 
             string? d1 = "De La Cruz".NormalizeString().StandardizeName(isFamilyName: true);

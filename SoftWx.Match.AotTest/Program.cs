@@ -66,7 +66,7 @@ namespace SoftWx.Match.AotTest {
             AssertEqualString(string.Empty, Transform.SimplifiedWord(string.Empty), "Transform.SimplifiedWord empty");
             Span<char> simplifiedBuf = stackalloc char[32];
             if (!Transform.TrySimplifiedWord("jacqueline".AsSpan(), simplifiedBuf, out int simplifiedLen)
-                || !simplifiedBuf.Slice(0, simplifiedLen).SequenceEqual("jaceline".AsSpan())) {
+                || !simplifiedBuf.Slice(0, simplifiedLen).SequenceEqual("jakeline".AsSpan())) {
                 throw new InvalidOperationException("Transform.TrySimplifiedWord failed.");
             }
             string longSimplifiedWord = "sch" + new string('b', 300) + "eigh";

@@ -33,6 +33,16 @@ namespace SoftWx.Match {
     /// buffer to avoid intermediate heap allocations, with an <c>ArrayPool&lt;char&gt;</c> fallback
     /// for long inputs.</remarks>
     public static class Transform {
+        /// <summary>The major package version in which the output of any <see cref="Transform"/> method
+        /// last changed.</summary>
+        /// <remarks>https://github.com/softwx/SoftWx.Match
+        /// Output changes only in major versions, and not every major version changes it. Store this
+        /// value with any keys built from <see cref="Transform"/> output (such as simplified-word bucket
+        /// keys) and rebuild those keys when it changes. <see cref="NormalizeString(string?, bool, DigitHandling)"/>
+        /// results for non-ASCII text also depend on the Unicode data of the .NET runtime, so they can
+        /// change with the runtime version as well.</remarks>
+        public const int OutputVersion = 4;
+
         /// <summary>Normalizes a string by folding case, Unicode characters/diacritics, digits,
         /// punctuation, and whitespace into a clean, consistent form for fuzzy matching.</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
@@ -578,9 +588,8 @@ namespace SoftWx.Match {
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static int GetMaxStandardizedLength(int srcLen) {
-            // Fastest growth is +2 chars per 4 input chars: "abd" before a word becomes "abdul" ("abd abd abd" ->
-            // "abdul abdul abd"). Other rules add at most +2 chars per >=7-char token ("abdihaq" -> "abdul haq").
-            // So output never exceeds 1.5x + 4; don't tighten this without rechecking those rules.
+            // Fastest growth is +2 chars per >=7-char token ("abdihaq" -> "abdul haq"), so output never exceeds
+            // 1.5x + 4; don't tighten this without rechecking the abd rules.
             return srcLen + (srcLen >> 1) + 4;
         }
 
@@ -703,27 +712,11 @@ namespace SoftWx.Match {
                     return true;
                 }
 
-                // "abd" + article glued onto root ("abd alrahman", "abd elaziz", "abd ellah"), but not a Western
-                // name that happens to start like an article ("abd albert" falls through to the rule below)
+                // "abd" + article glued onto "lah" ("abd ellah" -> "abdullah"). Other words are left whole,
+                // because splitting off what looks like an article could break a non-Arabic name ("abd albert").
                 int artLen = GetMoonArticlePrefixLength(t1);
-                if (artLen > 0 && t1.Length > artLen) {
-                    ReadOnlySpan<char> rem = t1.Slice(artLen);
-                    if (TryAppendAbdullah(rem, outBuf, ref outLen)) {
-                        tokensConsumed = 2;
-                        return true;
-                    }
-                    if ((rem.Length >= 4 && IsLikelyDivineRoot(rem)) || IsShortDivineName(rem)) {
-                        tokensConsumed = 2;
-                        AppendWord(outBuf, ref outLen, "abdul");
-                        AppendWord(outBuf, ref outLen, rem);
-                        return true;
-                    }
-                }
-
-                // "abd" + root with no article ("abd manaf", "abd rabbo", "abd shams")
-                if (!isTransposed && t1.Length >= 3) {
-                    tokensConsumed = 1;
-                    AppendWord(outBuf, ref outLen, "abdul");
+                if (artLen > 0 && TryAppendAbdullah(t1.Slice(artLen), outBuf, ref outLen)) {
+                    tokensConsumed = 2;
                     return true;
                 }
                 return false;
@@ -869,44 +862,6 @@ namespace SoftWx.Match {
         private static bool IsShortDivineName(ReadOnlySpan<char> s) =>
             s is "haq" or "hak" or "hay" or "hai" or "rab";
 
-        // Whether the rest of a word after a joined article ("aziz" in "abd elaziz") looks like a divine-name root,
-        // so the article can safely be split off.
-        //
-        // Why it's needed: this only runs for a separate "abd" followed by a word that starts like an article. The
-        // usual spellings never get here: joined ("abdelaziz") and separate-article ("abd el aziz", or "abd el-aziz"
-        // once normalized) forms are handled elsewhere. Spellings like "abd elaziz" are rare, mostly Egyptian
-        // romanizations. Still, a separate "abd" can also be followed by a Western name, for example a surname
-        // "Abd" written before a given name. Many Western given names start with "al", "el", "ul" or "ol" (Albert,
-        // Elizabeth, Ulrich, Oliver), and stripping that start would destroy the name ("abdul bert"), so it couldn't
-        // be matched later. Wrongly keeping a real root whole only costs a near miss ("abdul elrahman"), so this
-        // errs toward keeping the word intact.
-        //
-        // Only the first two and last two letters are checked, so spelling variation in the middle doesn't matter.
-        // The starts come from the 99 Names and common theophoric roots, including vowel variants ("hossein",
-        // "mohsen") and the Egyptian "g" ("gawad"). The endings rule out shapes those roots don't have.
-        // Expects s.Length >= 4.
-        private static bool IsLikelyDivineRoot(ReadOnlySpan<char> s) {
-            bool isRootStart = s.Slice(0, 2) is "ad" or "af" or "ah" or "ak" or "al" or "am" or "aw" or "az"
-                or "ba" or "da" or "dh" or "fa" or "ga" or "gh" or "ha" or "ho" or "hu" or "il" or "ja"
-                or "ka" or "kh" or "la" or "ma" or "me" or "mo" or "mu" or "na" or "no" or "nu"
-                or "qa" or "qo" or "qu" or "ra" or "sa" or "sh" or "ta" or "wa" or "za";
-            if (!isRootStart) return false;
-
-            char a = s[^2], b = s[^1];
-            if (b is 'a' or 'e' or 'o') return false; // "alberta", "alfonso"
-            bool isVowelA = IsVowel(a) || a == 'y';
-            bool isVowelB = IsVowel(b) || b == 'y';
-            if (!isVowelA && !isVowelB) {
-                // Two final consonants must be doubled ("hayy") or an Arabic digraph ("hafidh"), not "albert"
-                return a == b || (b == 'h' && a is 't' or 'd' or 'k' or 's' or 'g');
-            }
-            if (isVowelA && isVowelB) {
-                // Two final vowels must be doubled ("aalee") or an Arabic diphthong, not "olivia"
-                return a == b || (a, b) is ('a', 'i') or ('a', 'u') or ('o', 'u') or ('u', 'i') or ('e', 'i') or ('a', 'y');
-            }
-            return true;
-        }
-
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool IsSunArticleMatching(ReadOnlySpan<char> article, ReadOnlySpan<char> nextWord) {
             if (nextWord.Length == 0) return false;
@@ -968,7 +923,7 @@ namespace SoftWx.Match {
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static int GetMaxOutputLength(int srcLen) {
-            // Worst-case expansion is non-initial 'x' -> "cs" (cannot repeat consecutively due to dedup),
+            // Worst-case expansion is non-initial 'x' -> "ks" (cannot repeat consecutively due to dedup),
             // plus leading "mc" -> "mac" (+1) and eeEnd (+1). Using srcLen * 2 + 2 is always safe.
             return (srcLen * 2) + 2;
         }
@@ -1112,20 +1067,29 @@ namespace SoftWx.Match {
                         skipH = true;
                         break;
                     case 'c':
-                        if (next == 'h' && i < pLen - 1) {
-                            // Skip h after c in chr, chl, or chol at start or after a/e/i/u
-                            char n2 = src[i + 1];
-                            skipH = (n2 == 'r' || n2 == 'l')
-                                    || ((outLen == 0 || prev == 'i' || prev == 'e' || prev == 'a' || prev == 'u')
-                                        && n2 == 'o' && i < pLen - 2 && src[i + 2] == 'l');
-                        } else if (next == 'g') {
-                            if (outLen == 2 && outBuf[0] == 'm' && outBuf[1] == 'a') {
-                                current = 'g';
+                        // Hard c -> k, soft c -> s; a kept "ch" digraph stays as is
+                        if (next == 'h') {
+                            if (i < pLen - 1) {
+                                // Skip h after c in chr, chl, or chol at start or after a/e/i/u
+                                char n2 = src[i + 1];
+                                skipH = (n2 == 'r' || n2 == 'l')
+                                        || ((outLen == 0 || prev == 'i' || prev == 'e' || prev == 'a' || prev == 'u')
+                                            && n2 == 'o' && i < pLen - 2 && src[i + 2] == 'l');
                             }
+                            if (skipH) {
+                                current = 'k';
+                            } else if (prev == 'k' && src[i - 2] == 'c') {
+                                // A doubled "cch" is one sound, written "ch" ("macchia" -> "machia"), unlike "kch" ("akchurin")
+                                outBuf[outLen - 1] = prev = 'c';
+                            }
+                        } else if (next == 'g') {
+                            current = (outLen == 2 && outBuf[0] == 'm' && outBuf[1] == 'a') ? 'g' : 'k';
                             i++;
                         } else if ((next == 'e' || next == 'i' || next == 'y')
                                    && (outLen != 2 || !mcName)) {
                             current = 's';
+                        } else {
+                            current = 'k';
                         }
                         break;
                     case 'd':
@@ -1143,7 +1107,6 @@ namespace SoftWx.Match {
                         }
                         break;
                     case 'k':
-                        current = 'c';
                         skipH = true;
                         break;
                     case 'm':
@@ -1166,7 +1129,7 @@ namespace SoftWx.Match {
                         skipH = true;
                         break;
                     case 'q':
-                        current = 'c';
+                        current = 'k';
                         skipH = true;
                         if (next == 'h') {
                             i++;
@@ -1201,10 +1164,10 @@ namespace SoftWx.Match {
                         break;
                     case 'x':
                         if (outLen != 0) {
-                            if (outLen > 1 && prev == 's' && outBuf[outLen - 2] == 'c') {
+                            if (outLen > 1 && prev == 's' && outBuf[outLen - 2] == 'k') {
                                 continue;
                             }
-                            AppendUnlessRepeat(outBuf, ref outLen, ref prev, 'c');
+                            AppendUnlessRepeat(outBuf, ref outLen, ref prev, 'k');
                         }
                         current = 's';
                         skipH = true;
@@ -1229,7 +1192,8 @@ namespace SoftWx.Match {
 
                 if (i < pLen) {
                     char orig = src[i - 1];
-                    bool skipCurrent = (orig != current);
+                    // Repeated c's were already skipped above, except the "mcc"/"macc" root c, which must survive
+                    bool skipCurrent = orig != current && orig != 'c';
                     if (skipCurrent || skipH) {
                         char p = src[i];
                         if ((skipCurrent && p == orig) || (skipH && p == 'h')) {
@@ -1285,7 +1249,7 @@ namespace SoftWx.Match {
                         if (last == 'e' && outLen > 4) {
                             if (last1 == 'l') {
                                 bool applyCle = (last2 == 't');
-                                if (!applyCle && (last2 == 'b' || last2 == 'c' || last2 == 'd'
+                                if (!applyCle && (last2 == 'b' || last2 == 'k' || last2 == 'd'
                                                   || last2 == 'f' || last2 == 'g' || last2 == 'p')) {
                                     for (int k = 0; k < outLen - 2; k++) {
                                         if (IsVowel(outBuf[k])) { applyCle = true; break; }

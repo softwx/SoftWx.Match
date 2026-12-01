@@ -9,7 +9,8 @@ C# library to support text and person name fuzzy matching, targeting `.NET 8` an
 > **Breaking changes in v4.0.0**
 > - **Requires .NET 8 or later.** `netstandard2.0` (including .NET Framework) is no longer supported; v3.2.0 remains available for those targets.
 > - **`null` is now treated exactly like `""`** in all `Levenshtein` and `DamerauOSA` distance and similarity methods. For example, `Similarity(null, "")` now returns 1 (previously 0). `Transform` methods still return `null` for `null` input.
-> - **`StandardizeName` recognizes more Arabic `abd` name spellings**, so results change for names that use them. For example, `"abdolreza"` now gives `"abdul reza"` and `"abd manaf"` gives `"abdul manaf"`.
+> - **`StandardizeName` recognizes more Arabic `abd` name spellings**, so results change for names that use them. For example, `"abdolreza"` now gives `"abdul reza"`.
+> - **`SimplifiedWord` writes the hard c sound as `k`** instead of `c`, so stored simplified keys must be regenerated. The new `Transform.OutputVersion` tells you when `Transform` output changes.
 >
 > See the [Release Notes](#release-notes) for details.
 
@@ -134,6 +135,8 @@ Static and extension methods on `Transform` prepare and simplify strings and wor
 
 For person names, a typical pipeline runs `NormalizeString` on the raw text (with digit handling suited to names, such as `DigitHandling.CommonTypos`), then `StandardizeName` on each normalized name field, then `SimplifiedWord` on each resulting word. The simplified words can serve as blocking (bucket) keys, or as inputs to `DamerauOSA` and `Similarity` comparisons. See [Background](#background) for how these transforms were used in practice.
 
+`Transform` output can change between major versions as the rules improve. `Transform.OutputVersion` is the major version in which any `Transform` output last changed (currently `4`), so if you store keys built from `Transform` output, store `OutputVersion` with them and rebuild the keys when it changes. `NormalizeString` results for non-ASCII text also depend on the .NET runtime's Unicode data, so they can change with the runtime version too.
+
 ### NormalizeString
 
 Normalizes strings — useful broadly across general text, addresses, and person names, and as preprocessing before `SimplifiedWord`, `Levenshtein`, or `DamerauOSA`.
@@ -193,7 +196,7 @@ if (Transform.TryStandardizeName("abdelaziz".AsSpan(), stdBuf, out int sLen)) {
 
 ### SimplifiedWord
 
-Produces a high-precision, pseudo-phonetic simplified form of a single pre-normalized lowercase ASCII word (`a`–`z`) to collapse spelling variants into cohesive buckets while keeping distinct words separate (e.g., `"ashley"` and `"ashleigh"` both become `"ashly"`, `"schneider"` and `"schnider"` both become `"shnider"`, while `"carl"` and `"carol"` stay distinct as `"carl"` and `"carel"`). It is primarily intended for person names, though it may be applicable to other domains. The rules are tuned for English-language data entry, while also working well for non-English names (such as Hispanic and transliterated Arabic names) in the context of English-speaker data entry.
+Produces a high-precision, pseudo-phonetic simplified form of a single pre-normalized lowercase ASCII word (`a`–`z`) to collapse spelling variants into cohesive buckets while keeping distinct words separate (e.g., `"ashley"` and `"ashleigh"` both become `"ashly"`, `"schneider"` and `"schnider"` both become `"shnider"`, while `"carl"` and `"carol"` stay distinct as `"karl"` and `"karel"`). It is primarily intended for person names, though it may be applicable to other domains. The rules are tuned for English-language data entry, while also working well for non-English names (such as Hispanic and transliterated Arabic names) in the context of English-speaker data entry.
 
 ```csharp
 using SoftWx.Match;
@@ -208,7 +211,7 @@ key = "allen smith".AsSpan(0, 5).SimplifiedWord();          // "alen"
 // Zero-allocation span writer for high-throughput indexing
 Span<char> buffer = stackalloc char[64];
 if (Transform.TrySimplifiedWord("jacqueline".AsSpan(), buffer, out int written)) {
-    ReadOnlySpan<char> simplified = buffer.Slice(0, written); // "jaceline"
+    ReadOnlySpan<char> simplified = buffer.Slice(0, written); // "jakeline"
 }
 ```
 
@@ -240,9 +243,10 @@ dotnet run --project SoftWx.Match.Benchmark -c Release
   - Two-letter sun letters: `"abd adh dhahir"` gives `"abdul dhahir"`
   - `"abdur"` and `"abdus"` as separate words give `"abdul"`: `"abdur karim"` gives `"abdul karim"`
   - The three-letter divine names haq, hak, hay, hai, and rab: `"abdelhaq"` gives `"abdul haq"`
-  - `abd` followed by a word with no article: `"abd manaf"` gives `"abdul manaf"`
-  - After a separate `abd`, an article joined to the next word is split off only when the rest of the word looks like a divine-name root, so Western names that start like an article stay whole: `"abd elrahman"` gives `"abdul rahman"`, but `"abd albert"` gives `"abdul albert"` (previously `"abdul bert"`)
+  - A separate `abd` no longer splits an article off the following word, which could break non-Arabic names: `"abd albert"` stays `"abd albert"` (previously `"abdul bert"`), and rare spellings like `"abd elaziz"` are left whole (previously `"abdul aziz"`)
   - Joined names ending in a Slavic patronymic spelled `-ow`, `-ew`, `-owa`, `-ewa`, or `-ic` are no longer split: `"abdurachmanow"` stays `"abdurachmanow"` (previously `"abdul rachmanow"`)
+- **Breaking:** `SimplifiedWord` writes the hard c sound as `k` instead of `c`: `"carl"` gives `"karl"` and `"jacqueline"` gives `"jakeline"`. Buckets keep the same members, except that a k sound spelled before `ch` with a letter other than c is kept (`"akchurin"` gives `"akchuren"`, previously `"achuren"`). Regenerate any stored `SimplifiedWord` values
+- Added `Transform.OutputVersion`, the major version in which `Transform` output last changed, to store with keys built from `Transform` output so you know when to rebuild them
 - `NormalizeString` with `foldToEnglishChars: false` no longer allocates when checking letters outside the Basic Multilingual Plane (surrogate pairs)
 - Performance improvements (measured against v3.2.0 on `.NET 10`): `StandardizeName` is ~25% faster, `NormalizeString` (ASCII) is ~20% faster, `TryNormalizeString` (ASCII) is ~45% faster, and `DamerauOSA` is ~20% faster on 25-character DP comparisons, alongside general code simplifications across `DamerauOSA`, `Levenshtein`, and `Transform`
 

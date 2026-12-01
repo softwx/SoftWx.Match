@@ -25,11 +25,15 @@ namespace SoftWx.Match.Test {
     // skipped when neither holds the full name files. Set
     // SOFTWX_NAMEDATA_ACCEPT=1 to record the current results as the new expected results. A missing
     // expected file is always recorded. A full report is written next to the test assembly.
+    //
+    // Expected files record Transform.OutputVersion, and the summary warns when results change under
+    // the recorded version, as a reminder to bump it for a release that changes output.
     [TestClass]
     public class NameRegressionTest {
         private const string DataFolderVariable = "SOFTWX_NAMEDATA";
         private const string AcceptVariable = "SOFTWX_NAMEDATA_ACCEPT";
         private const int MessageLineLimit = 20;
+        private const string VersionHeader = "# Transform.OutputVersion ";
 
         private delegate bool TryTransform(ReadOnlySpan<char> source, Span<char> destination, out int charsWritten);
 
@@ -40,6 +44,7 @@ namespace SoftWx.Match.Test {
             public readonly List<string> Summary = new();
             public readonly List<string> Failures = new();  // changed results and overload mismatches
             public readonly List<string> Notes = new();     // added, removed, and accepted entries
+            public bool OutputVersionWarning;               // results changed under the recorded OutputVersion
         }
 
         [TestMethod]
@@ -84,6 +89,9 @@ namespace SoftWx.Match.Test {
             if (report.Failures.Count > 0) {
                 Assert.Fail(summary + string.Join(Environment.NewLine, report.Failures.Take(MessageLineLimit))
                     + Environment.NewLine + "Full report: " + reportPath);
+            }
+            if (accept && report.OutputVersionWarning) {
+                Assert.Inconclusive(summary + "The changed results were accepted. Full report: " + reportPath);
             }
             if (report.Notes.Count > 0 && !accept) {
                 Assert.Inconclusive(summary + $"Set {AcceptVariable}=1 to accept the added and removed entries. Full report: " + reportPath);
@@ -133,7 +141,8 @@ namespace SoftWx.Match.Test {
         // the results as the new expected file when accepting or when the file doesn't exist yet.
         private static void Compare(string path, string label, Dictionary<string, string> actual,
                                     Dictionary<string, Usage> usage, bool accept, Report report) {
-            Dictionary<string, string>? expected = File.Exists(path) ? ReadPairs(path) : null;
+            int? recordedVersion = null;
+            Dictionary<string, string>? expected = File.Exists(path) ? ReadPairs(path, out recordedVersion) : null;
             if (expected == null) {
                 report.Notes.Add($"{label}: recorded new expected file {path}");
             } else {
@@ -155,6 +164,11 @@ namespace SoftWx.Match.Test {
                 long totalFrequency = usage.Values.Sum(u => u.Frequency);
                 string share = (changed > 0 && totalFrequency > 0) ? $" ({100.0 * changedFrequency / totalFrequency:0.###}% of census frequency)" : "";
                 report.Summary.Add($"{label}: {actual.Count} entries, {changed} changed{share}, {added} added, {removed.Count} removed");
+                if (changed > 0 && recordedVersion == Transform.OutputVersion) {
+                    report.OutputVersionWarning = true;
+                    report.Summary.Add($"{label}: output changed under the recorded Transform.OutputVersion {recordedVersion}; "
+                        + "bump OutputVersion before accepting, unless that version is still unreleased");
+                }
             }
             if (accept || expected == null) WritePairs(path, actual);
         }
@@ -178,19 +192,27 @@ namespace SoftWx.Match.Test {
             return names;
         }
 
-        private static Dictionary<string, string> ReadPairs(string path) {
+        // Reads key<TAB>value lines, and the Transform.OutputVersion from the header line, if any.
+        private static Dictionary<string, string> ReadPairs(string path, out int? version) {
             var pairs = new Dictionary<string, string>(StringComparer.Ordinal);
+            version = null;
             foreach (string line in File.ReadLines(path)) {
+                if (line.StartsWith(VersionHeader, StringComparison.Ordinal)) {
+                    version = int.Parse(line.AsSpan(VersionHeader.Length), CultureInfo.InvariantCulture);
+                    continue;
+                }
                 int tab = line.IndexOf('\t');
                 if (tab >= 0) pairs[line.Substring(0, tab)] = line.Substring(tab + 1);
             }
             return pairs;
         }
 
-        // Writes key<TAB>value lines in ordinal key order, so recorded files diff cleanly. Writes to a
-        // temporary file first because the net8.0 and net10.0 test runs can record at the same time.
+        // Writes a Transform.OutputVersion header, then key<TAB>value lines in ordinal key order, so
+        // recorded files diff cleanly. Writes to a temporary file first because the net8.0 and net10.0
+        // test runs can record at the same time.
         private static void WritePairs(string path, Dictionary<string, string> pairs) {
             var text = new StringBuilder();
+            text.Append(VersionHeader).Append(Transform.OutputVersion.ToString(CultureInfo.InvariantCulture)).Append('\n');
             foreach (string key in pairs.Keys.OrderBy(k => k, StringComparer.Ordinal)) {
                 text.Append(key).Append('\t').Append(pairs[key]).Append('\n');
             }

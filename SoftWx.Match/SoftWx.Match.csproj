@@ -20,9 +20,10 @@
   - Two-letter sun letters: "abd adh dhahir" gives "abdul dhahir"
   - "abdur" and "abdus" as separate words give "abdul": "abdur karim" gives "abdul karim"
   - The three-letter divine names haq, hak, hay, hai, and rab: "abdelhaq" gives "abdul haq"
-  - abd followed by a word with no article: "abd manaf" gives "abdul manaf"
-  - After a separate abd, an article joined to the next word is split off only when the rest of the word looks like a divine-name root, so Western names that start like an article stay whole: "abd elrahman" gives "abdul rahman", but "abd albert" gives "abdul albert" (previously "abdul bert")
+  - A separate abd no longer splits an article off the following word, which could break non-Arabic names: "abd albert" stays "abd albert" (previously "abdul bert"), and rare spellings like "abd elaziz" are left whole (previously "abdul aziz")
   - Joined names ending in a Slavic patronymic spelled -ow, -ew, -owa, -ewa, or -ic are no longer split: "abdurachmanow" stays "abdurachmanow" (previously "abdul rachmanow")
+- BREAKING: SimplifiedWord writes the hard c sound as k instead of c: "carl" gives "karl" and "jacqueline" gives "jakeline". Buckets keep the same members, except that a k sound spelled before ch with a letter other than c is kept ("akchurin" gives "akchuren", previously "achuren"). Regenerate any stored SimplifiedWord values
+- Added Transform.OutputVersion, the major version in which Transform output last changed, to store with keys built from Transform output so you know when to rebuild them
 - NormalizeString with foldToEnglishChars: false no longer allocates when checking letters outside the Basic Multilingual Plane (surrogate pairs)
 - Performance improvements (measured against v3.2.0 on .NET 10): StandardizeName is ~25% faster, NormalizeString (ASCII) is ~20% faster, TryNormalizeString (ASCII) is ~45% faster, and DamerauOSA is ~20% faster on 25-character DP comparisons, alongside general code simplifications across DamerauOSA, Levenshtein, and Transform
 
