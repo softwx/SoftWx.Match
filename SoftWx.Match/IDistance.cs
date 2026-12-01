@@ -21,7 +21,9 @@ namespace SoftWx.Match {
         /// <summary>Return a measure of the distance between two strings.</summary>
         /// <param name="string1">One of the strings to compare.</param>
         /// <param name="string2">The other string to compare.</param>
-        /// <param name="maxDistance">The maximum distance that is of interest.</param>
+        /// <param name="maxDistance">The maximum distance that is of interest. Values less than 1
+        /// are treated as 0 (returns 0 if the strings are equal, otherwise -1), and NaN returns -1. A negative
+        /// value also returns -1 when comparing null with an empty string.</param>
         /// <returns>-1 if the distance is greater than the maxDistance, 0 if the strings
         /// are equivalent, otherwise a positive number whose magnitude increases as
         /// difference between the strings increases.</returns>
@@ -45,7 +47,8 @@ namespace SoftWx.Match {
         /// to avoid string allocations.</remarks>
         /// <param name="string1">One of the character spans to compare.</param>
         /// <param name="string2">The other character span to compare.</param>
-        /// <param name="maxDistance">The maximum distance that is of interest.</param>
+        /// <param name="maxDistance">The maximum distance that is of interest. Values less than 1
+        /// are treated as 0 (returns 0 if the strings are equal, otherwise -1), and NaN returns -1.</param>
         /// <returns>-1 if the distance is greater than the maxDistance, 0 if the spans
         /// are equivalent, otherwise a positive number whose magnitude increases as
         /// difference between the spans increases.</returns>

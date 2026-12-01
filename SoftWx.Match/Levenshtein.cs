@@ -60,7 +60,9 @@ namespace SoftWx.Match {
         /// This method is threadsafe.</remarks>
         /// <param name="string1">One of the strings to compare.</param>
         /// <param name="string2">The other string to compare.</param>
-        /// <param name="maxDistance">The maximum distance that is of interest.</param>
+        /// <param name="maxDistance">The maximum distance that is of interest. Values less than 1
+        /// are treated as 0 (returns 0 if the strings are equal, otherwise -1), and NaN returns -1. A negative
+        /// value also returns -1 when comparing null with an empty string.</param>
         /// <returns>-1 if the distance is greater than the maxDistance, 0 if the strings
         /// are equivalent, otherwise a positive number whose magnitude increases as
         /// difference between the strings increases.</returns>
@@ -79,11 +81,8 @@ namespace SoftWx.Match {
         /// <param name="string2">The other string to compare.</param>
         /// <returns>The degree of similarity 0 to 1.0, where 0 represents a lack of any
         /// notable similarity, and 1 represents equivalent strings.</returns>
-        public double Similarity(string? string1, string? string2) {
-            if (Helpers.ExactlyOneNull(string1, string2)) return 0;
-            CharSpan s1 = string1.AsSpan(), s2 = string2.AsSpan();
-            return DistanceStatic(s1, s2).ToSimilarity(Math.Max(s1.Length, s2.Length));
-        }
+        public double Similarity(string? string1, string? string2) =>
+            Match.Similarity.Levenshtein(string1, string2);
 
         /// <summary>Return Levenshtein similarity between two strings
         /// (1 - (levenshtein distance / len of longer string)).</summary>
@@ -97,13 +96,8 @@ namespace SoftWx.Match {
         /// represents a lack of any notable similarity, and 1 represents equivalent
         /// strings.</returns>
         /// <exception cref="ArgumentOutOfRangeException">Thrown when minSimilarity is NaN or outside the range 0 to 1.0.</exception>
-        public double Similarity(string? string1, string? string2, double minSimilarity) {
-            Helpers.ValidateMinSimilarity(minSimilarity);
-            if (Helpers.ExactlyOneNull(string1, string2)) return (minSimilarity == 0) ? 0 : -1;
-            CharSpan s1 = string1.AsSpan(), s2 = string2.AsSpan();
-            int maxLen = Math.Max(s1.Length, s2.Length);
-            return DistanceStatic(s1, s2, minSimilarity.ToDistance(maxLen)).ToSimilarity(maxLen);
-        }
+        public double Similarity(string? string1, string? string2, double minSimilarity) =>
+            Match.Similarity.Levenshtein(string1, string2, minSimilarity);
 
 #if NET8_0_OR_GREATER
         /// <summary>Compute and return the Levenshtein edit distance between two character spans.</summary>
@@ -121,7 +115,8 @@ namespace SoftWx.Match {
         /// This method is threadsafe.</remarks>
         /// <param name="string1">One of the character spans to compare.</param>
         /// <param name="string2">The other character span to compare.</param>
-        /// <param name="maxDistance">The maximum distance that is of interest.</param>
+        /// <param name="maxDistance">The maximum distance that is of interest. Values less than 1
+        /// are treated as 0 (returns 0 if the strings are equal, otherwise -1), and NaN returns -1.</param>
         /// <returns>-1 if the distance is greater than the maxDistance, 0 if the spans
         /// are equivalent, otherwise a positive number whose magnitude increases as
         /// difference between the spans increases.</returns>
@@ -139,7 +134,7 @@ namespace SoftWx.Match {
         /// <returns>The degree of similarity 0 to 1.0, where 0 represents a lack of any
         /// notable similarity, and 1 represents equivalent spans.</returns>
         public double Similarity(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2) =>
-            DistanceStatic(string1, string2).ToSimilarity(Math.Max(string1.Length, string2.Length));
+            Match.Similarity.Levenshtein(string1, string2);
 
         /// <summary>Return Levenshtein similarity between two character spans
         /// (1 - (levenshtein distance / len of longer span)).</summary>
@@ -153,12 +148,8 @@ namespace SoftWx.Match {
         /// represents a lack of any notable similarity, and 1 represents equivalent
         /// spans.</returns>
         /// <exception cref="ArgumentOutOfRangeException">Thrown when minSimilarity is NaN or outside the range 0 to 1.0.</exception>
-        public double Similarity(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2, double minSimilarity) {
-            Helpers.ValidateMinSimilarity(minSimilarity);
-            int maxLen = Math.Max(string1.Length, string2.Length);
-            return DistanceStatic(string1, string2, minSimilarity.ToDistance(maxLen))
-                .ToSimilarity(maxLen);
-        }
+        public double Similarity(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2, double minSimilarity) =>
+            Match.Similarity.Levenshtein(string1, string2, minSimilarity);
 #endif
 
         // CharSpan / IntSpan resolve to System.ReadOnlySpan<char> / System.Span<int> on .NET 8+
@@ -271,25 +262,11 @@ namespace SoftWx.Match {
     }
 
     public static partial class Distance {
-        /// <summary>Compute and return the Levenshtein edit distance between two strings.</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is threadsafe.</remarks>
-        /// <param name="string1">One of the strings to compare.</param>
-        /// <param name="string2">The other string to compare.</param>
-        /// <returns>0 if the strings are equivalent, otherwise a positive number whose
-        /// magnitude increases as difference between the strings increases.</returns>
+        /// <inheritdoc cref="Match.Levenshtein.Distance(string, string)"/>
         public static int Levenshtein(this string? string1, string? string2) =>
             Match.Levenshtein.DistanceStatic(string1.AsSpan(), string2.AsSpan());
 
-        /// <summary>Compute and return the Levenshtein edit distance between two strings.</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is threadsafe.</remarks>
-        /// <param name="string1">One of the strings to compare.</param>
-        /// <param name="string2">The other string to compare.</param>
-        /// <param name="maxDistance">The maximum distance that is of interest.</param>
-        /// <returns>-1 if the distance is greater than the maxDistance, 0 if the strings
-        /// are equivalent, otherwise a positive number whose magnitude increases as
-        /// difference between the strings increases.</returns>
+        /// <inheritdoc cref="Match.Levenshtein.Distance(string, string, double)"/>
         public static int Levenshtein(this string? string1, string? string2, int maxDistance) {
             // Preserves v3 behavior: with a negative maxDistance, null vs "" returns -1 (but null vs null and "" vs "" return 0).
             if (maxDistance < 0 && Helpers.ExactlyOneNull(string1, string2)) return -1;
@@ -297,55 +274,25 @@ namespace SoftWx.Match {
         }
 
 #if NET8_0_OR_GREATER
-        /// <summary>Compute and return the Levenshtein edit distance between two character spans.</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is threadsafe.</remarks>
-        /// <param name="string1">One of the character spans to compare.</param>
-        /// <param name="string2">The other character span to compare.</param>
-        /// <returns>0 if the spans are equivalent, otherwise a positive number whose
-        /// magnitude increases as difference between the spans increases.</returns>
+        /// <inheritdoc cref="Match.Levenshtein.Distance(ReadOnlySpan{char}, ReadOnlySpan{char})"/>
         public static int Levenshtein(this ReadOnlySpan<char> string1, ReadOnlySpan<char> string2) =>
             Match.Levenshtein.DistanceStatic(string1, string2);
 
-        /// <summary>Compute and return the Levenshtein edit distance between two character spans.</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is threadsafe.</remarks>
-        /// <param name="string1">One of the character spans to compare.</param>
-        /// <param name="string2">The other character span to compare.</param>
-        /// <param name="maxDistance">The maximum distance that is of interest.</param>
-        /// <returns>-1 if the distance is greater than the maxDistance, 0 if the spans
-        /// are equivalent, otherwise a positive number whose magnitude increases as
-        /// difference between the spans increases.</returns>
+        /// <inheritdoc cref="Match.Levenshtein.Distance(ReadOnlySpan{char}, ReadOnlySpan{char}, double)"/>
         public static int Levenshtein(this ReadOnlySpan<char> string1, ReadOnlySpan<char> string2, int maxDistance) =>
             Match.Levenshtein.DistanceStatic(string1, string2, maxDistance);
 #endif
     }
 
     public static partial class Similarity {
-        /// <summary>Return Levenshtein similarity between two strings (1 - (levenshtein distance / len of longer string)).</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is threadsafe.</remarks>
-        /// <param name="string1">One of the strings to compare.</param>
-        /// <param name="string2">The other string to compare.</param>
-        /// <returns>The degree of similarity 0 to 1.0, where 0 represents a lack of any
-        /// notable similarity, and 1 represents equivalent strings.</returns>
+        /// <inheritdoc cref="Match.Levenshtein.Similarity(string, string)"/>
         public static double Levenshtein(string? string1, string? string2) {
             if (Helpers.ExactlyOneNull(string1, string2)) return 0;
             CharSpan s1 = string1.AsSpan(), s2 = string2.AsSpan();
             return Match.Levenshtein.DistanceStatic(s1, s2).ToSimilarity(Math.Max(s1.Length, s2.Length));
         }
 
-        /// <summary>Return Levenshtein similarity between two strings (1 - (levenshtein distance / len of longer string)).</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is threadsafe.</remarks>
-        /// <param name="string1">One of the strings to compare.</param>
-        /// <param name="string2">The other string to compare.</param>
-        /// <param name="minSimilarity">The minimum similarity that is of interest.</param>
-        /// <returns>The degree of similarity 0 to 1.0, where -1 represents a similarity
-        /// lower than minSimilarity, otherwise, a number between 0 and 1.0 where 0
-        /// represents a lack of any notable similarity, and 1 represents equivalent
-        /// strings.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown when minSimilarity is NaN or outside the range 0 to 1.0.</exception>
+        /// <inheritdoc cref="Match.Levenshtein.Similarity(string, string, double)"/>
         public static double Levenshtein(string? string1, string? string2, double minSimilarity) {
             Helpers.ValidateMinSimilarity(minSimilarity);
             if (Helpers.ExactlyOneNull(string1, string2)) return (minSimilarity == 0) ? 0 : -1;
@@ -355,28 +302,12 @@ namespace SoftWx.Match {
         }
 
 #if NET8_0_OR_GREATER
-        /// <summary>Return Levenshtein similarity between two character spans (1 - (levenshtein distance / len of longer span)).</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is threadsafe.</remarks>
-        /// <param name="string1">One of the character spans to compare.</param>
-        /// <param name="string2">The other character span to compare.</param>
-        /// <returns>The degree of similarity 0 to 1.0, where 0 represents a lack of any
-        /// notable similarity, and 1 represents equivalent spans.</returns>
+        /// <inheritdoc cref="Match.Levenshtein.Similarity(ReadOnlySpan{char}, ReadOnlySpan{char})"/>
         public static double Levenshtein(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2) =>
             Match.Levenshtein.DistanceStatic(string1, string2)
                 .ToSimilarity(Math.Max(string1.Length, string2.Length));
 
-        /// <summary>Return Levenshtein similarity between two character spans (1 - (levenshtein distance / len of longer span)).</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is threadsafe.</remarks>
-        /// <param name="string1">One of the character spans to compare.</param>
-        /// <param name="string2">The other character span to compare.</param>
-        /// <param name="minSimilarity">The minimum similarity that is of interest.</param>
-        /// <returns>The degree of similarity 0 to 1.0, where -1 represents a similarity
-        /// lower than minSimilarity, otherwise, a number between 0 and 1.0 where 0
-        /// represents a lack of any notable similarity, and 1 represents equivalent
-        /// spans.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown when minSimilarity is NaN or outside the range 0 to 1.0.</exception>
+        /// <inheritdoc cref="Match.Levenshtein.Similarity(ReadOnlySpan{char}, ReadOnlySpan{char}, double)"/>
         public static double Levenshtein(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2, double minSimilarity) {
             Helpers.ValidateMinSimilarity(minSimilarity);
             int maxLen = Math.Max(string1.Length, string2.Length);

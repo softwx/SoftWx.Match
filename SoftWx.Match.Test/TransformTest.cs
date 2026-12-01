@@ -454,6 +454,10 @@ namespace SoftWx.Match.Test {
             Assert.AreEqual("obrien", "O'Brien".NormalizeString(foldToEnglishChars: false));
             Assert.AreEqual("josé 42", "José #42".NormalizeString(foldToEnglishChars: false, digitHandling: DigitHandling.Keep));
             Assert.AreEqual("josé", "José #42".NormalizeString(foldToEnglishChars: false, digitHandling: DigitHandling.Remove));
+            // Letters outside the Basic Multilingual Plane (surrogate pairs) are kept; other symbols are removed
+            Assert.AreEqual("\U00010437\U0001042F\U00010445", "\U00010437\U0001042F\U00010445".NormalizeString(foldToEnglishChars: false));
+            Assert.AreEqual("x \U00020000y", "x \U00020000y".NormalizeString(foldToEnglishChars: false));
+            Assert.AreEqual("abcd", "ab\U0001F600cd".NormalizeString(foldToEnglishChars: false));
         }
 
         [TestMethod]
@@ -571,8 +575,36 @@ namespace SoftWx.Match.Test {
         [DataRow("abd ul rahman", "abdul rahman")]
         [DataRow("abd al aziz", "abdul aziz")]
         [DataRow("abd el aziz", "abdul aziz")]
-        [DataRow("abd alrahman", "abdul rahman")]
-        [DataRow("abd elaziz", "abdul aziz")]
+        // A word after a separate "abd" is left whole, even when it starts like an article, because splitting
+        // it could break a non-Arabic name; only a glued "lah" still gives "abdullah"
+        [DataRow("abd alrahman", "abd alrahman")]
+        [DataRow("abd elaziz", "abd elaziz")]
+        [DataRow("abd ellah", "abdullah")]
+        [DataRow("abd ulla", "abdulla")]
+        [DataRow("abd elrahman", "abd elrahman")]
+        [DataRow("abd elhamid", "abd elhamid")]
+        [DataRow("abd elkarim", "abd elkarim")]
+        [DataRow("abd elhafidh", "abd elhafidh")]
+        [DataRow("abd elhossein", "abd elhossein")]
+        [DataRow("abd elmohsen", "abd elmohsen")]
+        [DataRow("abd elgawad", "abd elgawad")]
+        [DataRow("abd elqader", "abd elqader")]
+        [DataRow("abd elnasser", "abd elnasser")]
+        [DataRow("abd elilah", "abd elilah")]
+        [DataRow("abd elghani", "abd elghani")]
+        [DataRow("abd olrahman", "abd olrahman")]
+        [DataRow("abd elaziz bin salman", "abd elaziz bin salman")]
+        [DataRow("abd oliver", "abd oliver")]
+        [DataRow("abd olivia", "abd olivia")]
+        [DataRow("abd albert", "abd albert")]
+        [DataRow("abd alberta", "abd alberta")]
+        [DataRow("abd alfred", "abd alfred")]
+        [DataRow("abd alfonso", "abd alfonso")]
+        [DataRow("abd alexander", "abd alexander")]
+        [DataRow("abd elizabeth", "abd elizabeth")]
+        [DataRow("abd eleanor", "abd eleanor")]
+        [DataRow("abd elijah", "abd elijah")]
+        [DataRow("abd ulrich", "abd ulrich")]
         // Standalone & concatenated abdul/abdel/abdal/abdil/abdoul
         [DataRow("abdul rahman", "abdul rahman")]
         [DataRow("abdel rahman", "abdul rahman")]
@@ -632,16 +664,60 @@ namespace SoftWx.Match.Test {
         [DataRow("abdalla", "abdulla")]
         [DataRow("abdullahi", "abdullahi")]
         [DataRow("abdullaev", "abdullaev")]
+        // Persian/Turkish "ol", South Asian "ool", and Dutch/Indonesian "oel" articles
+        [DataRow("abdolreza", "abdul reza")]
+        [DataRow("abdol hossein", "abdul hossein")]
+        [DataRow("abd ol hossein", "abdul hossein")]
+        [DataRow("abdollah", "abdullah")]
+        [DataRow("abdollahi", "abdullahi")]
+        [DataRow("abdool", "abdul")]
+        [DataRow("abdoelrahman", "abdul rahman")]
+        // West African abdou- compounds (while standalone abdou and abdoulaye stay intact)
+        [DataRow("abdourahman", "abdul rahman")]
+        [DataRow("abdourafiou", "abdul rafiou")]
+        [DataRow("abdou", "abdou")]
+        [DataRow("abdoulaye", "abdoulaye")]
+        // Two-letter sun letters and standalone sun-letter prefixes
+        [DataRow("abd adh dhahir", "abdul dhahir")]
+        [DataRow("abd ath thani", "abdul thani")]
+        [DataRow("abdur", "abdul")]
+        [DataRow("abdus", "abdul")]
+        [DataRow("abdun", "abdun")]
+        [DataRow("abdun nasir", "abdul nasir")]
+        // Three-letter divine names
+        [DataRow("abdelhaq", "abdul haq")]
+        [DataRow("abdulhak", "abdul hak")]
+        [DataRow("abdelhay", "abdul hay")]
+        [DataRow("abdulrab", "abdul rab")]
+        [DataRow("abd alhaq", "abd alhaq")]
+        [DataRow("abdurrab", "abdul rab")]
+        [DataRow("abdurab", "abdul rab")]
+        [DataRow("abdihaq", "abdul haq")]
+        [DataRow("abdouhay", "abdul hay")]
+        [DataRow("abdulali", "abdulali")]
+        // A separate "abd" before a word with no article is left as is
+        [DataRow("abd manaf", "abd manaf")]
+        [DataRow("abd rabbo", "abd rabbo")]
+        [DataRow("abd smith", "abd smith")]
+        [DataRow("abd abd abd abd abd abd abd abd", "abd abd abd abd abd abd abd abd")]
+        // Fastest output growth (see GetMaxStandardizedLength)
+        [DataRow("abdihaq abdihaq abdihaq abdihaq", "abdul haq abdul haq abdul haq abdul haq")]
         // Initials & non-theophoric names preserved
         [DataRow("abdul a", "abdul a")]
         [DataRow("abdel k", "abdul k")]
         [DataRow("abd a", "abd a")]
-        [DataRow("abd smith", "abd smith")]
         [DataRow("abdul anthony", "abdul anthony")]
         [DataRow("abdiel", "abdiel")]
         [DataRow("abdias", "abdias")]
         [DataRow("abderman", "abderman")]
+        [DataRow("abdoli", "abdoli")]
+        // Slavic patronymic surnames, including Polish/German -ow/-ew/-owa/-ewa and South Slavic -ic spellings
         [DataRow("abdurahmanov", "abdurahmanov")]
+        [DataRow("abdurachmanow", "abdurachmanow")]
+        [DataRow("abdurachmanowa", "abdurachmanowa")]
+        [DataRow("abdulajew", "abdulajew")]
+        [DataRow("abdulahovic", "abdulahovic")]
+        [DataRow("abdurahmanovic", "abdurahmanovic")]
         public void StandardizeNameShouldHandleArabicAbdVariants(string input, string expected) {
             Assert.AreEqual(expected, input.StandardizeName());
             Assert.AreEqual(expected, input.StandardizeName(isFamilyName: true));

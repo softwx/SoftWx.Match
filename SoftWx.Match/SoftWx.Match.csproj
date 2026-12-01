@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <TargetFrameworks>netstandard2.0;net8.0;net10.0</TargetFrameworks>
-    <Version>3.2.0</Version>
+    <Version>3.3.0</Version>
     <Authors>Steve Hatchett</Authors>
     <Description>C# library to support text and person name fuzzy matching. Contains Levenshtein and Damerau-Levenshtein (optimal string alignment) edit distance and normalized similarity functions optimized for speed and reduced memory consumption, including bounded max-distance and min-similarity variants, plus text normalization, person name standardization, and pseudo-phonetic word simplification transforms.</Description>
     <Copyright>Copyright © 2015-2026 Steve Hatchett</Copyright>
@@ -11,7 +11,20 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/softwx/SoftWx.Match</RepositoryUrl>
-    <PackageReleaseNotes>v3.2.0
+    <PackageReleaseNotes>v3.3.0
+- BREAKING: Fixed StandardizeName wrongly splitting some names that follow or start with abd. Results change for the affected names:
+  - A separate abd no longer splits an article off the following word: "abd albert" stays "abd albert" (previously "abdul bert"), and rare spellings like "abd elaziz" are left whole (previously "abdul aziz")
+  - Joined names ending in a Slavic patronymic spelled -ow, -ew, -owa, -ewa, or -ic are no longer split: "abdurachmanow" stays "abdurachmanow" (previously "abdul rachmanow")
+- BREAKING: StandardizeName recognizes more Arabic abd name spellings, so results change for names that use them:
+  - Persian/Turkish "ol", South Asian "ool", and Dutch/Indonesian "oel" articles: "abdolreza" gives "abdul reza"
+  - West African abdou + root: "abdourahman" gives "abdul rahman"
+  - Two-letter sun letters: "abd adh dhahir" gives "abdul dhahir"
+  - "abdur" and "abdus" as separate words give "abdul": "abdur karim" gives "abdul karim"
+  - The three-letter divine names haq, hak, hay, hai, and rab: "abdelhaq" gives "abdul haq"
+- NormalizeString with foldToEnglishChars: false no longer allocates when checking letters outside the Basic Multilingual Plane (surrogate pairs) on .NET 8+
+- Faster (measured against v3.2.0 on .NET 10, with unchanged results): TryNormalizeString on ASCII input is ~50% faster, NormalizeString on ASCII input is ~8–10% faster, and unbounded DamerauOSA distance is ~15–25% faster on strings of 25 characters or more. Also code simplifications in Transform, Levenshtein, and DamerauOSA
+
+v3.2.0
 - Added the Transform class: NormalizeString (folds case, diacritics/Unicode letters, digits, punctuation, and whitespace), StandardizeName (standardizes Arabic "abd" names and multi-word surname particles), and SimplifiedWord (pseudo-phonetic word simplification), with ReadOnlySpan&lt;char&gt; overloads and Try* span writers on .NET 8+ (TryNormalizeString allocates only for non-ASCII input)
 - Levenshtein and DamerauOSA instances are now stateless and thread-safe, sharing the static methods' scratch buffers; the expectedMaxStringLength constructor argument is still validated but no longer has any effect
 - Merged the bounded and unbounded edit distance paths into one DP loop per algorithm, and simplified null handling and buffer acquisition, cutting the edit distance code by over a quarter with unchanged results
