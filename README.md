@@ -8,7 +8,7 @@ C# library to support text and person name fuzzy matching, targeting `.NET 8` an
 
 > **Breaking changes in v4.0.0**
 > - **Requires .NET 8 or later.** `netstandard2.0` (including .NET Framework) is no longer supported; v3.2.0 remains available for those targets.
-> - **`null` is now treated exactly like `""`** in all `Levenshtein` and `DamerauOSA` distance and similarity methods. For example, `Similarity(null, "")` now returns 1 (previously 0). `Transform` methods are unchanged and still return `null` for `null` input.
+> - **`null` is now treated exactly like `""`** in all `Levenshtein` and `DamerauOSA` distance and similarity methods. For example, `Similarity(null, "")` now returns 1 (previously 0). `Transform` methods still return `null` for `null` input.
 > - **`StandardizeName` recognizes more Arabic `abd` name spellings**, so results change for names that use them. For example, `"abdolreza"` now gives `"abdul reza"` and `"abd manaf"` gives `"abdul manaf"`.
 >
 > See the [Release Notes](#release-notes) for details.
@@ -238,12 +238,13 @@ dotnet run --project SoftWx.Match.Benchmark -c Release
   - Persian/Turkish `ol`, South Asian `ool`, and Dutch/Indonesian `oel` articles: `"abdolreza"` gives `"abdul reza"`, `"abdool"` gives `"abdul"`, and `"abdoelrahman"` gives `"abdul rahman"`
   - West African `abdou` + root: `"abdourahman"` gives `"abdul rahman"`
   - Two-letter sun letters: `"abd adh dhahir"` gives `"abdul dhahir"`
-  - Standalone `"abdur"` and `"abdus"` give `"abdul"`
+  - `"abdur"` and `"abdus"` as separate words give `"abdul"`: `"abdur karim"` gives `"abdul karim"`
   - The three-letter divine names haq, hak, hay, hai, and rab: `"abdelhaq"` gives `"abdul haq"`
   - `abd` followed by a word with no article: `"abd manaf"` gives `"abdul manaf"`
+  - After a separate `abd`, an article joined to the next word is split off only when the rest of the word looks like a divine-name root, so Western names that start like an article stay whole: `"abd elrahman"` gives `"abdul rahman"`, but `"abd albert"` gives `"abdul albert"` (previously `"abdul bert"`)
   - Joined names ending in a Slavic patronymic spelled `-ow`, `-ew`, `-owa`, `-ewa`, or `-ic` are no longer split: `"abdurachmanow"` stays `"abdurachmanow"` (previously `"abdul rachmanow"`)
 - `NormalizeString` with `foldToEnglishChars: false` no longer allocates when checking letters outside the Basic Multilingual Plane (surrogate pairs)
-- Performance improvements (measured against v3.2.0 on `.NET 10`): `StandardizeName` is ~15% faster, `NormalizeString` (ASCII) is ~19% faster, `TryNormalizeString` (ASCII) is ~32% faster, and `DamerauOSA` is ~18% faster on 25-character DP comparisons, alongside general code simplifications across `DamerauOSA`, `Levenshtein`, and `Transform`
+- Performance improvements (measured against v3.2.0 on `.NET 10`): `StandardizeName` is ~25% faster, `NormalizeString` (ASCII) is ~20% faster, `TryNormalizeString` (ASCII) is ~45% faster, and `DamerauOSA` is ~20% faster on 25-character DP comparisons, alongside general code simplifications across `DamerauOSA`, `Levenshtein`, and `Transform`
 
 **v3.2.0**
 - Added the `Transform` class: `NormalizeString` (folds case, diacritics/Unicode letters, digits, punctuation, and whitespace), `StandardizeName` (standardizes Arabic `abd` names and multi-word surname particles), and `SimplifiedWord` (pseudo-phonetic word simplification), with `ReadOnlySpan<char>` overloads and `Try*` span writers on `.NET 8+` (`TryNormalizeString` allocates only for non-ASCII input)
