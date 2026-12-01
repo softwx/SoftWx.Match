@@ -7,12 +7,11 @@
 C# library to support text and person name fuzzy matching, targeting `.NET 8` and `.NET 10` (with nullable annotations, Source Link, and NativeAOT/trimming compatibility).
 
 > **Breaking changes in v4.0.0**
-> - **Requires .NET 8 or later.** `netstandard2.0` (including .NET Framework) is no longer supported; v3.2.0 remains available for those targets.
+> - **Requires .NET 8 or later.** `netstandard2.0` (including .NET Framework) is no longer supported; v3.3.0 remains available for those targets.
 > - **`null` is now treated exactly like `""`** in all `Levenshtein` and `DamerauOSA` distance and similarity methods. For example, `Similarity(null, "")` now returns 1 (previously 0). `Transform` methods still return `null` for `null` input.
-> - **`StandardizeName` recognizes more Arabic `abd` name spellings**, so results change for names that use them. For example, `"abdolreza"` now gives `"abdul reza"`.
 > - **`SimplifiedWord` writes the hard c sound as `k`** instead of `c`, so stored simplified keys must be regenerated. The new `Transform.OutputVersion` tells you when `Transform` output changes.
 >
-> See the [Release Notes](#release-notes) for details.
+> See the [Release Notes](#release-notes) for details. If you are upgrading from v3.2.0, v3.3.0 also changed some `StandardizeName` results.
 
 ## Installation
 
@@ -232,23 +231,27 @@ dotnet run --project SoftWx.Match.Benchmark -c Release
 ## Release Notes
 
 **v4.0.0**
-- **Breaking:** Dropped the `netstandard2.0` target (including .NET Framework support); the library now targets `.NET 8` and `.NET 10`. Use v3.2.0 for older targets.
+- **Breaking:** Dropped the `netstandard2.0` target (including .NET Framework support); the library now targets `.NET 8` and `.NET 10`. Use v3.3.0 for older targets.
 - **Breaking:** `null` is now treated exactly like `""` in every `Levenshtein` and `DamerauOSA` `Distance` and `Similarity` overload (instance, static, and extension methods), matching the `ReadOnlySpan<char>` overloads. The only results that change are comparisons of `null` with `""`:
   - `Similarity(null, "")` returns 1 (previously 0)
   - `Similarity(null, "", minSimilarity)` returns 1 (previously 0 when `minSimilarity` is 0, otherwise -1)
   - `Distance(null, "", maxDistance)` with a negative `maxDistance` returns 0 (previously -1)
+- **Breaking:** `SimplifiedWord` writes the hard c sound as `k` instead of `c`: `"carl"` gives `"karl"` and `"jacqueline"` gives `"jakeline"`. Buckets keep the same members, except that a k sound spelled before `ch` with a letter other than c is kept (`"akchurin"` gives `"akchuren"`, previously `"achuren"`). Regenerate any stored `SimplifiedWord` values
+- Added `Transform.OutputVersion`, the major version in which `Transform` output last changed, to store with keys built from `Transform` output so you know when to rebuild them
+- Performance improvements (measured against v3.2.0 on `.NET 10`): `StandardizeName` is ~25% faster, `NormalizeString` (ASCII) is ~20% faster, `TryNormalizeString` (ASCII) is ~45% faster, and `DamerauOSA` is ~20% faster on 25-character DP comparisons, alongside general code simplifications across `DamerauOSA`, `Levenshtein`, and `Transform`
+
+**v3.3.0**
+- **Breaking:** Fixed `StandardizeName` wrongly splitting some names that follow or start with `abd`. Results change for the affected names:
+  - A separate `abd` no longer splits an article off the following word: `"abd albert"` stays `"abd albert"` (previously `"abdul bert"`), and rare spellings like `"abd elaziz"` are left whole (previously `"abdul aziz"`)
+  - Joined names ending in a Slavic patronymic spelled `-ow`, `-ew`, `-owa`, `-ewa`, or `-ic` are no longer split: `"abdurachmanow"` stays `"abdurachmanow"` (previously `"abdul rachmanow"`)
 - **Breaking:** `StandardizeName` recognizes more Arabic `abd` name spellings, so results change for names that use them:
   - Persian/Turkish `ol`, South Asian `ool`, and Dutch/Indonesian `oel` articles: `"abdolreza"` gives `"abdul reza"`, `"abdool"` gives `"abdul"`, and `"abdoelrahman"` gives `"abdul rahman"`
   - West African `abdou` + root: `"abdourahman"` gives `"abdul rahman"`
   - Two-letter sun letters: `"abd adh dhahir"` gives `"abdul dhahir"`
   - `"abdur"` and `"abdus"` as separate words give `"abdul"`: `"abdur karim"` gives `"abdul karim"`
   - The three-letter divine names haq, hak, hay, hai, and rab: `"abdelhaq"` gives `"abdul haq"`
-  - A separate `abd` no longer splits an article off the following word, which could break non-Arabic names: `"abd albert"` stays `"abd albert"` (previously `"abdul bert"`), and rare spellings like `"abd elaziz"` are left whole (previously `"abdul aziz"`)
-  - Joined names ending in a Slavic patronymic spelled `-ow`, `-ew`, `-owa`, `-ewa`, or `-ic` are no longer split: `"abdurachmanow"` stays `"abdurachmanow"` (previously `"abdul rachmanow"`)
-- **Breaking:** `SimplifiedWord` writes the hard c sound as `k` instead of `c`: `"carl"` gives `"karl"` and `"jacqueline"` gives `"jakeline"`. Buckets keep the same members, except that a k sound spelled before `ch` with a letter other than c is kept (`"akchurin"` gives `"akchuren"`, previously `"achuren"`). Regenerate any stored `SimplifiedWord` values
-- Added `Transform.OutputVersion`, the major version in which `Transform` output last changed, to store with keys built from `Transform` output so you know when to rebuild them
-- `NormalizeString` with `foldToEnglishChars: false` no longer allocates when checking letters outside the Basic Multilingual Plane (surrogate pairs)
-- Performance improvements (measured against v3.2.0 on `.NET 10`): `StandardizeName` is ~25% faster, `NormalizeString` (ASCII) is ~20% faster, `TryNormalizeString` (ASCII) is ~45% faster, and `DamerauOSA` is ~20% faster on 25-character DP comparisons, alongside general code simplifications across `DamerauOSA`, `Levenshtein`, and `Transform`
+- `NormalizeString` with `foldToEnglishChars: false` no longer allocates when checking letters outside the Basic Multilingual Plane (surrogate pairs) on `.NET 8+`
+- Faster (measured against v3.2.0 on `.NET 10`, with unchanged results): `TryNormalizeString` on ASCII input is ~50% faster, `NormalizeString` on ASCII input is ~8–10% faster, and unbounded `DamerauOSA` distance is ~15–25% faster on strings of 25 characters or more. Also code simplifications in `Transform`, `Levenshtein`, and `DamerauOSA`
 
 **v3.2.0**
 - Added the `Transform` class: `NormalizeString` (folds case, diacritics/Unicode letters, digits, punctuation, and whitespace), `StandardizeName` (standardizes Arabic `abd` names and multi-word surname particles), and `SimplifiedWord` (pseudo-phonetic word simplification), with `ReadOnlySpan<char>` overloads and `Try*` span writers on `.NET 8+` (`TryNormalizeString` allocates only for non-ASCII input)
