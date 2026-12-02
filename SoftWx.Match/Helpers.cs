@@ -29,6 +29,7 @@ namespace SoftWx.Match {
             }
         }
 
+        // Kept out of line so the throw doesn't stop ValidateMinSimilarity from being inlined.
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void ThrowInvalidMinSimilarity(double minSimilarity) {
             throw new ArgumentOutOfRangeException(nameof(minSimilarity), minSimilarity, "minSimilarity must be in range 0 to 1.0");

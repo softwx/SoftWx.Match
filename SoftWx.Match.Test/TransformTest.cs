@@ -274,6 +274,17 @@ namespace SoftWx.Match.Test {
         }
 
         [TestMethod]
+        public void SimplifiedWordShouldReadCharRepeatedAfterHAsNewChar() {
+            // Only the 'h's after a char are skipped, so a repeat of the char after them is kept
+            Assert.AreEqual("fpt", "pphpt".SimplifiedWord());
+            Assert.AreEqual("fp", "pphp".SimplifiedWord());
+            Assert.AreEqual("sksa", "xhxa".SimplifiedWord());
+            // An immediate repeat of the h-pair still collapses
+            Assert.AreEqual("f", "phph".SimplifiedWord());
+            Assert.AreEqual("fe", "phphe".SimplifiedWord());
+        }
+
+        [TestMethod]
         public void SimplifiedWordShouldHandleLongAndExpandingInputsViaArrayPool() {
             // Scratch need (output + ending-rewrite room) exceeds the 512-char per-thread buffer
             string longWord = "sch" + new string('b', 300) + "eigh";

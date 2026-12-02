@@ -163,8 +163,11 @@ namespace SoftWx.Match {
             return DistanceCore(s1, s2, Math.Min(maxDistance, s2.Length));
         }
 
+        // Per-thread row buffer sizes in ints: allocated at the min, doubled up to the max; longer strings use ArrayPool.
         private const int ThreadCacheMinLength = 512;
         private const int ThreadCacheMaxLength = 4096;
+        // Per-thread DP rows (char1Costs and prevChar1Costs in Distance): the current row, and the prior row's
+        // diagonals needed for transposition checks.
         [ThreadStatic]
         private static int[]? tlsCosts;
         [ThreadStatic]
@@ -272,6 +275,7 @@ namespace SoftWx.Match {
         }
     }
 
+    // DamerauOSA members of the static Distance class, kept here so this file can be copied on its own.
     public static partial class Distance {
         /// <inheritdoc cref="Match.DamerauOSA.Distance(string, string)"/>
         public static int DamerauOSA(this string? string1, string? string2) =>
@@ -290,6 +294,7 @@ namespace SoftWx.Match {
             Match.DamerauOSA.DistanceStatic(string1, string2, maxDistance);
     }
 
+    // DamerauOSA members of the static Similarity class, kept here so this file can be copied on its own.
     public static partial class Similarity {
         /// <inheritdoc cref="Match.DamerauOSA.Similarity(string, string)"/>
         public static double DamerauOSA(string? string1, string? string2) =>

@@ -238,7 +238,7 @@ dotnet run --project SoftWx.Match.Benchmark -c Release
   - `Distance(null, "", maxDistance)` with a negative `maxDistance` returns 0 (previously -1)
 - **Breaking:** `SimplifiedWord` writes the hard c sound as `k` instead of `c`: `"carl"` gives `"karl"` and `"jacqueline"` gives `"jakeline"`. Buckets keep the same members, except that a k sound spelled before `ch` with a letter other than c is kept (`"akchurin"` gives `"akchuren"`, previously `"achuren"`). Regenerate any stored `SimplifiedWord` values
 - Added `Transform.OutputVersion`, the major version in which `Transform` output last changed, to store with keys built from `Transform` output so you know when to rebuild them
-- Faster (measured against v3.3.0 on `.NET 10`): `StandardizeName` is ~15–30% faster and `NormalizeString` on ASCII input is ~7–18% faster. Also code simplifications across `DamerauOSA`, `Levenshtein`, and `Transform`
+- Faster (measured against v3.3.0 on `.NET 10`): `StandardizeName` is ~35–45% faster, `NormalizeString` on ASCII input is ~15–35% faster, and `SimplifiedWord` is ~10% faster. Also code simplifications across `DamerauOSA`, `Levenshtein`, and `Transform`
 
 **v3.3.0**
 - **Breaking:** Fixed `StandardizeName` wrongly splitting some names that follow or start with `abd`. Results change for the affected names:

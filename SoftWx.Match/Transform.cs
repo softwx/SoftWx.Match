@@ -296,6 +296,7 @@ namespace SoftWx.Match {
             return fits;
         }
 
+        // Per-thread scratch buffer (see GetBuffer) and its fixed size in chars.
         private const int ThreadCacheLength = 512;
         [ThreadStatic]
         private static char[]? tlsBuffer;
@@ -356,6 +357,8 @@ namespace SoftWx.Match {
             return buf;
         }
 
+        // Rejects undefined DigitHandling values. Public entry points must call this before NormalizeCore,
+        // which indexes AsciiMaps by the enum value.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void ValidateDigitHandling(DigitHandling digitHandling) {
             if ((uint)digitHandling > (uint)DigitHandling.AllToLetters) {
@@ -363,17 +366,23 @@ namespace SoftWx.Match {
             }
         }
 
+        // Kept out of line so the throw doesn't stop ValidateDigitHandling from being inlined.
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void ThrowInvalidDigitHandling(DigitHandling digitHandling) {
             throw new ArgumentOutOfRangeException(nameof(digitHandling), digitHandling, "DigitHandling value is not defined.");
         }
 
+        // Scratch size for NormalizeCore output. Worst-case expansion is U+FB03/U+FB04 ('ffi'/'ffl') -> 3 chars
+        // when folding non-ASCII to English; otherwise output is never longer than the input.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static int GetMaxNormalizedLength(int workLen, bool mayExpandLigatures) {
-            // Worst-case expansion is U+FB03/U+FB04 ('ffi'/'ffl') -> 3 chars when folding non-ASCII to English.
             return mayExpandLigatures ? workLen * 3 : workLen;
         }
 
+        // Prepares non-ASCII input for NormalizeCore (this is the allocating path). When folding, Form D splits
+        // accented letters into a base letter plus combining marks, which NormalizeCore then drops ("é" -> "e");
+        // the ASCII lookup lowercases the base letters. Otherwise the text is lowercased and recomposed (Form C)
+        // so accented letters stay whole.
         private static string PrepareUnicodeString(string text, bool foldToEnglishChars) {
             if (foldToEnglishChars) {
                 return text.Normalize(NormalizationForm.FormD);
@@ -389,6 +398,7 @@ namespace SoftWx.Match {
             Span<char> outBuf,
             bool foldToEnglishChars,
             DigitHandling digitHandling) {
+            ReadOnlySpan<byte> asciiMap = AsciiMaps[(int)digitHandling].AsSpan(0, 128);
             int srcLen = source.Length;
             int outLen = 0;
             bool pendingSpace = false;
@@ -398,13 +408,13 @@ namespace SoftWx.Match {
 
                 // Fast path: ASCII range
                 if (c <= 127) {
-                    NormalizeAsciiChar(c, outBuf, ref outLen, ref pendingSpace, digitHandling);
+                    NormalizeAsciiChar(c, asciiMap, outBuf, ref outLen, ref pendingSpace);
                     continue;
                 }
 
                 // Fold full-width ASCII (U+FF01..U+FF5E) when reducing to English characters
                 if (foldToEnglishChars && c >= '\uFF01' && c <= '\uFF5E') {
-                    NormalizeAsciiChar((char)(c - 0xFEE0), outBuf, ref outLen, ref pendingSpace, digitHandling);
+                    NormalizeAsciiChar((char)(c - 0xFEE0), asciiMap, outBuf, ref outLen, ref pendingSpace);
                     continue;
                 }
 
@@ -415,12 +425,8 @@ namespace SoftWx.Match {
                 }
 
                 if (foldToEnglishChars) {
-                    // Drop combining diacritical marks produced by Form D decomposition
-                    if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) {
-                        continue;
-                    }
-
-                    // Fold non-decomposable Latin letters and common typographic ligatures
+                    // Fold non-decomposable Latin letters and common typographic ligatures;
+                    // combining diacritical marks from Form D and any other non-ASCII chars are dropped.
                     switch (c) {
                         case '\u00DF': // ß
                         case '\u1E9E': // ẞ
@@ -505,26 +511,22 @@ namespace SoftWx.Match {
             return outLen;
         }
 
+        // Normalizes one ASCII char via the DigitHandling mode's AsciiMaps table: emits the mapped char,
+        // marks a pending word break, or deletes it.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void NormalizeAsciiChar(
             char c,
+            ReadOnlySpan<byte> asciiMap,
             Span<char> outBuf,
             ref int outLen,
-            ref bool pendingSpace,
-            DigitHandling digitHandling) {
-            if (c >= 'a' && c <= 'z') {
-                Emit(outBuf, ref outLen, ref pendingSpace, c);
-            } else if (c >= 'A' && c <= 'Z') {
-                Emit(outBuf, ref outLen, ref pendingSpace, (char)(c + ('a' - 'A')));
-            } else if (c >= '0' && c <= '9') {
-                char mapped = MapDigit(c, digitHandling);
-                if (mapped != '\0') {
-                    Emit(outBuf, ref outLen, ref pendingSpace, mapped);
-                }
-            } else if (IsAsciiSpaceDelimiter(c)) {
+            ref bool pendingSpace) {
+            byte mapped = asciiMap[c];
+            if (mapped > ' ') {
+                Emit(outBuf, ref outLen, ref pendingSpace, (char)mapped);
+            } else if (mapped == ' ') {
                 if (outLen > 0) pendingSpace = true;
             }
-            // Remaining ASCII chars (', ", `, !, DEL) are deleted with no space
+            // else mapped == 0 (', ", `, !, DEL, and digits removed by digitHandling): deleted with no space
         }
 
         // NormalizeCore output: writes any pending word-separating space, then the character(s).
@@ -546,29 +548,47 @@ namespace SoftWx.Match {
             Append(outBuf, ref outLen, chars);
         }
 
-        // Letter replacements for digits '0'..'9', indexed by digit value ('\0' removes the digit).
-        private const string CommonTyposDigits = "ol\0\0\0\0\0\0\0\0";
-        private const string AllToLettersDigits = "olzeasgtbg";
+        // Per-DigitHandling 128-byte ASCII lookup tables:
+        //   > ' ' : emit this char (lowercased letter or kept/mapped digit)
+        //   == ' ': word-separating delimiter
+        //   == 0  : delete with no space
+        private static readonly byte[][] AsciiMaps = BuildAsciiMaps();
 
-        // Maps an ASCII digit ('0'..'9') per digitHandling; '\0' means remove it.
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static char MapDigit(char digit, DigitHandling digitHandling) {
-            return digitHandling switch {
-                DigitHandling.Keep => digit,
-                DigitHandling.CommonTypos => CommonTyposDigits[digit - '0'],
-                DigitHandling.AllToLetters => AllToLettersDigits[digit - '0'],
-                _ => '\0', // DigitHandling.Remove
-            };
+        // Builds AsciiMaps once at startup from the ASCII rules: letters lowercase, digits per DigitHandling,
+        // control chars and punctuation become word breaks except ', ", `, ! and DEL, which are deleted.
+        // Builds one table per DigitHandling value (Keep, Remove, CommonTypos, AllToLetters); update the
+        // mode count if a value is added.
+        private static byte[][] BuildAsciiMaps() {
+            // Letter each digit '0'..'9' becomes ('\0' removes it): CommonTypos fixes only 0 -> o and 1 -> l,
+            // AllToLetters maps every digit to the letter it most resembles
+            const string commonTyposDigits = "ol\0\0\0\0\0\0\0\0";
+            const string allToLettersDigits = "olzeasgtbg";
+            byte[][] maps = new byte[4][];
+            for (int mode = 0; mode < 4; mode++) {
+                byte[] map = new byte[128];
+                for (int c = 0; c < 128; c++) {
+                    if (c >= 'a' && c <= 'z') {
+                        map[c] = (byte)c;
+                    } else if (c >= 'A' && c <= 'Z') {
+                        map[c] = (byte)(c + ('a' - 'A'));
+                    } else if (c >= '0' && c <= '9') {
+                        map[c] = (DigitHandling)mode switch {
+                            DigitHandling.Keep => (byte)c,
+                            DigitHandling.CommonTypos => (byte)commonTyposDigits[c - '0'],
+                            DigitHandling.AllToLetters => (byte)allToLettersDigits[c - '0'],
+                            _ => 0, // DigitHandling.Remove
+                        };
+                    } else if (c <= ' ' || (c != '\'' && c != '"' && c != '`' && c != '!' && c != '\u007F')) {
+                        map[c] = (byte)' ';
+                    }
+                }
+                maps[mode] = map;
+            }
+            return maps;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static bool IsAsciiSpaceDelimiter(char c) {
-            // Space and ASCII control characters (0x00..0x1F)
-            if (c <= ' ') return true;
-            // All printable ASCII punctuation/symbols EXCEPT ', ", `, !, and DEL (0x7F)
-            return c != '\'' && c != '"' && c != '`' && c != '!' && c != '\u007F';
-        }
-
+        // Non-ASCII chars that separate words (Unicode whitespace, dashes, bullets, guillemets, inverted
+        // punctuation); NormalizeCore turns them into a single space like ASCII delimiters.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool IsUnicodeSpaceDelimiter(char c) {
             if (char.IsWhiteSpace(c)) return true;
@@ -586,10 +606,11 @@ namespace SoftWx.Match {
         // Rune.IsLetter covers the Lu, Ll, Lt, Lm and Lo categories, without allocating.
         private static bool IsSurrogatePairLetter(char high, char low) => Rune.IsLetter(new Rune(high, low));
 
+        // Scratch size for StandardizeCore output. Fastest growth is +2 chars per >=7-char token
+        // ("abdihaq" -> "abdul haq"), so output never exceeds 1.5x + 4; don't tighten this without
+        // rechecking the abd rules.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static int GetMaxStandardizedLength(int srcLen) {
-            // Fastest growth is +2 chars per >=7-char token ("abdihaq" -> "abdul haq"), so output never exceeds
-            // 1.5x + 4; don't tighten this without rechecking the abd rules.
             return srcLen + (srcLen >> 1) + 4;
         }
 
@@ -605,54 +626,60 @@ namespace SoftWx.Match {
                 ReadOnlySpan<char> t0 = NextToken(source, pos, out int after0);
                 if (t0.Length == 0) break;
 
-                ReadOnlySpan<char> t1 = NextToken(source, after0, out int after1);
-
                 // 1. Arabic theophoric "abd" / transposed "adb" forms (always evaluated first)
                 if (t0.Length >= 3 && t0[0] == 'a'
                     && ((t0[1] == 'b' && t0[2] == 'd') || (t0[1] == 'd' && t0[2] == 'b'))) {
+                    // Only "abd", a standalone article prefix ("abdul", "abdoul"), or a sun-letter prefix ("abdur",
+                    // "abdush") can combine with the next word, so longer tokens never need it
+                    int after1 = after0;
+                    ReadOnlySpan<char> t1 = (t0.Length <= 6) ? NextToken(source, after0, out after1) : ReadOnlySpan<char>.Empty;
                     int after2 = after1;
-                    ReadOnlySpan<char> t2 = (t1.Length > 0) ? NextToken(source, after1, out after2) : ReadOnlySpan<char>.Empty;
+                    ReadOnlySpan<char> t2 = (t0.Length == 3 && t1.Length > 0) ? NextToken(source, after1, out after2) : ReadOnlySpan<char>.Empty;
                     if (TryAppendArabicAbd(t0, t1, t2, outBuf, ref outLen, out int tokensConsumed)) {
                         pos = (tokensConsumed == 3) ? after2 : ((tokensConsumed == 2) ? after1 : after0);
                         continue;
                     }
                 }
 
-                // 2. Multi-word Dutch/German & Romance particles (3-token forms, always safe)
-                if ((t0 is "van" && t1 is "der" or "den" or "de")
-                    || (t0 is "von" && t1 is "der")
-                    || (t0 is "de" && t1 is "la" or "los" or "las")) {
-                    ReadOnlySpan<char> t2 = NextToken(source, after1, out int after2);
-                    if (t2.Length >= 2) {
-                        AppendWord(outBuf, ref outLen, t0);
-                        Append(outBuf, ref outLen, t1);
-                        Append(outBuf, ref outLen, t2);
-                        pos = after2;
-                        continue;
-                    }
-                }
-
-                // 3. Two-token particle joins (always-safe forms + surname-only forms)
-                if (t1.Length >= 2) {
-                    bool join2 =
-                        // Split form where article was already joined to root: "van derpool", "de lacruz", "de losreyes"
-                        (t0 is "van" && ((t1.StartsWith("der") && t1.Length >= 5)
-                                      || (t1.StartsWith("den") && t1.Length >= 5)
-                                      || (t1.StartsWith("de") && t1.Length >= 4)))
-                        || (t0 is "von" && t1.StartsWith("der") && t1.Length >= 5)
-                        || (t0 is "de" && ((t1.StartsWith("la") && t1.Length >= 4)
-                                        || (t1.StartsWith("los") && t1.Length >= 5)
-                                        || (t1.StartsWith("las") && t1.Length >= 5)))
-                        // Unambiguous pre-joined Dutch/German particles & mc/st
-                        || t0 is "vander" or "vanden" or "vande" or "vonder" or "mc" or "st"
-                        // Surname-only particles (enabled only when isFamilyName == true)
-                        || (isFamilyName && IsSurnameOnlyParticle(t0));
-
-                    if (join2) {
-                        AppendWord(outBuf, ref outLen, t0);
-                        Append(outBuf, ref outLen, t1);
-                        pos = after1;
-                        continue;
+                // 2. Particle joins (only possible when more text follows and t0 is 2..6 chars)
+                if (after0 < srcLen && t0.Length is >= 2 and <= 6) {
+                    // Dutch/German & Romance particles that may start a 3-token compound ("van der", "de la")
+                    bool isCompound = t0 is "van" or "von" or "de";
+                    bool isParticle = isCompound || t0 switch {
+                        // Unambiguous pre-joined Dutch/German particles & mc/st (always safe)
+                        "vander" or "vanden" or "vande" or "vonder" or "mc" or "st" => true,
+                        // Surname-only particles
+                        "da" or "di" or "du" or "la" or "le" or "al" or "el" or "del" or "san" or "mac"
+                          or "dela" or "delos" or "delas" or "della" or "santa" => isFamilyName,
+                        _ => false,
+                    };
+                    if (isParticle) {
+                        ReadOnlySpan<char> t1 = NextToken(source, after0, out int after1);
+                        if (t1.Length >= 2) {
+                            // 3-token compound particles (always safe)
+                            if (isCompound && t0 switch {
+                                "van" => t1 is "der" or "den" or "de",
+                                "von" => t1 is "der",
+                                _ => t1 is "la" or "los" or "las",
+                            }) {
+                                ReadOnlySpan<char> t2 = NextToken(source, after1, out int after2);
+                                if (t2.Length >= 2) {
+                                    AppendWord(outBuf, ref outLen, t0);
+                                    Append(outBuf, ref outLen, t1);
+                                    Append(outBuf, ref outLen, t2);
+                                    pos = after2;
+                                    continue;
+                                }
+                            }
+                            // 2-token join. A compound particle joins only in a surname, or in the split form
+                            // where its article was already joined to the root ("van derpool")
+                            if (!isCompound || isFamilyName || IsSplitCompoundParticle(t0, t1)) {
+                                AppendWord(outBuf, ref outLen, t0);
+                                Append(outBuf, ref outLen, t1);
+                                pos = after1;
+                                continue;
+                            }
+                        }
                     }
                 }
 
@@ -821,6 +848,8 @@ namespace SoftWx.Match {
             return false;
         }
 
+        // Handles the "lah" root left after an abd + article prefix: "lah"/"ah"/"allah" give "abdullah", "la" gives
+        // "abdulla", and longer "lah..." words stay whole after "abdul" ("abdullahi"). Returns false otherwise.
         private static bool TryAppendAbdullah(ReadOnlySpan<char> rem, Span<char> outBuf, ref int outLen) {
             if (rem is "lah" or "ah" or "allah") {
                 AppendWord(outBuf, ref outLen, "abdullah");
@@ -862,6 +891,8 @@ namespace SoftWx.Match {
         private static bool IsShortDivineName(ReadOnlySpan<char> s) =>
             s is "haq" or "hak" or "hay" or "hai" or "rab";
 
+        // True if article is an assimilated sun-letter article matching the next word's first consonant:
+        // "ar" + "rahman", "as" + "salam", or the two-letter "ash" + "shakur" forms.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool IsSunArticleMatching(ReadOnlySpan<char> article, ReadOnlySpan<char> nextWord) {
             if (nextWord.Length == 0) return false;
@@ -887,12 +918,19 @@ namespace SoftWx.Match {
                 || (len >= 3 && s[len - 2] == 'i' && s[len - 1] == 'c');
         }
 
-        private static bool IsSurnameOnlyParticle(ReadOnlySpan<char> t) =>
-            t is "de" or "da" or "di" or "du" or "la" or "le" or "al" or "el"
-              or "van" or "von" or "del" or "san" or "mac"
-              or "dela"
-              or "delos" or "delas" or "della" or "santa";
+        // Split form where the second particle was already joined to the root: "van derpool", "de lacruz", "de losreyes".
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool IsSplitCompoundParticle(ReadOnlySpan<char> t0, ReadOnlySpan<char> t1) => t0 switch {
+            "van" => (t1.StartsWith("der") && t1.Length >= 5)
+                  || (t1.StartsWith("den") && t1.Length >= 5)
+                  || (t1.StartsWith("de") && t1.Length >= 4),
+            "von" => t1.StartsWith("der") && t1.Length >= 5,
+            _ => (t1.StartsWith("la") && t1.Length >= 4)
+              || (t1.StartsWith("los") && t1.Length >= 5)
+              || (t1.StartsWith("las") && t1.Length >= 5),
+        };
 
+        // Returns the next space-separated word at or after start (empty if none) and sets nextPos just past it.
         private static ReadOnlySpan<char> NextToken(ReadOnlySpan<char> source, int start, out int nextPos) {
             int len = source.Length;
             int i = start;
@@ -921,10 +959,11 @@ namespace SoftWx.Match {
             outLen += chars.Length;
         }
 
+        // Scratch size for SimplifyCore output. Worst-case expansion is non-initial 'x' -> "ks" (cannot repeat
+        // consecutively due to dedup), plus leading "mc" -> "mac" (+1) and eeEnd (+1). Using srcLen * 2 + 2
+        // is always safe.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static int GetMaxOutputLength(int srcLen) {
-            // Worst-case expansion is non-initial 'x' -> "ks" (cannot repeat consecutively due to dedup),
-            // plus leading "mc" -> "mac" (+1) and eeEnd (+1). Using srcLen * 2 + 2 is always safe.
             return (srcLen * 2) + 2;
         }
 
@@ -963,6 +1002,8 @@ namespace SoftWx.Match {
             return SimplifyCore(prepped, eeEnd: false, buf);
         }
 
+        // Rewrites the ending of the copied word in place (een -> ene, eet -> ete, icci/iccy -> iki) and returns
+        // its new length. SimplifyEntry has already checked that the word has one of these endings.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static int ApplyEndingPrep(Span<char> prep, int pLen) {
             if (prep[pLen - 2] == 'e') {
@@ -977,6 +1018,10 @@ namespace SoftWx.Match {
             return pLen - 1;
         }
 
+        // Writes the simplified form of src to outBuf and returns its length, in three stages: a single pass
+        // that normalizes spellings and collapses repeated letters (Stage 2, with the simple Stage 1 rewrites
+        // fused in), ending rewrites (Stage 3), then ei/ie and similar letter-pair fixes (Stage 4).
+        // eeEnd: src ends in "ee", so an extra 'e' is written after Stage 2 collapses the pair.
         private static int SimplifyCore(ReadOnlySpan<char> src, bool eeEnd, Span<char> outBuf) {
             int pLen = src.Length;
             bool mcName = pLen > 4 && src.StartsWith("macc");
@@ -1085,6 +1130,9 @@ namespace SoftWx.Match {
                         } else if (next == 'g') {
                             current = (outLen == 2 && outBuf[0] == 'm' && outBuf[1] == 'a') ? 'g' : 'k';
                             i++;
+                            if (current == 'k') {
+                                while (i < pLen && src[i] == 'g') i++;
+                            }
                         } else if ((next == 'e' || next == 'i' || next == 'y')
                                    && (outLen != 2 || !mcName)) {
                             current = 's';
@@ -1137,6 +1185,8 @@ namespace SoftWx.Match {
                             i++;
                             if (i == pLen - 1 && src[i] == 'e') {
                                 i++;
+                            } else {
+                                while (i < pLen && (src[i] == 'u' || src[i] == 'h')) i++;
                             }
                         }
                         break;
@@ -1182,27 +1232,19 @@ namespace SoftWx.Match {
                 }
 
                 if (current != '\0'
-                    && (outLen == 0 || prev != current
-                        || (current == 'e' && i >= pLen && outLen > 1 && prev == 'e'))) {
+                    && (prev != current || (current == 'e' && i >= pLen && outLen > 1))) {
                     outBuf[outLen++] = current;
                     prev = current;
                     if (current == 'i') hasI = true;
                     else if (current == 'd') hasD = true;
                 }
 
-                if (i < pLen) {
-                    char orig = src[i - 1];
-                    // Repeated c's were already skipped above, except the "mcc"/"macc" root c, which must survive
-                    bool skipCurrent = orig != current && orig != 'c';
-                    if (skipCurrent || skipH) {
-                        char p = src[i];
-                        if ((skipCurrent && p == orig) || (skipH && p == 'h')) {
-                            i++;
-                            while (i < pLen && ((skipCurrent && src[i] == orig) || (skipH && src[i] == 'h'))) {
-                                i++;
-                            }
-                        }
-                    }
+                // Skip the 'h's after current. A run of the same char was already collapsed by the duplicate
+                // check at the top of the loop, but a repeat after the 'h's ("pphpt") is read as a new char.
+                // Any switch case above that advances i and remaps to a different char (e.g. cg -> k, qu -> k)
+                // must skip trailing repeats of its consumed char itself.
+                if (skipH) {
+                    while (i < pLen && src[i] == 'h') i++;
                 }
             }
 
@@ -1352,25 +1394,28 @@ namespace SoftWx.Match {
             return outLen;
         }
 
-        // SimplifyCore output: appends c unless it would repeat the previous output char.
+        // SimplifyCore output: appends c unless it would repeat the previous output char
+        // (prev starts at '\0' and c is always a letter, so prev != c also holds when outLen == 0).
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void AppendUnlessRepeat(Span<char> outBuf, ref int outLen, ref char prev, char c) {
-            if (outLen == 0 || prev != c) {
+            if (prev != c) {
                 outBuf[outLen++] = c;
                 prev = c;
             }
         }
 
+        // True for a, e, i, o and u (a bit test on a 26-bit mask, one bit per letter).
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool IsVowel(char c) {
             uint idx = (uint)(c - 'a');
             return idx < 26u && ((1u << (int)idx) & 0x00104111u) != 0;
         }
 
+        // True if c, as a word's last letter after a vowel, lets Stage 3 reduce that vowel to the unstressed 'e'
+        // ("carol" -> "karel"): any consonant except h, s, w, y and z (bit mask as in IsVowel).
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool IsUnstressedFinalConsonant(char c) {
             uint idx = (uint)(c - 'a');
-            // Excludes a,e,i,o,u (vowels) and y,s,z,h,w
             return idx >= 26u || ((1u << (int)idx) & 0x03544191u) == 0;
         }
     }

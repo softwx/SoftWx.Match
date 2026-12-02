@@ -151,8 +151,10 @@ namespace SoftWx.Match {
             return DistanceCore(s1, s2, Math.Min(maxDistance, s2.Length));
         }
 
+        // Per-thread row buffer size in ints: allocated at the min, doubled up to the max; longer strings use ArrayPool.
         private const int ThreadCacheMinLength = 512;
         private const int ThreadCacheMaxLength = 4096;
+        // Per-thread DP row: the edit cost of each s2 prefix against the s1 chars processed so far.
         [ThreadStatic]
         private static int[]? tlsChar1Costs;
 
@@ -232,6 +234,7 @@ namespace SoftWx.Match {
         }
     }
 
+    // Levenshtein members of the static Distance class, kept here so this file can be copied on its own.
     public static partial class Distance {
         /// <inheritdoc cref="Match.Levenshtein.Distance(string, string)"/>
         public static int Levenshtein(this string? string1, string? string2) =>
@@ -250,6 +253,7 @@ namespace SoftWx.Match {
             Match.Levenshtein.DistanceStatic(string1, string2, maxDistance);
     }
 
+    // Levenshtein members of the static Similarity class, kept here so this file can be copied on its own.
     public static partial class Similarity {
         /// <inheritdoc cref="Match.Levenshtein.Similarity(string, string)"/>
         public static double Levenshtein(string? string1, string? string2) =>
