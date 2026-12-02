@@ -160,20 +160,15 @@ namespace SoftWx.Match {
         // (2 KB), doubling as needed up to 4096 ints (16 KB). Longer strings rent from ArrayPool.
         private static int DistanceCore(ReadOnlySpan<char> s1, ReadOnlySpan<char> s2, int maxDistance) {
             int len2 = s2.Length;
-            if (len2 > ThreadCacheMaxLength) {
-                return DistanceRented(s1, s2, maxDistance);
+            if (len2 <= ThreadCacheMaxLength) {
+                int[]? cached = tlsChar1Costs;
+                if (cached == null || cached.Length < len2) {
+                    int size = ThreadCacheMinLength;
+                    while (size < len2) size *= 2;
+                    tlsChar1Costs = cached = new int[size];
+                }
+                return Distance(s1, s2, maxDistance, cached);
             }
-            int[]? cached = tlsChar1Costs;
-            if (cached == null || cached.Length < len2) {
-                int size = ThreadCacheMinLength;
-                while (size < len2) size *= 2;
-                tlsChar1Costs = cached = new int[size];
-            }
-            return Distance(s1, s2, maxDistance, cached);
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static int DistanceRented(ReadOnlySpan<char> s1, ReadOnlySpan<char> s2, int maxDistance) {
             int[] rented = ArrayPool<int>.Shared.Rent(s2.Length);
             try {
                 return Distance(s1, s2, maxDistance, rented);

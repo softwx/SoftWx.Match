@@ -177,22 +177,17 @@ namespace SoftWx.Match {
         // stalls, and each array's object header keeps separately allocated rows off that spacing.
         private static int DistanceCore(ReadOnlySpan<char> s1, ReadOnlySpan<char> s2, int maxDistance) {
             int len2 = s2.Length;
-            if (len2 > ThreadCacheMaxLength) {
-                return DistanceRented(s1, s2, maxDistance);
+            if (len2 <= ThreadCacheMaxLength) {
+                int[]? cached = tlsCosts;
+                int[]? prevCached = tlsPrevCosts;
+                if (cached == null || prevCached == null || cached.Length < len2) {
+                    int size = ThreadCacheMinLength;
+                    while (size < len2) size *= 2;
+                    tlsCosts = cached = new int[size];
+                    tlsPrevCosts = prevCached = new int[size];
+                }
+                return Distance(s1, s2, maxDistance, cached, prevCached);
             }
-            int[]? cached = tlsCosts;
-            int[]? prevCached = tlsPrevCosts;
-            if (cached == null || prevCached == null || cached.Length < len2) {
-                int size = ThreadCacheMinLength;
-                while (size < len2) size *= 2;
-                tlsCosts = cached = new int[size];
-                tlsPrevCosts = prevCached = new int[size];
-            }
-            return Distance(s1, s2, maxDistance, cached, prevCached);
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static int DistanceRented(ReadOnlySpan<char> s1, ReadOnlySpan<char> s2, int maxDistance) {
             int[] rented = ArrayPool<int>.Shared.Rent(s2.Length);
             int[] prevRented = ArrayPool<int>.Shared.Rent(s2.Length);
             try {
