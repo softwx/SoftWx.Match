@@ -793,6 +793,68 @@ namespace SoftWx.Match.Test {
         }
 
         [TestMethod]
+        // Compound particles (van, von, de) in the middle, at the end, and repeated
+        [DataRow("maria de la cruz garcia", "maria delacruz garcia", "maria delacruz garcia")]
+        [DataRow("juan carlos de la cruz", "juan carlos delacruz", "juan carlos delacruz")]
+        [DataRow("ana maria de los reyes lopez", "ana maria delosreyes lopez", "ana maria delosreyes lopez")]
+        [DataRow("jose de las casas", "jose delascasas", "jose delascasas")]
+        [DataRow("maria de lacruz", "maria delacruz", "maria delacruz")]
+        [DataRow("pieter van der berg jansen", "pieter vanderberg jansen", "pieter vanderberg jansen")]
+        [DataRow("jan van derpool smit", "jan vanderpool smit", "jan vanderpool smit")]
+        [DataRow("anna von der heide schmidt", "anna vonderheide schmidt", "anna vonderheide schmidt")]
+        [DataRow("jan van den berg van der pool", "jan vandenberg vanderpool", "jan vandenberg vanderpool")]
+        [DataRow("de la cruz van der berg", "delacruz vanderberg", "delacruz vanderberg")]
+        [DataRow("maria de los angeles de la cruz", "maria delosangeles delacruz", "maria delosangeles delacruz")]
+        [DataRow("juan garcia de la", "juan garcia de la", "juan garcia dela")]
+        [DataRow("garcia de", "garcia de", "garcia de")]
+        [DataRow("maria van", "maria van", "maria van")]
+        [DataRow("de la x", "de la x", "dela x")]
+        [DataRow("van der a b", "van der a b", "vander a b")]
+        [DataRow("  maria  de   la cruz  ", "maria delacruz", "maria delacruz")]
+        // Always-joined particles (vander, vonder, mc, st) in the middle, at the end, and repeated
+        [DataRow("ana mc donald st james", "ana mcdonald stjames", "ana mcdonald stjames")]
+        [DataRow("vander pool vanden berg", "vanderpool vandenberg", "vanderpool vandenberg")]
+        [DataRow("john vonder heide", "john vonderheide", "john vonderheide")]
+        [DataRow("juan pablo van der berg st james", "juan pablo vanderberg stjames", "juan pablo vanderberg stjames")]
+        [DataRow("john st", "john st", "john st")]
+        [DataRow("mary mc", "mary mc", "mary mc")]
+        [DataRow("st j", "st j", "st j")]
+        // Surname-only particles join only in family names, in any position
+        [DataRow("carlos del rio", "carlos del rio", "carlos delrio")]
+        [DataRow("maria da silva santos", "maria da silva santos", "maria dasilva santos")]
+        [DataRow("luis de leon garcia", "luis de leon garcia", "luis deleon garcia")]
+        [DataRow("pedro santa cruz del rio", "pedro santa cruz del rio", "pedro santacruz delrio")]
+        [DataRow("ana la rosa le blanc", "ana la rosa le blanc", "ana larosa leblanc")]
+        [DataRow("omar al mansoor el amin", "omar al mansoor el amin", "omar almansoor elamin")]
+        [DataRow("jose san martin", "jose san martin", "jose sanmartin")]
+        [DataRow("giovanni di caprio della silva", "giovanni di caprio della silva", "giovanni dicaprio dellasilva")]
+        [DataRow("marie du pont", "marie du pont", "marie dupont")]
+        [DataRow("del rio del mar", "del rio del mar", "delrio delmar")]
+        [DataRow("maria del", "maria del", "maria del")]
+        [DataRow("al a", "al a", "al a")]
+        // abd forms after other words, repeated, at the end, and next to particles
+        [DataRow("mohammed abd al rahman al saud", "mohammed abdul rahman al saud", "mohammed abdul rahman alsaud")]
+        [DataRow("ahmed abdul rahman", "ahmed abdul rahman", "ahmed abdul rahman")]
+        [DataRow("ali abd allah", "ali abdullah", "ali abdullah")]
+        [DataRow("ahmed abd ar rahman", "ahmed abdul rahman", "ahmed abdul rahman")]
+        [DataRow("omar abdelaziz al saud", "omar abdul aziz al saud", "omar abdul aziz alsaud")]
+        [DataRow("mohammed abdurrahman bin abdulaziz al saud", "mohammed abdul rahman bin abdul aziz al saud",
+            "mohammed abdul rahman bin abdul aziz alsaud")]
+        [DataRow("abdul rahman abdul aziz", "abdul rahman abdul aziz", "abdul rahman abdul aziz")]
+        [DataRow("abd al abd al rahman", "abdul abdul rahman", "abdul abdul rahman")]
+        [DataRow("abd al rahman de la cruz", "abdul rahman delacruz", "abdul rahman delacruz")]
+        [DataRow("abd ar rahman al", "abdul rahman al", "abdul rahman al")]
+        [DataRow("abd al", "abdul", "abdul")]
+        [DataRow("khalid abd", "khalid abd", "khalid abd")]
+        [DataRow("abd van der berg", "abd vanderberg", "abd vanderberg")]
+        [DataRow("abd de la cruz", "abd delacruz", "abd delacruz")]
+        public void StandardizeNameShouldHandleParticlesAndAbdAnywhereInMultiWordNames(
+            string input, string expected, string expectedFamilyName) {
+            Assert.AreEqual(expected, input.StandardizeName(isFamilyName: false));
+            Assert.AreEqual(expectedFamilyName, input.StandardizeName(isFamilyName: true));
+        }
+
+        [TestMethod]
         public void FullPipelineShouldUnifyRealWorldNameVariants() {
             // NormalizeString -> StandardizeName -> SimplifiedWord per token
             string? n1 = "Abd Al-Rahman".NormalizeString(digitHandling: DigitHandling.CommonTypos).StandardizeName();

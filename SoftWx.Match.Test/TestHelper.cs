@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 
 namespace SoftWx.Match.Test {
@@ -104,6 +105,14 @@ namespace SoftWx.Match.Test {
                 if (s2.Length >= minLength) strings.Add(s2);
                 if (s2.Length < maxLength) BuildStrings(s2, minLength, maxLength, strings);
             }
+        }
+
+        // The test project's source folder, where recorded expected-result files live.
+        public static string FindTestProjectFolder() {
+            for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent) {
+                if (File.Exists(Path.Combine(dir.FullName, "SoftWx.Match.Test.csproj"))) return dir.FullName;
+            }
+            throw new DirectoryNotFoundException("SoftWx.Match.Test project folder not found above " + AppContext.BaseDirectory);
         }
     }
 }

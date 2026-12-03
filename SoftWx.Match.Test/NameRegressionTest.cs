@@ -49,13 +49,13 @@ namespace SoftWx.Match.Test {
 
         [TestMethod]
         public void NameSampleShouldMatchExpectedResults() {
-            Run(Path.Combine(FindTestProjectFolder(), "NameData"), "sample");
+            Run(Path.Combine(TestHelper.FindTestProjectFolder(), "NameData"), "sample");
         }
 
         [TestMethod]
         public void FullNameDataShouldMatchExpectedResults() {
             string? folder = Environment.GetEnvironmentVariable(DataFolderVariable);
-            if (string.IsNullOrEmpty(folder)) folder = Path.Combine(FindTestProjectFolder(), "FullNameData");
+            if (string.IsNullOrEmpty(folder)) folder = Path.Combine(TestHelper.FindTestProjectFolder(), "FullNameData");
             if (!File.Exists(Path.Combine(folder, "givennames.txt"))) {
                 Assert.Inconclusive($"No full name data in {folder}. Copy the full name files there, or set {DataFolderVariable} to their folder.");
             }
@@ -219,13 +219,6 @@ namespace SoftWx.Match.Test {
             string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             File.WriteAllText(temp, text.ToString(), new UTF8Encoding(false));
             File.Move(temp, path, overwrite: true);
-        }
-
-        private static string FindTestProjectFolder() {
-            for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent) {
-                if (File.Exists(Path.Combine(dir.FullName, "SoftWx.Match.Test.csproj"))) return dir.FullName;
-            }
-            throw new DirectoryNotFoundException("SoftWx.Match.Test project folder not found above " + AppContext.BaseDirectory);
         }
     }
 }
