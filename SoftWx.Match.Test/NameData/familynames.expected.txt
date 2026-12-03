@@ -203,7 +203,7 @@ Ayeloyun	ayeloyun
 Aìíkọmọ	aiikomo
 Ač	ac
 Ağayev	agayev
-Aşurbəyovlar	asurbyovlar
+Aşurbəyovlar	asurbəyovlar
 Babikov	babikov
 Babnik	babnik
 Babrzymąka	babrzymaka
@@ -2004,7 +2004,7 @@ Nyssens	nyssens
 Nytoft	nytoft
 Nõgene	nogene
 Nøttestad	nottestad
-Nəsimi	nsimi
+Nəsimi	nəsimi
 N̂g	ng
 Nữu Hỗ Lộc	nuu ho loc
 O' Neill	o neill
@@ -3350,8 +3350,8 @@ zu Hohenlohe-Waldenburg-Schillingsfürst	zu hohenlohe waldenburg schillingsfurst
 Žlebnik	zlebnik
 Žunkovič	zunkovic
 Žuravļovs	zuravlovs
-Əmirov	mirov
-Ərəblinski	rblinski
+Əmirov	əmirov
+Ərəblinski	ərəblinski
 Ǎi	ai
 Ǩadirov	kadirov
 Ǩaramyšev	karamysev

@@ -12,10 +12,13 @@
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/softwx/SoftWx.Match</RepositoryUrl>
     <PackageReleaseNotes>v4.0.0
-- BREAKING: Dropped the netstandard2.0 target (including .NET Framework support); the library now targets .NET 8 and .NET 10. Use v3.3.0 for older targets.
+- BREAKING: Dropped the netstandard2.0 target (including .NET Framework support); the library now targets .NET 8 and .NET 10. Use v3.3.0 for older targets
 - BREAKING: null is now treated exactly like "" in every Levenshtein and DamerauOSA Distance and Similarity overload (instance, static, and extension methods), matching the ReadOnlySpan&lt;char&gt; overloads. Only comparisons of null with "" change: Similarity(null, "") returns 1 (previously 0); Similarity(null, "", minSimilarity) returns 1 (previously 0 or -1); Distance(null, "", maxDistance) with a negative maxDistance returns 0 (previously -1)
 - BREAKING: SimplifiedWord writes the hard c sound as k instead of c: "carl" gives "karl" and "jacqueline" gives "jakeline". Buckets keep the same members, except that a k sound spelled before ch with a letter other than c is kept ("akchurin" gives "akchuren", previously "achuren"). Regenerate any stored SimplifiedWord values
-- Added Transform.OutputVersion, the major version in which Transform output last changed, to store with keys built from Transform output so you know when to rebuild them
+- BREAKING: NormalizeString keeps the letters and digits of non-Latin scripts (such as Cyrillic, Greek, Arabic, Devanagari, and Chinese) instead of deleting them, so names written in those scripts no longer normalize to "" and match each other. Latin letters are still folded to ASCII, and Latin letters with no ASCII fold (such as ɓ) are now kept instead of deleted. Combining marks (such as accents and optional vowel marks) are stripped from Greek, Cyrillic, Armenian, Hebrew, and Arabic letters, and common separators of other major scripts and the ellipsis … become spaces. Regenerate stored values built from text containing such characters
+- BREAKING: Removed the foldToEnglishChars parameter from NormalizeString and TryNormalizeString. Code that calls these methods must be recompiled, and calls that pass the argument must drop it. The default now keeps other scripts as false did; the README shows how to keep Latin accents too
+- Fixed NormalizeString and TryNormalizeString throwing ArgumentException for input containing an unpaired surrogate (malformed UTF-16) or U+FFFE (a byte-swapped byte order mark); these are now deleted
+- Added Transform.OutputVersion, the major version in which Transform output last changed, to store with values built from Transform output so you know when to rebuild them
 - Faster (measured against v3.3.0 on .NET 10): StandardizeName is ~35–45% faster, NormalizeString on ASCII input is ~15–35% faster, and SimplifiedWord is ~10% faster. Also code simplifications across DamerauOSA, Levenshtein, and Transform
 
 v3.3.0

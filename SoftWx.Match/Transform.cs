@@ -12,7 +12,8 @@ using System.Text;
 
 namespace SoftWx.Match {
     /// <summary>Specifies how ASCII digits (<c>'0'</c>–<c>'9'</c>) are handled by
-    /// <see cref="Transform.NormalizeString(string?, bool, DigitHandling)"/>.</summary>
+    /// <see cref="Transform.NormalizeString(string?, DigitHandling)"/>. Digits of other scripts are always kept
+    /// unchanged.</summary>
     public enum DigitHandling {
         /// <summary>Preserve ASCII digits (<c>'0'</c>–<c>'9'</c>) unchanged.</summary>
         Keep = 0,
@@ -37,33 +38,33 @@ namespace SoftWx.Match {
         /// last changed.</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
         /// Output changes only in major versions, and not every major version changes it. Store this
-        /// value with any keys built from <see cref="Transform"/> output (such as simplified-word bucket
-        /// keys) and rebuild those keys when it changes. <see cref="NormalizeString(string?, bool, DigitHandling)"/>
-        /// results for non-ASCII text also depend on the Unicode data of the .NET runtime, so they can
-        /// change with the runtime version as well.</remarks>
+        /// number with any values built from <see cref="Transform"/> output (such as stored
+        /// <see cref="SimplifiedWord(string?)"/> results) and rebuild those values when it changes.</remarks>
         public const int OutputVersion = 4;
 
-        /// <summary>Normalizes a string by folding case, Unicode characters/diacritics, digits,
-        /// punctuation, and whitespace into a clean, consistent form for fuzzy matching.</summary>
+        /// <summary>Normalizes a string by folding case, Latin diacritics and letters, digits,
+        /// punctuation, and whitespace into lowercase words for fuzzy matching.</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// Suitable for general text, addresses, and multi-word strings, as well as preprocessing
-        /// input for <see cref="SimplifiedWord(string?)"/>, <c>Levenshtein</c>, and
-        /// <c>DamerauOSA</c>.
-        /// When <paramref name="foldToEnglishChars"/> is <see langword="true"/>, diacritics are
-        /// stripped (via Unicode Form D), non-decomposable Latin letters (such as <c>ß</c>, <c>æ</c>,
-        /// <c>œ</c>, <c>ø</c>, <c>ł</c>, <c>đ</c>, <c>ð</c>, <c>þ</c>, <c>ı</c>) and common
-        /// typographic ligatures are folded to ASCII <c>'a'</c>–<c>'z'</c>, and non-Latin letters
-        /// are removed. When <see langword="false"/>, text is normalized to Unicode Form C (NFC),
-        /// lowercased invariantly, and all Unicode letters are preserved.
-        /// Whitespace, control characters, and word-separating punctuation (including periods,
-        /// dashes, slashes, and brackets) are converted to a single ASCII space; apostrophes,
-        /// quotation marks, and other remaining non-letter characters are deleted without inserting
-        /// a space; and leading, trailing, and repeated spaces are removed.
+        /// Intended for text such as names and addresses, and for preparing input for
+        /// <see cref="StandardizeName(string?, bool)"/>, <see cref="SimplifiedWord(string?)"/>,
+        /// <c>Levenshtein</c>, and <c>DamerauOSA</c>.
+        /// Letters are lowercased. Latin letters are folded to ASCII <c>'a'</c>–<c>'z'</c>: diacritics
+        /// are stripped (via Unicode Form D), and non-decomposable Latin letters (such as <c>ß</c>,
+        /// <c>æ</c>, <c>œ</c>, <c>ø</c>, <c>ł</c>, <c>đ</c>, <c>ð</c>, <c>þ</c>, <c>ı</c>) and common
+        /// typographic ligatures are folded; other Latin letters (such as <c>ɓ</c>) are kept.
+        /// Letters and digits of other scripts (such as Cyrillic, Greek, Arabic, Devanagari, or Chinese)
+        /// are kept. Combining marks (such as accents and optional vowel marks) are stripped from Greek,
+        /// Cyrillic, Armenian, Hebrew, and Arabic letters, and Greek final sigma becomes <c>σ</c>; marks
+        /// that are part of letters in other scripts are kept, in composed form (Unicode Form C).
+        /// Whitespace, control characters, ASCII punctuation and symbols (including periods, dashes,
+        /// slashes, brackets, <c>#</c>, and <c>&amp;</c>), non-ASCII dashes and ellipses, and common word
+        /// separators of other scripts (such as the Arabic comma, Devanagari danda, and ideographic full
+        /// stop) are converted to a single ASCII space. Apostrophes, quotation marks, and <c>!</c> are
+        /// deleted without inserting a space, as are non-ASCII symbols (such as <c>©</c> and emoji) and
+        /// other remaining non-letter characters (including unpaired surrogates and Unicode
+        /// noncharacters). Leading, trailing, and repeated spaces are removed.
         /// This method is thread-safe.</remarks>
         /// <param name="text">The string to normalize, or <see langword="null"/>.</param>
-        /// <param name="foldToEnglishChars">If <see langword="true"/> (default), fold diacritics and
-        /// Latin letters to ASCII <c>'a'</c>–<c>'z'</c>; if <see langword="false"/>, preserve all
-        /// NFC-normalized lowercased Unicode letters.</param>
         /// <param name="digitHandling">How ASCII digits (<c>'0'</c>–<c>'9'</c>) are handled.
         /// Defaults to <see cref="DigitHandling.Keep"/>.</param>
         /// <returns>The normalized string, <see cref="string.Empty"/> if empty or no characters remain,
@@ -73,11 +74,10 @@ namespace SoftWx.Match {
         [return: NotNullIfNotNull(nameof(text))]
         public static string? NormalizeString(
             this string? text,
-            bool foldToEnglishChars = true,
             DigitHandling digitHandling = DigitHandling.Keep) {
             ValidateDigitHandling(digitHandling);
             if (string.IsNullOrEmpty(text)) return text;
-            char[] buf = NormalizeToBuffer(text.AsSpan(), text, foldToEnglishChars, digitHandling, out int length);
+            char[] buf = NormalizeToBuffer(text.AsSpan(), text, digitHandling, out int length);
             return ToResult(buf, length, text.AsSpan(), text);
         }
 
@@ -85,8 +85,9 @@ namespace SoftWx.Match {
         /// Arabic theophoric <c>abd</c> names, Dutch/German <c>van der</c>/<c>vander</c>, Romance
         /// <c>de la</c>/<c>dela</c>, and <c>mc</c>/<c>st</c> prefixes) into a consistent form.</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// Expects pre-normalized lowercase space-separated ASCII input (such as the output of
-        /// <see cref="NormalizeString(string?, bool, DigitHandling)"/>).
+        /// Expects pre-normalized lowercase space-separated input (such as the output of
+        /// <see cref="NormalizeString(string?, DigitHandling)"/>). The rules match only ASCII words, so
+        /// words in other scripts pass through unchanged.
         /// Primarily intended for person names, though it may be applicable to other domains.
         /// Rules are tuned for English-language data entry, while also being useful for non-English
         /// names (such as Hispanic and transliterated Arabic names) in the context of English-speaker
@@ -122,8 +123,9 @@ namespace SoftWx.Match {
         /// <summary>Returns a simplified pseudo-phonetic form of a single word designed to collapse
         /// spelling variants into cohesive buckets while keeping distinct words separate.</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method expects a single pre-normalized lowercase ASCII word (<c>'a'</c>–<c>'z'</c>);
-        /// any other characters pass through unchanged. Multi-word strings (such as full names)
+        /// This method expects a single pre-normalized lowercase word. Its rules are for ASCII letters
+        /// (<c>'a'</c>–<c>'z'</c>); other characters pass through unchanged, except that repeated characters
+        /// are collapsed to one. Multi-word strings (such as full names)
         /// should be normalized and split into individual words before calling this method.
         /// Primarily intended for person names, though it may be applicable to other domains.
         /// Rules are tuned for English-language data entry, while also being useful for non-English
@@ -139,16 +141,12 @@ namespace SoftWx.Match {
             return ToResult(buf, length, word.AsSpan(), word);
         }
 
-        /// <summary>Normalizes a character span by folding case, Unicode characters/diacritics,
-        /// digits, punctuation, and whitespace into a clean, consistent form for fuzzy matching.</summary>
+        /// <summary>Normalizes a character span by folding case, Latin diacritics and letters, digits,
+        /// punctuation, and whitespace into lowercase words for fuzzy matching.</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// Suitable for general text, addresses, and multi-word strings, as well as preprocessing
-        /// input for <see cref="SimplifiedWord(ReadOnlySpan{char})"/>, <c>Levenshtein</c>, and
-        /// <c>DamerauOSA</c>. This method is thread-safe.</remarks>
+        /// See <see cref="NormalizeString(string?, DigitHandling)"/> for the rules. This method is
+        /// thread-safe.</remarks>
         /// <param name="text">The character span to normalize.</param>
-        /// <param name="foldToEnglishChars">If <see langword="true"/> (default), fold diacritics and
-        /// Latin letters to ASCII <c>'a'</c>–<c>'z'</c>; if <see langword="false"/>, preserve all
-        /// NFC-normalized lowercased Unicode letters.</param>
         /// <param name="digitHandling">How ASCII digits (<c>'0'</c>–<c>'9'</c>) are handled.
         /// Defaults to <see cref="DigitHandling.Keep"/>.</param>
         /// <returns>The normalized string, or <see cref="string.Empty"/> if empty or no characters remain.</returns>
@@ -156,27 +154,22 @@ namespace SoftWx.Match {
         /// defined <see cref="DigitHandling"/> value.</exception>
         public static string NormalizeString(
             this ReadOnlySpan<char> text,
-            bool foldToEnglishChars = true,
             DigitHandling digitHandling = DigitHandling.Keep) {
             ValidateDigitHandling(digitHandling);
             if (text.IsEmpty) return string.Empty;
-            char[] buf = NormalizeToBuffer(text, original: null, foldToEnglishChars, digitHandling, out int length);
+            char[] buf = NormalizeToBuffer(text, original: null, digitHandling, out int length);
             return ToResult(buf, length, text, original: null);
         }
 
         /// <summary>Attempts to write the normalized form of <paramref name="text"/> into
         /// <paramref name="destination"/> with zero heap allocations for ASCII inputs.</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// Suitable for general text, addresses, and multi-word strings, as well as preprocessing
-        /// input for <see cref="TrySimplifiedWord(ReadOnlySpan{char}, Span{char}, out int)"/>,
-        /// <c>Levenshtein</c>, and <c>DamerauOSA</c>. This method is thread-safe.</remarks>
+        /// See <see cref="NormalizeString(string?, DigitHandling)"/> for the rules. This method is
+        /// thread-safe.</remarks>
         /// <param name="text">The character span to normalize.</param>
         /// <param name="destination">The span to receive the normalized characters.</param>
         /// <param name="charsWritten">When this method returns <see langword="true"/>, the number of
         /// characters written to <paramref name="destination"/>; otherwise <c>0</c>.</param>
-        /// <param name="foldToEnglishChars">If <see langword="true"/> (default), fold diacritics and
-        /// Latin letters to ASCII <c>'a'</c>–<c>'z'</c>; if <see langword="false"/>, preserve all
-        /// NFC-normalized lowercased Unicode letters.</param>
         /// <param name="digitHandling">How ASCII digits (<c>'0'</c>–<c>'9'</c>) are handled.
         /// Defaults to <see cref="DigitHandling.Keep"/>.</param>
         /// <returns><see langword="true"/> if <paramref name="destination"/> was large enough to receive
@@ -187,22 +180,21 @@ namespace SoftWx.Match {
             ReadOnlySpan<char> text,
             Span<char> destination,
             out int charsWritten,
-            bool foldToEnglishChars = true,
             DigitHandling digitHandling = DigitHandling.Keep) {
             ValidateDigitHandling(digitHandling);
             // Fast path: ASCII input never expands, so write directly when destination can hold the input.
             if (destination.Length >= text.Length && Ascii.IsValid(text)) {
-                charsWritten = NormalizeCore(text, destination, foldToEnglishChars, digitHandling);
+                charsWritten = NormalizeCore(text, destination, digitHandling);
                 return true;
             }
-            char[] buf = NormalizeToBuffer(text, original: null, foldToEnglishChars, digitHandling, out int length);
+            char[] buf = NormalizeToBuffer(text, original: null, digitHandling, out int length);
             return TryCopy(buf, length, destination, out charsWritten);
         }
 
         /// <summary>Standardizes multi-word and compound person-name prefix variants in a character
         /// span into a consistent form.</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// Expects pre-normalized lowercase space-separated ASCII input. Primarily intended for person
+        /// Expects pre-normalized lowercase space-separated input. Primarily intended for person
         /// names (tuned for English-language data entry, including non-English names such as Hispanic
         /// and transliterated Arabic names entered by English speakers), though it may be applicable
         /// to other domains. This method is thread-safe.</remarks>
@@ -219,7 +211,7 @@ namespace SoftWx.Match {
         /// <summary>Attempts to write the standardized form of <paramref name="name"/> into
         /// <paramref name="destination"/> with zero heap allocations.</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// Expects pre-normalized lowercase space-separated ASCII input. Primarily intended for person
+        /// Expects pre-normalized lowercase space-separated input. Primarily intended for person
         /// names (tuned for English-language data entry, including non-English names such as Hispanic
         /// and transliterated Arabic names entered by English speakers), though it may be applicable
         /// to other domains. This method is thread-safe.</remarks>
@@ -248,8 +240,9 @@ namespace SoftWx.Match {
         /// <summary>Returns a simplified pseudo-phonetic form of a single word span designed to
         /// collapse spelling variants into cohesive buckets while keeping distinct words separate.</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method expects a single pre-normalized lowercase ASCII word (<c>'a'</c>–<c>'z'</c>);
-        /// any other characters pass through unchanged. Primarily intended for person names
+        /// This method expects a single pre-normalized lowercase word. Its rules are for ASCII letters
+        /// (<c>'a'</c>–<c>'z'</c>); other characters pass through unchanged, except that repeated characters
+        /// are collapsed to one. Primarily intended for person names
         /// (tuned for English-language data entry, including non-English names such as Hispanic
         /// and transliterated Arabic names entered by English speakers), though it may be
         /// applicable to other domains. This method is thread-safe.</remarks>
@@ -264,8 +257,9 @@ namespace SoftWx.Match {
         /// <summary>Attempts to write the simplified pseudo-phonetic form of a single word span into
         /// <paramref name="destination"/> with zero heap allocations for typical word lengths.</summary>
         /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method expects a single pre-normalized lowercase ASCII word (<c>'a'</c>–<c>'z'</c>);
-        /// any other characters pass through unchanged. Primarily intended for person names
+        /// This method expects a single pre-normalized lowercase word. Its rules are for ASCII letters
+        /// (<c>'a'</c>–<c>'z'</c>); other characters pass through unchanged, except that repeated characters
+        /// are collapsed to one. Primarily intended for person names
         /// (tuned for English-language data entry, including non-English names such as Hispanic
         /// and transliterated Arabic names entered by English speakers), though it may be
         /// applicable to other domains. This method is thread-safe.</remarks>
@@ -332,16 +326,58 @@ namespace SoftWx.Match {
         private static char[] NormalizeToBuffer(
             ReadOnlySpan<char> src,
             string? original,
-            bool foldToEnglishChars,
             DigitHandling digitHandling,
             out int length) {
             bool hasNonAscii = !Ascii.IsValid(src);
-            ReadOnlySpan<char> work = hasNonAscii
-                ? PrepareUnicodeString(original ?? src.ToString(), foldToEnglishChars).AsSpan()
-                : src;
-            char[] buf = GetBuffer(GetMaxNormalizedLength(work.Length, hasNonAscii && foldToEnglishChars));
-            length = NormalizeCore(work, buf, foldToEnglishChars, digitHandling);
+            ReadOnlySpan<char> work = hasNonAscii ? Decompose(src, original) : src;
+            char[] buf = GetBuffer(GetMaxNormalizedLength(work.Length, mayExpandLigatures: hasNonAscii));
+            length = NormalizeCore(work, buf, digitHandling);
             return buf;
+        }
+
+        // Non-ASCII input (the allocating path): Form D splits accented letters into a base letter plus combining
+        // marks, which NormalizeCore then drops ("é" -> "e") or keeps. string.Normalize throws ArgumentException
+        // for unpaired surrogates (malformed UTF-16) and for the noncharacter U+FFFE (a byte-swapped byte order
+        // mark), so only then are they replaced with U+FFFD, which NormalizeCore deletes; valid input pays
+        // nothing for the check.
+        private static string Decompose(ReadOnlySpan<char> src, string? original) {
+            string text = original ?? src.ToString();
+            try {
+                return text.Normalize(NormalizationForm.FormD);
+            } catch (ArgumentException) {
+                return ReplaceRejectedChars(text).Normalize(NormalizationForm.FormD);
+            }
+        }
+
+        // Replaces each char that string.Normalize rejects (an unpaired surrogate or U+FFFE) with U+FFFD.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string ReplaceRejectedChars(string text) {
+            char[] chars = text.ToCharArray();
+            for (int i = 0; i < chars.Length; i++) {
+                if (char.IsHighSurrogate(chars[i]) && i + 1 < chars.Length && char.IsLowSurrogate(chars[i + 1])) {
+                    i++;
+                } else if (char.IsSurrogate(chars[i]) || chars[i] == '\uFFFE') {
+                    chars[i] = '\uFFFD';
+                }
+            }
+            return new string(chars);
+        }
+
+        // True if the normalized output keeps combining marks or Hangul jamo, which Recompose joins.
+        private static bool NeedsRecompose(ReadOnlySpan<char> output) {
+            foreach (Rune rune in output.EnumerateRunes()) {
+                if ((rune.Value >= 0x1100 && rune.Value <= 0x11FF) || IsMark(Rune.GetUnicodeCategory(rune))) return true;
+            }
+            return false;
+        }
+
+        // Recomposes the kept combining marks and Hangul jamo in the normalized output (Unicode Form C), so
+        // "か" + U+3099 is written as "が" and Korean letters as syllables. The output is already decomposed, so
+        // composition only merges chars and the result fits in outBuf.
+        private static int Recompose(Span<char> outBuf, int length) {
+            string composed = outBuf.Slice(0, length).ToString().Normalize(NormalizationForm.FormC);
+            composed.CopyTo(outBuf);
+            return composed.Length;
         }
 
         private static char[] StandardizeToBuffer(ReadOnlySpan<char> src, bool isFamilyName, out int length) {
@@ -373,21 +409,10 @@ namespace SoftWx.Match {
         }
 
         // Scratch size for NormalizeCore output. Worst-case expansion is U+FB03/U+FB04 ('ffi'/'ffl') -> 3 chars
-        // when folding non-ASCII to English; otherwise output is never longer than the input.
+        // for non-ASCII input; ASCII output is never longer than the input.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static int GetMaxNormalizedLength(int workLen, bool mayExpandLigatures) {
             return mayExpandLigatures ? workLen * 3 : workLen;
-        }
-
-        // Prepares non-ASCII input for NormalizeCore (this is the allocating path). When folding, Form D splits
-        // accented letters into a base letter plus combining marks, which NormalizeCore then drops ("é" -> "e");
-        // the ASCII lookup lowercases the base letters. Otherwise the text is lowercased and recomposed (Form C)
-        // so accented letters stay whole.
-        private static string PrepareUnicodeString(string text, bool foldToEnglishChars) {
-            if (foldToEnglishChars) {
-                return text.Normalize(NormalizationForm.FormD);
-            }
-            return text.ToLowerInvariant().Normalize(NormalizationForm.FormC);
         }
 
         /// <summary>Writes the normalized characters of <paramref name="source"/> into
@@ -396,119 +421,144 @@ namespace SoftWx.Match {
         private static int NormalizeCore(
             ReadOnlySpan<char> source,
             Span<char> outBuf,
-            bool foldToEnglishChars,
             DigitHandling digitHandling) {
             ReadOnlySpan<byte> asciiMap = AsciiMaps[(int)digitHandling].AsSpan(0, 128);
-            int srcLen = source.Length;
             int outLen = 0;
             bool pendingSpace = false;
 
-            for (int i = 0; i < srcLen; i++) {
+            // ASCII loop, with no calls so outLen and pendingSpace stay in registers. The first non-ASCII char hands
+            // the rest of the source to NormalizeMixed.
+            for (int i = 0; i < source.Length; i++) {
                 char c = source[i];
+                if (c > 127) return NormalizeMixed(source, i, outBuf, asciiMap, outLen, pendingSpace);
+                NormalizeAsciiChar(c, asciiMap, outBuf, ref outLen, ref pendingSpace);
+            }
+            return outLen;
+        }
 
-                // Fast path: ASCII range
+        // Continues NormalizeCore from source[start], the first non-ASCII char, with outLen chars already written
+        // and pendingSpace as NormalizeCore left it, and returns the total written length. Kept combining marks
+        // and Hangul jamo are recomposed at the end (see Recompose).
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int NormalizeMixed(
+            ReadOnlySpan<char> source,
+            int start,
+            Span<char> outBuf,
+            ReadOnlySpan<byte> asciiMap,
+            int outLen,
+            bool pendingSpace) {
+            // Only NormalizeNonAsciiChar writes non-ASCII chars, so Latin text never needs the recompose check
+            bool wroteNonAscii = false;
+            for (int i = start; i < source.Length; i++) {
+                char c = source[i];
                 if (c <= 127) {
                     NormalizeAsciiChar(c, asciiMap, outBuf, ref outLen, ref pendingSpace);
                     continue;
                 }
 
-                // Fold full-width ASCII (U+FF01..U+FF5E) when reducing to English characters
-                if (foldToEnglishChars && c >= '\uFF01' && c <= '\uFF5E') {
+                // Accents on Latin letters (a combining diacritical mark right after a char below U+0300), the most
+                // common non-ASCII chars after Form D, are dropped first, without a call (see IsKeptMark)
+                if (c >= '\u0300' && c <= '\u036F' && i > 0 && source[i - 1] < '\u0300') continue;
+
+                // Fold non-decomposable Latin letters and common typographic ligatures to ASCII
+                string? folded = FoldLatin(c);
+                if (folded != null) {
+                    foreach (char f in folded) Emit(outBuf, ref outLen, ref pendingSpace, f);
+                    continue;
+                }
+
+                // Fold full-width ASCII (U+FF01..U+FF5E)
+                if (c >= '\uFF01' && c <= '\uFF5E') {
                     NormalizeAsciiChar((char)(c - 0xFEE0), asciiMap, outBuf, ref outLen, ref pendingSpace);
                     continue;
                 }
 
-                // Non-ASCII range
                 if (IsUnicodeSpaceDelimiter(c)) {
                     if (outLen > 0) pendingSpace = true;
                     continue;
                 }
 
-                if (foldToEnglishChars) {
-                    // Fold non-decomposable Latin letters and common typographic ligatures;
-                    // combining diacritical marks from Form D and any other non-ASCII chars are dropped.
-                    switch (c) {
-                        case '\u00DF': // ß
-                        case '\u1E9E': // ẞ
-                            Emit(outBuf, ref outLen, ref pendingSpace, "ss");
-                            break;
-                        case '\u00C6': // Æ
-                        case '\u00E6': // æ
-                            Emit(outBuf, ref outLen, ref pendingSpace, "ae");
-                            break;
-                        case '\u0152': // Œ
-                        case '\u0153': // œ
-                            Emit(outBuf, ref outLen, ref pendingSpace, "oe");
-                            break;
-                        case '\u00D8': // Ø
-                        case '\u00F8': // ø
-                            Emit(outBuf, ref outLen, ref pendingSpace, 'o');
-                            break;
-                        case '\u0141': // Ł
-                        case '\u0142': // ł
-                            Emit(outBuf, ref outLen, ref pendingSpace, 'l');
-                            break;
-                        case '\u0110': // Đ
-                        case '\u0111': // đ
-                        case '\u00D0': // Ð
-                        case '\u00F0': // ð
-                            Emit(outBuf, ref outLen, ref pendingSpace, 'd');
-                            break;
-                        case '\u00DE': // Þ
-                        case '\u00FE': // þ
-                            Emit(outBuf, ref outLen, ref pendingSpace, "th");
-                            break;
-                        case '\u0131': // ı (Turkish dotless i)
-                            Emit(outBuf, ref outLen, ref pendingSpace, 'i');
-                            break;
-                        case '\u0126': // Ħ
-                        case '\u0127': // ħ
-                            Emit(outBuf, ref outLen, ref pendingSpace, 'h');
-                            break;
-                        case '\u0166': // Ŧ
-                        case '\u0167': // ŧ
-                            Emit(outBuf, ref outLen, ref pendingSpace, 't');
-                            break;
-                        case '\uFB00': // ﬀ
-                            Emit(outBuf, ref outLen, ref pendingSpace, "ff");
-                            break;
-                        case '\uFB01': // ﬁ
-                            Emit(outBuf, ref outLen, ref pendingSpace, "fi");
-                            break;
-                        case '\uFB02': // ﬂ
-                            Emit(outBuf, ref outLen, ref pendingSpace, "fl");
-                            break;
-                        case '\uFB03': // ﬃ
-                            Emit(outBuf, ref outLen, ref pendingSpace, "ffi");
-                            break;
-                        case '\uFB04': // ﬄ
-                            Emit(outBuf, ref outLen, ref pendingSpace, "ffl");
-                            break;
-                        case '\uFB05': // ﬅ
-                        case '\uFB06': // ﬆ
-                            Emit(outBuf, ref outLen, ref pendingSpace, "st");
-                            break;
+                // Any other char is written after room for a pending space. NormalizeNonAsciiChar takes no locals by
+                // ref, which would keep outLen and pendingSpace out of registers for the whole loop.
+                int at = pendingSpace ? outLen + 1 : outLen;
+                int written = NormalizeNonAsciiChar(source, i, outBuf.Slice(at));
+                if (written > 0) {
+                    if (pendingSpace) {
+                        outBuf[outLen] = ' ';
+                        pendingSpace = false;
                     }
-                    // Any other non-ASCII char (non-Latin letters, smart quotes, format chars, emoji) is deleted
-                } else {
-                    // Preserve all Unicode letters (already lowercased and NFC-normalized in PrepareUnicodeString)
-                    if (char.IsLetter(c)) {
-                        Emit(outBuf, ref outLen, ref pendingSpace, c);
-                    } else if (char.IsHighSurrogate(c) && i + 1 < srcLen && char.IsLowSurrogate(source[i + 1])) {
-                        char low = source[i + 1];
-                        if (IsSurrogatePairLetter(c, low)) {
-                            Emit(outBuf, ref outLen, ref pendingSpace, c);
-                            Emit(outBuf, ref outLen, ref pendingSpace, low);
-                        }
-                        i++;
-                    } else if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark && outLen > 0 && !pendingSpace) {
-                        // Preserve combining marks that remain attached to a base letter after Form C (e.g. non-precomposable sequences)
-                        Emit(outBuf, ref outLen, ref pendingSpace, c);
-                    }
+                    outLen = at + written;
+                    wroteNonAscii = true;
                 }
             }
-
+            if (wroteNonAscii && NeedsRecompose(outBuf.Slice(0, outLen))) outLen = Recompose(outBuf, outLen);
             return outLen;
+        }
+
+        // Writes the normalized form of the non-ASCII char at source[i] (one not handled in NormalizeMixed) to dest
+        // and returns the number of chars written (0 if it is deleted). Combining marks are kept only as IsKeptMark
+        // says. Any other code point (or surrogate pair) is handled by its Unicode category: kept letters and
+        // digits are lowercased, and punctuation, symbols (including emoji), format and private-use chars, and
+        // other numbers (such as superscripts and fractions) are deleted.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int NormalizeNonAsciiChar(ReadOnlySpan<char> source, int i, Span<char> dest) {
+            char c = source[i];
+            // Combining diacritical marks, the accents Form D splits off Latin, Greek, and Cyrillic letters
+            if (c >= '\u0300' && c <= '\u036F') {
+                if (!IsKeptMark(source, i)) return 0;
+                dest[0] = c;
+                return 1;
+            }
+
+            // The second half of a surrogate pair was written with the first half (Decompose replaced any
+            // unpaired surrogate)
+            if (char.IsLowSurrogate(c)) return 0;
+            Rune.DecodeFromUtf16(source.Slice(i), out Rune rune, out _);
+            UnicodeCategory category = Rune.GetUnicodeCategory(rune);
+            if (IsKeptLetter(category, rune)) {
+                rune = Rune.ToLowerInvariant(rune);
+                // Greek final sigma folds to sigma, so "ΝΙΚΟΣ" and "Νίκος" give the same word
+                if (rune.Value == '\u03C2') rune = new Rune('\u03C3');
+                return rune.EncodeToUtf16(dest);
+            }
+            return IsMark(category) && IsKeptMark(source, i) ? rune.EncodeToUtf16(dest) : 0;
+        }
+
+        // True for the code points NormalizeString keeps: letters (except IsDeletedModifierLetter), non-ASCII
+        // digits (kept as is, whatever digitHandling is), and unassigned code points (kept so a letter assigned by
+        // a later Unicode version gives the same output) other than the permanent noncharacters (U+FDD0..U+FDEF
+        // and the last two code points of each plane, such as U+FFFE), which can never become letters.
+        private static bool IsKeptLetter(UnicodeCategory category, Rune rune) => category switch {
+            UnicodeCategory.UppercaseLetter or UnicodeCategory.LowercaseLetter or UnicodeCategory.TitlecaseLetter
+                or UnicodeCategory.OtherLetter or UnicodeCategory.DecimalDigitNumber => true,
+            UnicodeCategory.OtherNotAssigned =>
+                (rune.Value & 0xFFFE) != 0xFFFE && !(rune.Value >= 0xFDD0 && rune.Value <= 0xFDEF),
+            UnicodeCategory.ModifierLetter => !IsDeletedModifierLetter(rune.Value),
+            _ => false,
+        };
+
+        private static bool IsMark(UnicodeCategory category) {
+            return category is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark
+                or UnicodeCategory.EnclosingMark;
+        }
+
+        // True if the combining mark at source[i] is kept: its base (the nearest earlier code point that isn't a
+        // mark) is a kept letter of a script whose marks are part of the letter (such as Devanagari vowel signs or
+        // Japanese voicing marks). Marks on Latin, Greek, Cyrillic, Armenian, Hebrew, and Arabic letters (see DropsMarks),
+        // and marks without a kept base, are dropped.
+        private static bool IsKeptMark(ReadOnlySpan<char> source, int i) {
+            ReadOnlySpan<char> before = source.Slice(0, i);
+            while (Rune.DecodeLastFromUtf16(before, out Rune rune, out int consumed) == OperationStatus.Done) {
+                char c = before[before.Length - consumed];
+                // Fast exit for accented ASCII and other Latin letters, whose marks are dropped
+                if (c < '\u0300') return false;
+                UnicodeCategory category = Rune.GetUnicodeCategory(rune);
+                if (!IsMark(category)) {
+                    return IsKeptLetter(category, rune) && !DropsMarks(c) && !(c >= '\uFF01' && c <= '\uFF5E');
+                }
+                before = before.Slice(0, before.Length - consumed);
+            }
+            return false;
         }
 
         // Normalizes one ASCII char via the DigitHandling mode's AsciiMaps table: emits the mapped char,
@@ -529,7 +579,7 @@ namespace SoftWx.Match {
             // else mapped == 0 (', ", `, !, DEL, and digits removed by digitHandling): deleted with no space
         }
 
-        // NormalizeCore output: writes any pending word-separating space, then the character(s).
+        // NormalizeCore output: writes any pending word-separating space, then the character.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void Emit(Span<char> outBuf, ref int outLen, ref bool pendingSpace, char c) {
             if (pendingSpace) {
@@ -539,13 +589,51 @@ namespace SoftWx.Match {
             outBuf[outLen++] = c;
         }
 
+        // ASCII spelling of a Latin letter that Form D doesn't decompose, or of a typographic ligature;
+        // null for any other char.
+        private static string? FoldLatin(char c) => c switch {
+            '\u00DF' or '\u1E9E' => "ss", // ß ẞ
+            '\u00C6' or '\u00E6' => "ae", // Æ æ
+            '\u0152' or '\u0153' => "oe", // Œ œ
+            '\u00D8' or '\u00F8' => "o", // Ø ø
+            '\u0141' or '\u0142' => "l", // Ł ł
+            '\u0110' or '\u0111' or '\u00D0' or '\u00F0' => "d", // Đ đ Ð ð
+            '\u00DE' or '\u00FE' => "th", // Þ þ
+            '\u0131' => "i", // ı (Turkish dotless i)
+            '\u0126' or '\u0127' => "h", // Ħ ħ
+            '\u0166' or '\u0167' => "t", // Ŧ ŧ
+            '\uFB00' => "ff", // ﬀ
+            '\uFB01' => "fi", // ﬁ
+            '\uFB02' => "fl", // ﬂ
+            '\uFB03' => "ffi", // ﬃ
+            '\uFB04' => "ffl", // ﬄ
+            '\uFB05' or '\uFB06' => "st", // ﬅ ﬆ
+            _ => null,
+        };
+
+        // Modifier letters deleted like apostrophes: the Spacing Modifier Letters block (such as ʼ, ʻ, ʿ and ʾ,
+        // used for apostrophes, the Hawaiian ʻokina, and Arabic ayn and hamza in transliterations) and the
+        // Arabic tatweel, which only stretches a word.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void Emit(Span<char> outBuf, ref int outLen, ref bool pendingSpace, ReadOnlySpan<char> chars) {
-            if (pendingSpace) {
-                outBuf[outLen++] = ' ';
-                pendingSpace = false;
-            }
-            Append(outBuf, ref outLen, chars);
+        private static bool IsDeletedModifierLetter(int value) {
+            return (value >= 0x02B0 && value <= 0x02FF) || value == 0x0640;
+        }
+
+        // True for letters of the Latin, Greek, Cyrillic, Armenian, Hebrew and Arabic scripts, whose combining
+        // marks (accents, and optional vowel and hamza marks) are dropped. Marks on letters of other scripts are
+        // kept. Fixed code point ranges keep this independent of the runtime's Unicode version.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool DropsMarks(char c) {
+            return c < '\u0700' // Latin, IPA, Greek, Cyrillic, Armenian, Hebrew, Arabic
+                || (c >= '\u0750' && c < '\u0780') // Arabic Supplement
+                || (c >= '\u0870' && c < '\u0900') // Arabic Extended-B and -A
+                || (c >= '\u1C80' && c < '\u1C90') // Cyrillic Extended-C
+                || (c >= '\u1D00' && c < '\u2000') // Phonetic Extensions, Latin Extended Additional, Greek Extended
+                || (c >= '\u2C60' && c < '\u2C80') // Latin Extended-C
+                || (c >= '\uA640' && c < '\uA6A0') // Cyrillic Extended-B
+                || (c >= '\uA720' && c < '\uA800') // Latin Extended-D
+                || (c >= '\uAB30' && c < '\uAB70') // Latin Extended-E
+                || (c >= '\uFB00' && c < '\uFF00'); // Latin ligatures, Hebrew and Arabic presentation forms
         }
 
         // Per-DigitHandling 128-byte ASCII lookup tables:
@@ -588,23 +676,34 @@ namespace SoftWx.Match {
         }
 
         // Non-ASCII chars that separate words (Unicode whitespace, dashes, bullets, guillemets, inverted
-        // punctuation); NormalizeCore turns them into a single space like ASCII delimiters.
+        // punctuation, and common separators of other major scripts); NormalizeCore turns them into a single
+        // space like ASCII delimiters.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool IsUnicodeSpaceDelimiter(char c) {
             if (char.IsWhiteSpace(c)) return true;
             // Unicode hyphens/dashes (U+2010..U+2015, U+2212) and common separators
             if (c >= '\u2010' && c <= '\u2015') return true;
+            // One-dot leader, two-dot leader, and ellipsis (U+2024..U+2026), like ASCII "..."
+            if (c >= '\u2024' && c <= '\u2026') return true;
             return c == '\u2212' // − minus sign
                 || c == '\u00B7' // · middle dot
                 || c == '\u2022' // • bullet
                 || c == '\u00AB' // « left guillemet
                 || c == '\u00BB' // » right guillemet
                 || c == '\u00A1' // ¡ inverted exclamation
-                || c == '\u00BF'; // ¿ inverted question
+                || c == '\u00BF' // ¿ inverted question
+                || c == '\u05BE' // ־ Hebrew maqaf (hyphen)
+                || c == '\u060C' // ، Arabic comma
+                || c == '\u061B' // ؛ Arabic semicolon
+                || c == '\u061F' // ؟ Arabic question mark
+                || c == '\u06D4' // ۔ Arabic full stop (Urdu)
+                || c == '\u0964' || c == '\u0965' // । ॥ danda and double danda (Hindi, Bengali, Punjabi, ...)
+                || (c >= '\u1361' && c <= '\u1366') // ፡ ። ፣ ፤ ፥ ፦ Ethiopic wordspace and punctuation (Amharic)
+                || c == '\u3001' || c == '\u3002' // 、 。 ideographic comma and full stop
+                || (c >= '\u3008' && c <= '\u3011') // 〈 〉 《 》 「 」 『 』 【 】 CJK brackets
+                || c == '\u30FB' // ・ katakana middle dot (separates the parts of foreign names in Japanese)
+                || (c >= '\uFF61' && c <= '\uFF65'); // ｡ ｢ ｣ ､ ･ halfwidth CJK punctuation
         }
-
-        // Rune.IsLetter covers the Lu, Ll, Lt, Lm and Lo categories, without allocating.
-        private static bool IsSurrogatePairLetter(char high, char low) => Rune.IsLetter(new Rune(high, low));
 
         // Scratch size for StandardizeCore output. Fastest growth is +2 chars per >=7-char token
         // ("abdihaq" -> "abdul haq"), so output never exceeds 1.5x + 4; don't tighten this without

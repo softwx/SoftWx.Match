@@ -196,7 +196,7 @@ assumpcao	asumpkao
 astakhov	astakev
 astalli	astely
 astalus	astalus
-asurbyovlar	asurbiovler
+asurbəyovlar	asurbəiovler
 atac	atak
 atanas	atanus
 atanaseu	atanaseu
@@ -2121,7 +2121,6 @@ minnema	minema
 minzolini	minsoleny
 mion	mion
 mirca	mirka
-mirov	mirev
 mirvish	mirvish
 mirzakhanyan	mirsakanien
 mitchell	mitchel
@@ -2261,7 +2260,6 @@ nowaski	nouasky
 nowatzki	nouatsky
 nowocinski	nowosinsky
 nozzoli	nosely
-nsimi	nsimy
 ntep	ntep
 nugent	nugent
 nuin	nuin
@@ -2273,6 +2271,7 @@ nygard	nigard
 nyro	niro
 nyssens	nisens
 nytoft	nitoft
+nəsimi	nəsimy
 o	o
 oblat	oblet
 obogeanu	obogeanu
@@ -2553,7 +2552,6 @@ rautkari	rautkery
 rawlence	raulense
 razescu	rasesku
 razmus	rasmus
-rblinski	rblinsky
 rebhandl	rebandl
 rechka	rechka
 redstar	redster
@@ -3470,3 +3468,5 @@ zwawiak	suauiak
 zwerin	sueren
 zwygart	suigart
 zyska	siska
+əmirov	əmirev
+ərəblinski	ərəblinsky

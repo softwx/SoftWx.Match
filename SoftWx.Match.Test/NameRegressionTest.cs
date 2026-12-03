@@ -99,11 +99,11 @@ namespace SoftWx.Match.Test {
         }
 
         private static string Standardize(string name, bool isFamilyName, Report report) {
-            string normalized = name.NormalizeString(true, DigitHandling.CommonTypos)!;
+            string normalized = name.NormalizeString(DigitHandling.CommonTypos)!;
             string result = normalized.StandardizeName(isFamilyName)!;
-            CheckSpan(report, "NormalizeString", name, normalized, name.AsSpan().NormalizeString(true, DigitHandling.CommonTypos));
+            CheckSpan(report, "NormalizeString", name, normalized, name.AsSpan().NormalizeString(DigitHandling.CommonTypos));
             CheckTry(report, "TryNormalizeString", name, normalized,
-                (ReadOnlySpan<char> s, Span<char> d, out int w) => Transform.TryNormalizeString(s, d, out w, true, DigitHandling.CommonTypos));
+                (ReadOnlySpan<char> s, Span<char> d, out int w) => Transform.TryNormalizeString(s, d, out w, DigitHandling.CommonTypos));
             CheckSpan(report, "StandardizeName", normalized, result, normalized.AsSpan().StandardizeName(isFamilyName));
             CheckTry(report, "TryStandardizeName", normalized, result,
                 (ReadOnlySpan<char> s, Span<char> d, out int w) => Transform.TryStandardizeName(s, d, out w, isFamilyName));

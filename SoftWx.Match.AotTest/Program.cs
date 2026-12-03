@@ -72,12 +72,14 @@ namespace SoftWx.Match.AotTest {
             string longSimplifiedWord = "sch" + new string('b', 300) + "eigh";
             AssertEqualString("shby", longSimplifiedWord.SimplifiedWord(), "Transform.SimplifiedWord oversized");
 
-            // Transform.NormalizeString (ASCII, Unicode FormD/FormC, DigitHandling, span, TryNormalizeString, oversized)
+            // Transform.NormalizeString (ASCII, Unicode FormD, DigitHandling, span, TryNormalizeString, oversized)
             AssertEqualString("jose obrien munoz", Transform.NormalizeString("  José O'Brien-Muñoz  "), "Transform.NormalizeString Unicode");
             AssertEqualString("weiss lukasz soren", "Weiß; Łukasz^Søren".NormalizeString(), "Transform.NormalizeString non-decomposable");
             AssertEqualString("123 oak st apt 4b", "123 Oak St., Apt #4B".NormalizeString(), "Transform.NormalizeString Keep digits");
             AssertEqualString("john lopez", "J0hn 10pez 99".NormalizeString(digitHandling: DigitHandling.CommonTypos), "Transform.NormalizeString CommonTypos");
-            AssertEqualString("josé muñoz", "Jose\u0301 Mun\u0303oz".NormalizeString(foldToEnglishChars: false), "Transform.NormalizeString preserve Unicode");
+            AssertEqualString("jose munoz", "Jose\u0301 Mun\u0303oz".NormalizeString(), "Transform.NormalizeString decomposed accents");
+            AssertEqualString("\u0438\u0432\u0430\u043d \u043f\u0435\u0442\u0440\u043e\u0432 \u03bd\u03b9\u03ba\u03bf\u03c3 \uae40\ubbfc\uc900 ab",
+                "\u0418\u0432\u0430\u043d-\u041f\u0435\u0442\u0440\u043e\u0432 \u039d\u03af\u03ba\u03bf\u03c2 \uae40\ubbfc\uc900 a\uD800b".NormalizeString(), "Transform.NormalizeString other scripts");
             AssertEqualString(null, Transform.NormalizeString((string?)null), "Transform.NormalizeString null");
             AssertEqualString(string.Empty, Transform.NormalizeString(string.Empty), "Transform.NormalizeString empty");
             Span<char> normBuf = stackalloc char[64];

@@ -9,7 +9,10 @@ C# library to support text and person name fuzzy matching, targeting `.NET 8` an
 > **Breaking changes in v4.0.0**
 > - **Requires .NET 8 or later.** `netstandard2.0` (including .NET Framework) is no longer supported; v3.3.0 remains available for those targets.
 > - **`null` is now treated exactly like `""`** in all `Levenshtein` and `DamerauOSA` distance and similarity methods. For example, `Similarity(null, "")` now returns 1 (previously 0). `Transform` methods still return `null` for `null` input.
-> - **`SimplifiedWord` writes the hard c sound as `k`** instead of `c`, so stored simplified keys must be regenerated. The new `Transform.OutputVersion` tells you when `Transform` output changes.
+> - **`SimplifiedWord` writes the hard c sound as `k`** instead of `c`, so stored `SimplifiedWord` values must be regenerated.
+> - **`NormalizeString` keeps the letters of non-Latin scripts** (such as Cyrillic, Greek, Arabic, and Chinese) instead of deleting them, and its `foldToEnglishChars` parameter was removed, so code that calls it must be recompiled and stored normalized values that contain such letters must be regenerated.
+>
+> The new `Transform.OutputVersion` tells you when `Transform` output changes.
 >
 > See the [Release Notes](#release-notes) for details. If you are upgrading from v3.2.0, v3.3.0 also changed some `StandardizeName` results.
 
@@ -134,15 +137,16 @@ Static and extension methods on `Transform` prepare and simplify strings and wor
 
 For person names, a typical pipeline runs `NormalizeString` on the raw text (with digit handling suited to names, such as `DigitHandling.CommonTypos`), then `StandardizeName` on each normalized name field, then `SimplifiedWord` on each resulting word. The simplified words can serve as blocking (bucket) keys, or as inputs to `DamerauOSA` and `Similarity` comparisons. See [Background](#background) for how these transforms were used in practice.
 
-`Transform` output can change between major versions as the rules improve. `Transform.OutputVersion` is the major version in which any `Transform` output last changed (currently `4`), so if you store keys built from `Transform` output, store `OutputVersion` with them and rebuild the keys when it changes. `NormalizeString` results for non-ASCII text also depend on the .NET runtime's Unicode data, so they can change with the runtime version too.
+`Transform` output can change between major versions as the rules improve. `Transform.OutputVersion` is the major version in which any `Transform` output last changed (currently `4`), so if you store values built from `Transform` output, store the `OutputVersion` used to produce them: when you move to a new major version with a different `OutputVersion`, you must rebuild those stored values.
 
 ### NormalizeString
 
-Normalizes strings — useful broadly across general text, addresses, and person names, and as preprocessing before `SimplifiedWord`, `Levenshtein`, or `DamerauOSA`.
+Normalizes text such as person names and addresses into lowercase words, as preprocessing before `StandardizeName`, `SimplifiedWord`, `Levenshtein`, or `DamerauOSA`.
 
-- **`foldToEnglishChars`** (default `true`): strips diacritics (Unicode Form D) and folds non-decomposable Latin letters (`ß→ss`, `æ→ae`, `œ→oe`, `ø→o`, `ł→l`, `đ/ð→d`, `þ→th`, `ı→i`) and typographic ligatures to ASCII `a`–`z` (dropping non-Latin letters). When `false`, preserves all NFC-normalized, invariantly lowercased Unicode letters.
-- **`digitHandling`** (default `DigitHandling.Keep`): controls ASCII digits `0`–`9` (`Keep`, `Remove`, `CommonTypos` [`0→o`, `1→l`, remove others], or `AllToLetters` [`0→o, 1→l, 2→z, 3→e, 4→a, 5→s, 6→g, 7→t, 8→b, 9→g`]).
-- **Punctuation & whitespace:** whitespace, control characters, and word-separating punctuation (`.`, `-`, `–`, `—`, `/`, `\`, `;`, `|`, `^`, `,`, brackets, etc.) collapse to a single ASCII space; apostrophes, quotation marks, and remaining non-letter characters are deleted without inserting a space (`"O'Brien"` → `"obrien"`); leading and trailing spaces are trimmed.
+- **Latin letters:** lowercases, strips diacritics (Unicode Form D), and folds non-decomposable Latin letters (`ß→ss`, `æ→ae`, `œ→oe`, `ø→o`, `ł→l`, `đ/ð→d`, `þ→th`, `ı→i`) and typographic ligatures to ASCII `a`–`z`. Other Latin letters (such as `ɓ`) are kept.
+- **Other scripts:** letters and digits of every other script (such as Cyrillic, Greek, Arabic, Devanagari, or Chinese) are kept and lowercased. Combining marks (such as accents and optional vowel marks) are stripped from Greek, Cyrillic, Armenian, Hebrew, and Arabic letters (`"Νίκος"` → `"νικοσ"`, with final sigma as `σ`); marks that are part of letters in other scripts are kept, in composed form (Unicode Form C).
+- **`digitHandling`** (default `DigitHandling.Keep`): controls ASCII digits `0`–`9` (`Keep`, `Remove`, `CommonTypos` [`0→o`, `1→l`, remove others], or `AllToLetters` [`0→o, 1→l, 2→z, 3→e, 4→a, 5→s, 6→g, 7→t, 8→b, 9→g`]). Digits of other scripts are always kept unchanged.
+- **Punctuation & whitespace:** whitespace, control characters, ASCII punctuation and symbols (`.`, `-`, `/`, `\`, `;`, `|`, `^`, `,`, `#`, `&`, brackets, etc.), non-ASCII dashes and ellipses (`–`, `—`, `…`), and common separators of other scripts (such as `،`, `।`, `。`, and `・`) collapse to a single ASCII space. Apostrophes, quotation marks, and `!` are deleted without inserting a space (`"O'Brien"` → `"obrien"`), as are non-ASCII symbols (such as `©` and emoji) and remaining non-letter characters. Leading and trailing spaces are trimmed.
 
 ```csharp
 using SoftWx.Match;
@@ -150,12 +154,10 @@ using SoftWx.Match;
 // General / address normalization (keeps digits by default)
 string? norm = "123 Oak St., Apt #4B".NormalizeString();                   // "123 oak st apt 4b"
 norm = "  José O'Brien-Muñoz  ".NormalizeString();                         // "jose obrien munoz"
+norm = "Иван-Петров".NormalizeString();                                    // "иван петров"
 
 // Person-name typo folding for digits (0->o, 1->l, drop others)
 norm = "J0hn 10pez 99".NormalizeString(digitHandling: DigitHandling.CommonTypos); // "john lopez"
-
-// Preserve Unicode letters (NFC + invariant lowercase) for non-English edit distance
-norm = "Jose\u0301 Mun\u0303oz".NormalizeString(foldToEnglishChars: false); // "josé muñoz"
 
 // Zero-allocation span writer (zero heap allocations for ASCII inputs)
 Span<char> normBuf = stackalloc char[64];
@@ -164,9 +166,11 @@ if (Transform.TryNormalizeString("  St. John O'Brien  ".AsSpan(), normBuf, out i
 }
 ```
 
+The `foldToEnglishChars` parameter was removed in v4.0.0. Letters of other scripts are now always kept, as `false` did; to keep Latin accents too, see [Comparing text that keeps accents](#comparing-text-that-keeps-accents) at the end of the Transform section.
+
 ### StandardizeName
 
-Standardizes multi-word and compound person-name prefix variants on pre-normalized lowercase space-separated ASCII text (typically output of `NormalizeString`). Like `SimplifiedWord`, it is primarily intended for person names (tuned for English-language data entry, while also working well for non-English names such as Hispanic and transliterated Arabic names entered by English speakers), though it may be applicable to other domains.
+Standardizes multi-word and compound person-name prefix variants on pre-normalized lowercase space-separated text (typically output of `NormalizeString`); its rules match only ASCII words, so words in other scripts pass through unchanged. Like `SimplifiedWord`, it is primarily intended for person names (tuned for English-language data entry, while also working well for non-English names such as Hispanic and transliterated Arabic names entered by English speakers), though it may be applicable to other domains.
 
 - **Arabic theophoric `abd` prefixes:** consolidates separated and concatenated variants (`"abd al rahman"`, `"abdelrahman"`, `"abdurrahman"`, `"abdirahman"`) into canonical `"abdul <name>"` so the distinctive second name stands on its own, while keeping the `abdullah` family as a single word and leaving non-theophoric names (`"abdiel"`, `"abdias"`) untouched.
 - **Unambiguous multi-word particles:** joins `"van der"`, `"van den"`, `"van de"`, `"von der"`, `"de la"`, `"de los"`, `"de las"`, `"mc"`, and `"st"` to the following word (`"van der pool"` → `"vanderpool"`, `"de la cruz"` → `"delacruz"`, `"mc donald"` → `"mcdonald"`).
@@ -195,7 +199,7 @@ if (Transform.TryStandardizeName("abdelaziz".AsSpan(), stdBuf, out int sLen)) {
 
 ### SimplifiedWord
 
-Produces a high-precision, pseudo-phonetic simplified form of a single pre-normalized lowercase ASCII word (`a`–`z`) to collapse spelling variants into cohesive buckets while keeping distinct words separate (e.g., `"ashley"` and `"ashleigh"` both become `"ashly"`, `"schneider"` and `"schnider"` both become `"shnider"`, while `"carl"` and `"carol"` stay distinct as `"karl"` and `"karel"`). It is primarily intended for person names, though it may be applicable to other domains. The rules are tuned for English-language data entry, while also working well for non-English names (such as Hispanic and transliterated Arabic names) in the context of English-speaker data entry.
+Produces a high-precision, pseudo-phonetic simplified form of a single pre-normalized lowercase word to collapse spelling variants into cohesive buckets while keeping distinct words separate (e.g., `"ashley"` and `"ashleigh"` both become `"ashly"`, `"schneider"` and `"schnider"` both become `"shnider"`, while `"carl"` and `"carol"` stay distinct as `"karl"` and `"karel"`). It is primarily intended for person names, though it may be applicable to other domains. The rules are tuned for English-language data entry, while also working well for non-English names (such as Hispanic and transliterated Arabic names) in the context of English-speaker data entry. Its rules are for ASCII letters (`a`–`z`); words in other scripts pass through unchanged, except that repeated characters are collapsed to one.
 
 ```csharp
 using SoftWx.Match;
@@ -220,6 +224,37 @@ Years ago, I developed a complete person-matching algorithm for lookup and recor
 
 This library includes the normalization, standardization, and word simplification transforms. The ordered bigrams, phonetic algorithm, and bucket grouping mechanism (including nickname and translated-name linking) are not part of it, though I may add some of those parts in the future.
 
+### Comparing text that keeps accents
+
+Before v4.0.0, `NormalizeString` took a `foldToEnglishChars` parameter. Passing `false` kept every letter as it was, lowercased and in Unicode Form C. `NormalizeString` now always keeps the letters of non-Latin scripts, so for most text the default does what `false` did. The difference is accents: Latin letters are always folded to ASCII (`"é"` → `"e"`), and combining marks (such as accents and optional vowel marks) are stripped from Greek, Cyrillic, Armenian, Hebrew, and Arabic letters.
+
+How to prepare strings before calling the `Distance` and `Similarity` methods is the caller's decision and responsibility: those methods compare exactly the characters they're given. `NormalizeString`, although primarily intended for use in combination with the other `Transform` methods, may also be useful for removing differences considered to be noise before calling the `Distance` and `Similarity` methods. If you need accents kept, the function below is an example of preparation that does nearly what `foldToEnglishChars: false` did. It differs only for characters that are rare in names: non-ASCII symbols, format characters (such as soft hyphens and zero-width characters), private-use and unassigned characters, and digits other than `0`–`9` become a space here, where the old option deleted them. Its output works with `Distance` and `Similarity`, but not with `StandardizeName` or `SimplifiedWord`, whose rules expect Latin letters folded to ASCII.
+
+```csharp
+using System.Text;
+using System.Text.RegularExpressions;
+using SoftWx.Match;
+
+static string NormalizeForComparison(string text) {
+    // Combine each letter and its accent marks into one character where possible (Unicode Form C),
+    // so a decomposed "e" + accent and a precomposed "é" compare as equal
+    text = text.Normalize(NormalizationForm.FormC);
+    // Normalize case differences to all lowercase
+    text = text.ToLowerInvariant();
+    // Delete apostrophes and quotation marks, including typographic ones, and "!", without leaving a space,
+    // so "O'Brien" and "O’Brien" both become "obrien"
+    text = Regex.Replace(text, "['\"`´‘’“”!]", "");
+    // Replace each run of characters other than letters, accent marks, and digits 0-9 with a single space
+    text = Regex.Replace(text, @"[^\p{L}\p{M}0-9]+", " ");
+    // Remove leading and trailing spaces
+    return text.Trim();
+}
+
+string a = NormalizeForComparison("  José O’Brien-Muñoz  ");   // "josé obrien muñoz"
+string b = NormalizeForComparison("JOSÉ O'BRIEN MUÑOZ");        // "josé obrien muñoz"
+double similarity = Similarity.DamerauOSA(a, b);                 // 1
+```
+
 ## Benchmarks
 
 Benchmarks use [BenchmarkDotNet](https://benchmarkdotnet.org/) and can be run with:
@@ -231,13 +266,16 @@ dotnet run --project SoftWx.Match.Benchmark -c Release
 ## Release Notes
 
 **v4.0.0**
-- **Breaking:** Dropped the `netstandard2.0` target (including .NET Framework support); the library now targets `.NET 8` and `.NET 10`. Use v3.3.0 for older targets.
+- **Breaking:** Dropped the `netstandard2.0` target (including .NET Framework support); the library now targets `.NET 8` and `.NET 10`. Use v3.3.0 for older targets
 - **Breaking:** `null` is now treated exactly like `""` in every `Levenshtein` and `DamerauOSA` `Distance` and `Similarity` overload (instance, static, and extension methods), matching the `ReadOnlySpan<char>` overloads. The only results that change are comparisons of `null` with `""`:
   - `Similarity(null, "")` returns 1 (previously 0)
   - `Similarity(null, "", minSimilarity)` returns 1 (previously 0 when `minSimilarity` is 0, otherwise -1)
   - `Distance(null, "", maxDistance)` with a negative `maxDistance` returns 0 (previously -1)
 - **Breaking:** `SimplifiedWord` writes the hard c sound as `k` instead of `c`: `"carl"` gives `"karl"` and `"jacqueline"` gives `"jakeline"`. Buckets keep the same members, except that a k sound spelled before `ch` with a letter other than c is kept (`"akchurin"` gives `"akchuren"`, previously `"achuren"`). Regenerate any stored `SimplifiedWord` values
-- Added `Transform.OutputVersion`, the major version in which `Transform` output last changed, to store with keys built from `Transform` output so you know when to rebuild them
+- **Breaking:** `NormalizeString` keeps the letters and digits of non-Latin scripts (such as Cyrillic, Greek, Arabic, Devanagari, and Chinese) instead of deleting them, so names written in those scripts no longer normalize to `""` and match each other. Latin letters are still folded to ASCII, and Latin letters with no ASCII fold (such as `ɓ`) are now kept instead of deleted. Combining marks (such as accents and optional vowel marks) are stripped from Greek, Cyrillic, Armenian, Hebrew, and Arabic letters, and common separators of other major scripts (such as `،`, `।`, `。`, and `・`) and the ellipsis `…` become spaces. Regenerate stored values built from text containing such characters
+- **Breaking:** Removed the `foldToEnglishChars` parameter from `NormalizeString` and `TryNormalizeString`. Code that calls these methods must be recompiled, and calls that pass the argument must drop it. The default now keeps other scripts as `false` did; to keep Latin accents too, see [Comparing text that keeps accents](#comparing-text-that-keeps-accents)
+- Fixed `NormalizeString` and `TryNormalizeString` throwing `ArgumentException` for input containing an unpaired surrogate (malformed UTF-16) or U+FFFE (a byte-swapped byte order mark); these are now deleted
+- Added `Transform.OutputVersion`, the major version in which `Transform` output last changed, to store with values built from `Transform` output so you know when to rebuild them
 - Faster (measured against v3.3.0 on `.NET 10`): `StandardizeName` is ~35–45% faster, `NormalizeString` on ASCII input is ~15–35% faster, and `SimplifiedWord` is ~10% faster. Also code simplifications across `DamerauOSA`, `Levenshtein`, and `Transform`
 
 **v3.3.0**

@@ -15,13 +15,14 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace SoftWx.Match.Test {
     // Detects any change in Transform output over fixed, exhaustive generated inputs:
-    // - NormalizeString: every UTF-16 char except surrogates, in all 8 option combinations
+    // - NormalizeString: every UTF-16 char except surrogates and the few in NewerThanNet8 (plus a few
+    //   surrogate cases), in every DigitHandling mode
     // - SimplifiedWord: every a-z word of 1 to 4 letters
     // - StandardizeName, in both modes: every string of a-z and space of 1 to 3 chars, and every 1 to 3 word
     //   combination of a list of particles, abd forms, and ordinary words
-    // Each section's input<TAB>output lines are hashed (SHA-256) and compared with the hashes recorded for
-    // the current runtime in TransformOutputHashes.net<major>.txt. Most inputs are nonsense; the point is
-    // complete coverage of everything short, which real-name tests (NameRegressionTest) can't give.
+    // Each section's input<TAB>output lines are hashed (SHA-256) and compared with the hashes recorded in
+    // TransformOutputHashes.txt. Most inputs are nonsense; the point is complete coverage of everything
+    // short, which real-name tests (NameRegressionTest) can't give.
     //
     // When a section's hash matches, its outputs are saved once, gzipped, to the git-ignored
     // TransformOutputs folder. When a hash later doesn't match, the saved outputs of the recorded hash
@@ -30,17 +31,27 @@ namespace SoftWx.Match.Test {
     [TestClass]
     public class TransformOutputHashTest {
         private const string AcceptVariable = "SOFTWX_TRANSFORM_ACCEPT";
+        private const string HashFileName = "TransformOutputHashes.txt";
         private const string OutputsFolderName = "TransformOutputs";
         private const string VersionHeader = "# Transform.OutputVersion ";
         private const int ExamplesPerSection = 10;
 
+        // BMP code points unassigned in .NET 8's Unicode data and assigned as marks or symbols by .NET 10's.
+        // NormalizeString keeps unassigned code points (so a newly assigned letter gives the same output on every
+        // runtime) but deletes symbols, so these differ by runtime and are skipped. If a newer runtime makes this
+        // test fail on code points newly assigned as non-letters, add them here.
+        private static readonly HashSet<char> NewerThanNet8 = [
+            '\u0897', // Arabic pepet
+            '\u1B4E', '\u1B4F', '\u1B7F', // Balinese punctuation
+            '\u2427', '\u2428', '\u2429', // control pictures
+            '\u2FFC', '\u2FFD', '\u2FFE', '\u2FFF', // ideographic description characters
+            '\u31E4', '\u31E5', '\u31EF', // CJK strokes
+        ];
+
         [TestMethod]
         public void TransformOutputShouldMatchRecordedHashes() {
             string projectFolder = TestHelper.FindTestProjectFolder();
-            // One hash file per runtime, because NormalizeString with foldToEnglishChars: false keeps letters, and
-            // which chars are letters depends on the runtime's Unicode version (.NET 10 knows chars .NET 8 doesn't)
-            string hashFileName = $"TransformOutputHashes.net{Environment.Version.Major}.txt";
-            string hashPath = Path.Combine(projectFolder, hashFileName);
+            string hashPath = Path.Combine(projectFolder, HashFileName);
             string outputsFolder = Path.Combine(projectFolder, OutputsFolderName);
             bool accept = Environment.GetEnvironmentVariable(AcceptVariable) == "1";
             int? recordedVersion = null;
@@ -54,7 +65,7 @@ namespace SoftWx.Match.Test {
                 current[section] = hash;
                 string? expected = null;
                 if (recorded != null && !recorded.TryGetValue(section, out expected)) {
-                    failures.Add($"{section}: not in {hashFileName}");
+                    failures.Add($"{section}: not in {HashFileName}");
                 } else if (expected != null && expected != hash) {
                     failures.Add(DescribeChange(section, lines, Path.Combine(outputsFolder, expected + ".txt.gz"), report));
                 }
@@ -77,17 +88,19 @@ namespace SoftWx.Match.Test {
 
         // Generates each section's input<TAB>output lines, in a fixed order.
         private static IEnumerable<(string Section, List<string> Lines)> BuildSections() {
-            foreach (bool fold in new[] { true, false }) {
-                foreach (DigitHandling digits in Enum.GetValues<DigitHandling>()) {
-                    var lines = new List<string>(63_488);
-                    for (int c = 0; c <= char.MaxValue; c++) {
-                        if (char.IsSurrogate((char)c)) continue;
-                        // Letters and a digit around the char, and the char twice, to show how it joins neighbors
-                        string input = "Ab" + (char)c + "9x" + (char)c;
-                        lines.Add(Line(input, () => input.NormalizeString(fold, digits)));
-                    }
-                    yield return ($"NormalizeString foldToEnglishChars={fold} digitHandling={digits}", lines);
+            foreach (DigitHandling digits in Enum.GetValues<DigitHandling>()) {
+                var lines = new List<string>(63_488);
+                for (int c = 0; c <= char.MaxValue; c++) {
+                    if (char.IsSurrogate((char)c) || NewerThanNet8.Contains((char)c)) continue;
+                    // Letters and a digit around the char, and the char twice, to show how it joins neighbors
+                    string input = "Ab" + (char)c + "9x" + (char)c;
+                    lines.Add(Line(input, () => input.NormalizeString(digits)));
                 }
+                // Unpaired surrogates, and pairs for a letter and an emoji outside the BMP
+                foreach (string input in new[] { "Ab\uD800 9x\uDC00", "\uDC00\uD800", "Ab\U00020000 9x\U0001F600" }) {
+                    lines.Add(Line(input, () => input.NormalizeString(digits)));
+                }
+                yield return ($"NormalizeString digitHandling={digits}", lines);
             }
 
             var words = new List<string>();

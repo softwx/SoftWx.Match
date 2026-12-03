@@ -216,7 +216,7 @@ Beschier	beschier
 Bethanne	bethanne
 BettyLou	bettylou
 Beňadik	benadik
-Beŋmali	bemali
+Beŋmali	beŋmali
 Bibian	bibian
 Bichvan	bichvan
 Biezrzad	biezrzad
@@ -1153,7 +1153,7 @@ Manasie	manasie
 Manga	manga
 Mangah	mangah
 Manini	manini
-Maniƶa	mania
+Maniƶa	maniƶa
 Manuel	manuel
 Marble	marble
 Marcolfa	marcolfa
@@ -1333,7 +1333,7 @@ Māǧida	magida
 Měšek	mesek
 Mǎnyíng	manying
 Mǣþhild	maethhild
-Məryəm	mrym
+Məryəm	məryəm
 Mậu	mau
 Mỹ	my
 Naczęwoj	naczewoj
@@ -1573,7 +1573,7 @@ Rûhulloh	ruhulloh
 Rūsiņš	rusins
 Růžena	ruzena
 Rǫgnvaldr	rognvaldr
-Rəhilə	rhil
+Rəhilə	rəhilə
 Sabian	sabian
 Sabry	sabry
 Saihou	saihou
@@ -2185,10 +2185,10 @@ yapi'	yapi
 Žaklina	zaklina
 Žibartas	zibartas
 Žoržs Remī	zorzs remi
-Əbdülkərim	bdulkrim
-Əli	li
-Əziz	ziz
-Ɛmer	mer
+Əbdülkərim	əbdulkərim
+Əli	əli
+Əziz	əziz
+Ɛmer	ɛmer
 Ǎi	ai
 Ǎilíng	ailing
 Ǵorǵi	gorgi

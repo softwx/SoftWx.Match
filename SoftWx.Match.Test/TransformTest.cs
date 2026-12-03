@@ -379,12 +379,10 @@ namespace SoftWx.Match.Test {
 
         [TestMethod]
         public void NormalizeStringShouldReturnSameStringInstanceWhenUnchanged() {
-            string[] unchanged = ["john smith", "123 main st", "obrien", "a"];
+            string[] unchanged = ["john smith", "123 main st", "obrien", "a", "иван петров", "佐々木 太郎"];
             foreach (string text in unchanged) {
                 Assert.AreSame(text, text.NormalizeString(), $"Expected unchanged instance for '{text}'");
             }
-            string unicode = "josé muñoz";
-            Assert.AreSame(unicode, unicode.NormalizeString(foldToEnglishChars: false));
         }
 
         [TestMethod]
@@ -439,26 +437,100 @@ namespace SoftWx.Match.Test {
         [DataRow("İstanbul Dıyarbakır", "istanbul diyarbakir")]
         [DataRow("e\u0301", "e")]
         [DataRow("\uFB01le \uFB02ow \uFB03ce \uFB04e \uFB00", "file flow ffice ffle ff")]
-        [DataRow("Иван John", "john")]
+        [DataRow("Иван John", "иван john")]
         public void NormalizeStringShouldFoldUnicodeToEnglishChars(string input, string expected) {
-            Assert.AreEqual(expected, input.NormalizeString(foldToEnglishChars: true));
+            Assert.AreEqual(expected, input.NormalizeString());
         }
 
         [TestMethod]
-        public void NormalizeStringShouldPreserveUnicodeLettersWhenFoldToEnglishCharsIsFalse() {
-            // Precomposed and decomposed accents normalize to identical NFC form
-            string? precomposed = "José Muñoz".NormalizeString(foldToEnglishChars: false);
-            string? decomposed = "Jose\u0301 Mun\u0303oz".NormalizeString(foldToEnglishChars: false);
-            Assert.AreEqual("josé muñoz", precomposed);
+        public void NormalizeStringShouldFoldAccentsAndKeepOtherScripts() {
+            // Precomposed and decomposed accents fold to the same ASCII letters
+            string? precomposed = "José Muñoz".NormalizeString();
+            string? decomposed = "Jose\u0301 Mun\u0303oz".NormalizeString();
+            Assert.AreEqual("jose munoz", precomposed);
             Assert.AreEqual(precomposed, decomposed);
 
-            // Non-Latin scripts preserved, punctuation and whitespace still normalized
-            Assert.AreEqual("иван петров", "  Иван-Петров  ".NormalizeString(foldToEnglishChars: false));
-            Assert.AreEqual("νίκος", "Νίκος!".NormalizeString(foldToEnglishChars: false));
-            Assert.AreEqual("müller weiß", "Müller; Weiß".NormalizeString(foldToEnglishChars: false));
-            Assert.AreEqual("obrien", "O'Brien".NormalizeString(foldToEnglishChars: false));
-            Assert.AreEqual("josé 42", "José #42".NormalizeString(foldToEnglishChars: false, digitHandling: DigitHandling.Keep));
-            Assert.AreEqual("josé", "José #42".NormalizeString(foldToEnglishChars: false, digitHandling: DigitHandling.Remove));
+            // Letters of other scripts are kept and lowercased; punctuation, whitespace, and digits are still normalized
+            Assert.AreEqual("иван петров", "  Иван-Петров  ".NormalizeString());
+            Assert.AreEqual("νικοσ", "Νίκος!".NormalizeString());
+            Assert.AreEqual("muller weiss", "Müller; Weiß".NormalizeString());
+            Assert.AreEqual("obrien", "O'Brien".NormalizeString());
+            Assert.AreEqual("jose 42", "José #42".NormalizeString(DigitHandling.Keep));
+            Assert.AreEqual("jose", "José #42".NormalizeString(DigitHandling.Remove));
+        }
+
+        [TestMethod]
+        // Greek, Cyrillic, Hebrew, and Arabic marks are dropped; Greek final sigma folds to sigma
+        [DataRow("ΝΙΚΟΣ Νίκος", "νικοσ νικοσ")]
+        [DataRow("Ёлкин Йошкар", "елкин иошкар")]
+        [DataRow("מֹשֶׁה כֹּהֵן", "משה כהן")]
+        [DataRow("أحمد إبراهيم آدم", "احمد ابراهيم ادم")]
+        // Marks of other scripts are kept
+        [DataRow("देवनागरी", "देवनागरी")]
+        [DataRow("がぎ", "がぎ")]
+        [DataRow("สมชาย", "สมชาย")]
+        // Kept marks and Hangul jamo are recomposed after Form D, so the output is in composed form
+        [DataRow("김민준 か\u3099", "김민준 が")]
+        // A mark not following a kept letter is dropped
+        [DataRow("и\u0301a\u0301 \u0301", "иa")]
+        [DataRow("\u0301a \u0301\u0301", "a")]
+        [DataRow("देव a\u093F -\u093F", "देव a")]
+        // Marks on full-width ASCII letters are dropped; several marks on a kept letter are all kept
+        [DataRow("\uFF21\u0301", "a")]
+        [DataRow("\u0915\u093C\u093F", "\u0915\u093C\u093F")]
+        // Unicode noncharacters are deleted, with any marks on them
+        [DataRow("a\uFFFE\u0301b \uFDD0 \uFFFF", "ab")]
+        [DataRow("a\U0001FFFE\U0001FFFF\u0301b \U0010FFFF", "ab")]
+        // Leaders and ellipses separate words like ASCII "..."
+        [DataRow("a\u2026b\u2025c\u2024d", "a b c d")]
+        // Letters outside the Basic Multilingual Plane are kept; emoji and other symbols are deleted
+        [DataRow("𠀀𠀁 x😀y", "𠀀𠀁 xy")]
+        // Modifier letters used as apostrophes or for ayn/hamza are deleted, as is the Arabic tatweel;
+        // other modifier letters are kept (Japanese iteration mark and long vowel mark)
+        [DataRow("ʿAbd al-Raḥmān", "abd al rahman")]
+        [DataRow("Hawaiʻi Ukraïnaʼ", "hawaii ukraina")]
+        [DataRow("محـمد", "محمد")]
+        [DataRow("佐々木 ルーシー", "佐々木 ルーシー")]
+        // Word separators of other major scripts become a space
+        [DataRow("محمد،علي؛حسن؟عمر۔زيد", "محمد علي حسن عمر زيد")]
+        [DataRow("राम।श्याम॥गीता", "राम श्याम गीता")]
+        [DataRow("ジョン・スミス 山田、太郎。【花子】ﾀﾛｳ･ﾔﾏﾀﾞ", "ジョン スミス 山田 太郎 花子 ﾀﾛｳ ﾔﾏﾀﾞ")]
+        [DataRow("ተስፋዬ፡ገብረ።ሀ", "ተስፋዬ ገብረ ሀ")]
+        [DataRow("בן־גוריון", "בן גוריון")]
+        // Latin letters with no ASCII fold are kept
+        [DataRow("Ŋgugi Ə", "ŋgugi ə")]
+        public void NormalizeStringShouldKeepLettersOfAllScripts(string input, string expected) {
+            Assert.AreEqual(expected, input.NormalizeString());
+        }
+
+        [TestMethod]
+        public void NormalizeStringShouldDeleteCharsThatUnicodeNormalizationRejects() {
+            // U+FFFE (a byte-swapped byte order mark), which string.Normalize rejects like unpaired surrogates
+            Assert.AreEqual("ab x", "a\uFFFEb x\uFFFE".NormalizeString());
+            Assert.AreEqual("ab", "a\uFFFE\uD800b".NormalizeString());
+            Assert.AreEqual("ab x", "a\uD800b x\uDC00".NormalizeString());
+            Assert.AreEqual(string.Empty, "\uDC00\uD800".NormalizeString());
+            Assert.AreEqual("ab x", "a\uD800b x\uDC00".AsSpan().NormalizeString());
+            Span<char> destination = stackalloc char[16];
+            Assert.IsTrue(Transform.TryNormalizeString("a\uD800b x\uDC00", destination, out int written));
+            Assert.AreEqual("ab x", destination.Slice(0, written).ToString());
+        }
+
+        [TestMethod]
+        public void NormalizeStringShouldKeepNonAsciiDigitsInEveryDigitHandlingMode() {
+            foreach (DigitHandling mode in Enum.GetValues<DigitHandling>()) {
+                Assert.AreEqual("٣٤ ३४", "٣٤ ३४".NormalizeString(mode), mode.ToString());
+            }
+            Assert.AreEqual("jose ٣", "José #42 ٣".NormalizeString(DigitHandling.Remove));
+            Assert.AreEqual("jose olzeasgtbg ٣", "José 0123456789 ٣".NormalizeString(DigitHandling.AllToLetters));
+        }
+
+        [TestMethod]
+        public void StandardizeNameAndSimplifiedWordShouldPassOtherScriptsThrough() {
+            Assert.AreEqual("иван дела круз", "иван дела круз".StandardizeName(isFamilyName: true));
+            Assert.AreEqual("abdul rahman петров", "abd al rahman петров".StandardizeName());
+            Assert.AreEqual("佐々木", "佐々木".SimplifiedWord());
+            Assert.AreEqual("иван", "иван".SimplifiedWord());
         }
 
         [TestMethod]
@@ -506,28 +578,26 @@ namespace SoftWx.Match.Test {
             Span<char> buf = stackalloc char[128];
             Span<char> sliceBuf = stackalloc char[128];
             foreach (string s in samples) {
-                foreach (bool fold in new[] { true, false }) {
-                    foreach (DigitHandling mode in modes) {
-                        string expected = s.NormalizeString(fold, mode)!;
-                        string fromSpan = s.AsSpan().NormalizeString(fold, mode);
-                        Assert.AreEqual(expected, fromSpan, $"Span mismatch for '{s}' ({fold}, {mode})");
+                foreach (DigitHandling mode in modes) {
+                    string expected = s.NormalizeString(mode)!;
+                    string fromSpan = s.AsSpan().NormalizeString(mode);
+                    Assert.AreEqual(expected, fromSpan, $"Span mismatch for '{s}' ({mode})");
 
-                        bool ok = Transform.TryNormalizeString(s.AsSpan(), buf, out int written, fold, mode);
-                        Assert.IsTrue(ok);
-                        Assert.AreEqual(expected, new string(buf.Slice(0, written)));
+                    bool ok = Transform.TryNormalizeString(s.AsSpan(), buf, out int written, mode);
+                    Assert.IsTrue(ok);
+                    Assert.AreEqual(expected, new string(buf.Slice(0, written)));
 
-                        // Exact-fit buffer must succeed
-                        Span<char> exact = sliceBuf.Slice(0, expected.Length);
-                        Assert.IsTrue(Transform.TryNormalizeString(s.AsSpan(), exact, out int exactWritten, fold, mode));
-                        Assert.AreEqual(expected.Length, exactWritten);
-                        Assert.AreEqual(expected, new string(exact));
+                    // Exact-fit buffer must succeed
+                    Span<char> exact = sliceBuf.Slice(0, expected.Length);
+                    Assert.IsTrue(Transform.TryNormalizeString(s.AsSpan(), exact, out int exactWritten, mode));
+                    Assert.AreEqual(expected.Length, exactWritten);
+                    Assert.AreEqual(expected, new string(exact));
 
-                        // Buffer 1 char too small must fail with charsWritten == 0
-                        if (expected.Length > 0) {
-                            Span<char> tooSmall = sliceBuf.Slice(0, expected.Length - 1);
-                            Assert.IsFalse(Transform.TryNormalizeString(s.AsSpan(), tooSmall, out int failWritten, fold, mode));
-                            Assert.AreEqual(0, failWritten);
-                        }
+                    // Buffer 1 char too small must fail with charsWritten == 0
+                    if (expected.Length > 0) {
+                        Span<char> tooSmall = sliceBuf.Slice(0, expected.Length - 1);
+                        Assert.IsFalse(Transform.TryNormalizeString(s.AsSpan(), tooSmall, out int failWritten, mode));
+                        Assert.AreEqual(0, failWritten);
                     }
                 }
             }
