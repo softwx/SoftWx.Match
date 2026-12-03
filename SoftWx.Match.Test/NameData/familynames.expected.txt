@@ -203,7 +203,7 @@ Ayeloyun	ayeloyun
 Aìíkọmọ	aiikomo
 Ač	ac
 Ağayev	agayev
-Aşurbəyovlar	asurbəyovlar
+Aşurbəyovlar	asurbayovlar
 Babikov	babikov
 Babnik	babnik
 Babrzymąka	babrzymaka
@@ -222,7 +222,7 @@ Bakalasz	bakalasz
 Baker	baker
 Balaguer	balaguer
 Balaÿ	balay
-Bal·lero	bal lero
+Bal·lero	ballero
 Balíková	balikova
 Balʹ	bal
 Bambery	bambery
@@ -1448,7 +1448,7 @@ Kolašinac	kolasinac
 Koldre	koldre
 Koliba	koliba
 Kollos	kollos
-Kol·lontai	kol lontai
+Kol·lontai	kollontai
 Konate	konate
 Kongo	kongo
 Koniashvili	koniashvili
@@ -2004,7 +2004,7 @@ Nyssens	nyssens
 Nytoft	nytoft
 Nõgene	nogene
 Nøttestad	nottestad
-Nəsimi	nəsimi
+Nəsimi	nasimi
 N̂g	ng
 Nữu Hỗ Lộc	nuu ho loc
 O' Neill	o neill
@@ -3350,8 +3350,8 @@ zu Hohenlohe-Waldenburg-Schillingsfürst	zu hohenlohe waldenburg schillingsfurst
 Žlebnik	zlebnik
 Žunkovič	zunkovic
 Žuravļovs	zuravlovs
-Əmirov	əmirov
-Ərəblinski	ərəblinski
+Əmirov	amirov
+Ərəblinski	arablinski
 Ǎi	ai
 Ǩadirov	kadirov
 Ǩaramyšev	karamysev

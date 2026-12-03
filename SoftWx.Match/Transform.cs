@@ -50,8 +50,10 @@ namespace SoftWx.Match {
         /// <c>Levenshtein</c>, and <c>DamerauOSA</c>.
         /// Letters are lowercased. Latin letters are folded to ASCII <c>'a'</c>–<c>'z'</c>: diacritics
         /// are stripped (via Unicode Form D), and non-decomposable Latin letters (such as <c>ß</c>,
-        /// <c>æ</c>, <c>œ</c>, <c>ø</c>, <c>ł</c>, <c>đ</c>, <c>ð</c>, <c>þ</c>, <c>ı</c>) and common
-        /// typographic ligatures are folded; other Latin letters (such as <c>ɓ</c>) are kept.
+        /// <c>æ</c>, <c>œ</c>, <c>ø</c>, <c>ł</c>, <c>đ</c>, <c>þ</c>, <c>ı</c>, <c>ə</c>, <c>ŋ</c>,
+        /// <c>ɛ</c>, <c>ɓ</c>) and common typographic ligatures are folded the way names using them are
+        /// usually written in English (<c>"Əliyev"</c> to <c>"aliyev"</c>); rarer Latin letters are kept.
+        /// Catalan <c>"l·l"</c> stays one word (<c>"Col·lell"</c> to <c>"collell"</c>).
         /// Letters and digits of other scripts (such as Cyrillic, Greek, Arabic, Devanagari, or Chinese)
         /// are kept. Combining marks (such as accents and optional vowel marks) are stripped from Greek,
         /// Cyrillic, Armenian, Hebrew, and Arabic letters, and Greek final sigma becomes <c>σ</c>; marks
@@ -473,6 +475,11 @@ namespace SoftWx.Match {
                     continue;
                 }
 
+                // Catalan "l·l" (a geminated l, as in "Col·lell") stays one word: the middle dot between two l's
+                // is deleted, though a middle dot elsewhere separates words
+                if (c == '\u00B7' && i > 0 && i + 1 < source.Length
+                    && (source[i - 1] | 0x20) == 'l' && (source[i + 1] | 0x20) == 'l') continue;
+
                 if (IsUnicodeSpaceDelimiter(c)) {
                     if (outLen > 0) pendingSpace = true;
                     continue;
@@ -590,7 +597,8 @@ namespace SoftWx.Match {
         }
 
         // ASCII spelling of a Latin letter that Form D doesn't decompose, or of a typographic ligature;
-        // null for any other char.
+        // null for any other char. Letters are spelled as names using them are usually written in English
+        // (Azerbaijani "Əliyev" as "aliyev").
         private static string? FoldLatin(char c) => c switch {
             '\u00DF' or '\u1E9E' => "ss", // ß ẞ
             '\u00C6' or '\u00E6' => "ae", // Æ æ
@@ -602,6 +610,23 @@ namespace SoftWx.Match {
             '\u0131' => "i", // ı (Turkish dotless i)
             '\u0126' or '\u0127' => "h", // Ħ ħ
             '\u0166' or '\u0167' => "t", // Ŧ ŧ
+            '\u018F' or '\u0259' => "a", // Ə ə (Azerbaijani)
+            '\u0190' or '\u025B' => "e", // Ɛ ɛ (West African open e)
+            '\u0186' or '\u0254' => "o", // Ɔ ɔ (West African open o)
+            '\u014A' or '\u014B' => "ng", // Ŋ ŋ (Sami, West African)
+            '\u01B5' or '\u01B6' => "z", // Ƶ ƶ (Polish ż variant)
+            '\u0181' or '\u0253' => "b", // Ɓ ɓ (Hausa)
+            '\u018A' or '\u0257' => "d", // Ɗ ɗ (Hausa)
+            '\u0198' or '\u0199' => "k", // Ƙ ƙ (Hausa)
+            '\u01B3' or '\u01B4' => "y", // Ƴ ƴ (Hausa)
+            '\u0132' or '\u0133' => "ij", // Ĳ ĳ (Dutch)
+            '\u013F' or '\u0140' => "l", // Ŀ ŀ (Catalan)
+            '\u017F' => "s", // ſ (long s)
+            '\u0138' => "q", // ĸ (kra, written q since Greenlandic's 1973 spelling reform)
+            '\u0149' => "n", // ŉ (Afrikaans 'n)
+            '\u01C4' or '\u01C5' or '\u01C6' or '\u01F1' or '\u01F2' or '\u01F3' => "dz", // Ǆ ǅ ǆ Ǳ ǲ ǳ
+            '\u01C7' or '\u01C8' or '\u01C9' => "lj", // Ǉ ǈ ǉ
+            '\u01CA' or '\u01CB' or '\u01CC' => "nj", // Ǌ ǋ ǌ
             '\uFB00' => "ff", // ﬀ
             '\uFB01' => "fi", // ﬁ
             '\uFB02' => "fl", // ﬂ

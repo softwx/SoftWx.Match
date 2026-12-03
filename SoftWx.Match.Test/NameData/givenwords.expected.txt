@@ -75,6 +75,7 @@ aleth	aleth
 alexavier	aleksaver
 alez	ales
 algirds	algirds
+ali	ali
 alicia	alisia
 alisan	alisen
 alisson	alisen
@@ -186,6 +187,7 @@ aygul	aigel
 ayo	aio
 aysegul	aisegel
 azi	asi
+aziz	asis
 azuolas	asuolus
 ba	ba
 baasit	baset
@@ -223,6 +225,7 @@ belizario	belisario
 belward	beluard
 ben	ben
 benadik	benadek
+bengmali	bengmely
 benita	benita
 benito	benito
 benjamin	benjamen
@@ -233,7 +236,6 @@ beschier	besher
 bethanne	bethane
 betlem	betlem
 bettylou	betilu
-beŋmali	beŋmely
 bhaggoe	bago
 bibian	bibien
 bicente	bisente
@@ -549,6 +551,7 @@ elodie	elody
 elsebeth	elsebeth
 ema	ema
 emaleigh	emely
+emer	emer
 emeterio	emeterio
 emiland	emiland
 emileigh	emely
@@ -1269,7 +1272,7 @@ manasie	manusy
 manga	manga
 mangah	manga
 manini	maneny
-maniƶa	maniƶa
+maniza	manisa
 manuel	manuel
 manying	maning
 marble	marbel
@@ -1301,6 +1304,7 @@ martin	marten
 martina	martina
 martise	martise
 mary	mary
+maryam	mariam
 marziano	marsiano
 masa	masa
 masamoto	masamoto
@@ -1436,7 +1440,6 @@ mutsumi	mutsemy
 my	mi
 mychele	mishel
 myeong	mieong
-məryəm	məriəm
 naczewoj	naksewej
 nada	nada
 nadiezda	nadiesda
@@ -1631,6 +1634,7 @@ raenelle	rainel
 rafaelita	rafailita
 rafid	rafed
 ragni	ragny
+rahila	raila
 rahman	ramen
 rahsa	rasa
 rajwan	rajuen
@@ -1721,7 +1725,6 @@ rwegasira	ruegasira
 ryan	rian
 rytis	ritus
 ryuga	riuga
-rəhilə	rəhilə
 sabian	sabien
 sabry	sabry
 sadan	saden
@@ -1825,7 +1828,7 @@ shuchi	shuchy
 shunya	shunia
 shuto	shuto
 si	si
-sibil	sibel
+sibilla	sibila
 sibuy	sibuy
 siderael	siderel
 sidia	sidia
@@ -2259,7 +2262,3 @@ zvi	zvi
 zviad	sviad
 zviadi	sviady
 zyaira	siaira
-əbdulkərim	əbdulkərem
-əli	əli
-əziz	əsis
-ɛmer	ɛmer

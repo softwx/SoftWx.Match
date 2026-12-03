@@ -132,6 +132,7 @@ amaya	amaia
 ame	ame
 americo	ameriko
 aminian	aminien
+amirov	amirev
 ammara	amara
 anache	anache
 anderkul	anderkel
@@ -158,6 +159,7 @@ apachito	apachito
 applewhaite	apleuaite
 apreece	aprese
 apter	apter
+arablinski	arablinsky
 aracamanikkam	arakamanikem
 arafeh	arafe
 aranmolate	aranmolate
@@ -196,7 +198,7 @@ assumpcao	asumpkao
 astakhov	astakev
 astalli	astely
 astalus	astalus
-asurbəyovlar	asurbəiovler
+asurbayovlar	asurbaiovler
 atac	atak
 atanas	atanus
 atanaseu	atanaseu
@@ -254,6 +256,7 @@ balascau	balaskau
 balasu	balasu
 balay	balai
 balikova	balikova
+ballero	balero
 bambery	bambery
 bambrough	bambrugh
 bandecchi	bandechy
@@ -1680,11 +1683,11 @@ koeberl	koeberl
 koellisch	koelish
 kohlbrecher	kolbrecher
 koie	koy
-kol	kol
 kolaczkowski	kolakskousky
 kolasinac	kolasinek
 koldre	koldre
 koliba	koliba
+kollontai	kolontai
 kollos	kolus
 kolsche	kolshe
 konate	konate
@@ -1840,7 +1843,6 @@ lenh	len
 leonovs	leonovs
 leow	leou
 lepileur	lepiler
-lero	lero
 leshko	leshko
 letovs	letovs
 leverentz	leverens
@@ -1887,7 +1889,6 @@ lohman	lomen
 lohoba	lohoba
 lonna	lona
 lonobile	lonobile
-lontai	lontai
 lopez	lopes
 lorchel	lorchel
 loschitzova	loshitsova
@@ -2186,6 +2187,7 @@ nardou	nardu
 narewczewitz	nareukseuits
 narmore	narmore
 naro	naro
+nasimi	nasemy
 nastase	nastase
 nathusius	nathusius
 nato	nato
@@ -2271,7 +2273,6 @@ nygard	nigard
 nyro	niro
 nyssens	nisens
 nytoft	nitoft
-nəsimi	nəsimy
 o	o
 oblat	oblet
 obogeanu	obogeanu
@@ -3468,5 +3469,3 @@ zwawiak	suauiak
 zwerin	sueren
 zwygart	suigart
 zyska	siska
-əmirov	əmirev
-ərəblinski	ərəblinsky

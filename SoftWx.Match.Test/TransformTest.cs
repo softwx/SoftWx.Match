@@ -438,6 +438,20 @@ namespace SoftWx.Match.Test {
         [DataRow("e\u0301", "e")]
         [DataRow("\uFB01le \uFB02ow \uFB03ce \uFB04e \uFB00", "file flow ffice ffle ff")]
         [DataRow("Иван John", "иван john")]
+        // Latin letters spelled as names using them are usually written in English
+        [DataRow("Əliyev Həsən Məmmədov", "aliyev hasan mammadov")]
+        [DataRow("Ŋaanga Beŋmali", "ngaanga bengmali")]
+        [DataRow("Ɛmer Kɔfi Ɔsei", "emer kofi osei")]
+        [DataRow("Maniƶa Ƶak", "maniza zak")]
+        [DataRow("Ɓello Ɗanjuma Ƙabir Ƴusuf", "bello danjuma kabir yusuf")]
+        [DataRow("Ĳsbrand Bĳl", "ijsbrand bijl")]
+        [DataRow("Ŀluís Coŀlell", "lluis collell")]
+        [DataRow("Kaſper ſchmidt", "kasper schmidt")]
+        [DataRow("Kĸuk ŉ", "kquk n")]
+        [DataRow("Ǆakula ǅakula ǆakula Ǳ ǲ ǳ", "dzakula dzakula dzakula dz dz dz")]
+        [DataRow("Ǉubica ǈubica ǉubica Ǌegoš ǋegoš ǌegoš", "ljubica ljubica ljubica njegos njegos njegos")]
+        // Catalan "l·l" stays one word; a middle dot elsewhere separates words
+        [DataRow("Col·lell PARAL·LEL Joan·Pere l·a", "collell parallel joan pere l a")]
         public void NormalizeStringShouldFoldUnicodeToEnglishChars(string input, string expected) {
             Assert.AreEqual(expected, input.NormalizeString());
         }
@@ -498,7 +512,7 @@ namespace SoftWx.Match.Test {
         [DataRow("ተስፋዬ፡ገብረ።ሀ", "ተስፋዬ ገብረ ሀ")]
         [DataRow("בן־גוריון", "בן גוריון")]
         // Latin letters with no ASCII fold are kept
-        [DataRow("Ŋgugi Ə", "ŋgugi ə")]
+        [DataRow("Ʒaʒa", "ʒaʒa")]
         public void NormalizeStringShouldKeepLettersOfAllScripts(string input, string expected) {
             Assert.AreEqual(expected, input.NormalizeString());
         }
