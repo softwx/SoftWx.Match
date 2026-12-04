@@ -19,11 +19,11 @@ Abdullaev	abdullaev
 Abiteboul	abiteboul
 Abnoudi	abnoudi
 Abu Arafeh	abu arafeh
-Abu El-Assal	abu elassal
+Abu El-Assal	abu el assal
 Abu Ghudda	abu ghudda
 Abu Hanna	abu hanna
-Abu al-Majd	abu almajd
-Abu al-Wafa	abu alwafa
+Abu al-Majd	abu al majd
+Abu al-Wafa	abu al wafa
 Abuzahrieh	abuzahrieh
 Abíọrọ̀	abioro
 Achatow	achatow
@@ -82,18 +82,18 @@ Akínwọlé	akinwole
 Akínyẹlé	akinyele
 Akínyọḿbọ̀	akinyombo
 Akòfẹ́	akofe
-Al Gashamy	algashamy
-Al Hajji	alhajji
-Al Hassani	alhassani
-Al Salech	alsalech
-Al-Abdallat	alabdallat
-Al-Amrani	alamrani
-Al-Haroun	alharoun
-Al-Maidani	almaidani
-Al-Naboulsi	alnaboulsi
-Al-Sanousi	alsanousi
-Al-Tawwam	altawwam
-Al-Zaidi	alzaidi
+Al Gashamy	al gashamy
+Al Hajji	al hajji
+Al Hassani	al hassani
+Al Salech	al salech
+Al-Abdallat	al abdallat
+Al-Amrani	al amrani
+Al-Haroun	al haroun
+Al-Maidani	al maidani
+Al-Naboulsi	al naboulsi
+Al-Sanousi	al sanousi
+Al-Tawwam	al tawwam
+Al-Zaidi	al zaidi
 Alafe	alafe
 Alameri	alameri
 Alasonatti	alasonatti
@@ -732,8 +732,8 @@ Dipanda	dipanda
 Dirloaica	dirloaica
 Disertori	disertori
 Distelhorst	distelhorst
-Do Amaral	do amaral
-Do Marcolino	do marcolino
+Do Amaral	doamaral
+Do Marcolino	domarcolino
 Doaré	doare
 Dobbels	dobbels
 Doerrer	doerrer
@@ -757,7 +757,7 @@ Dorndorf	dorndorf
 Dorofeyev	dorofeyev
 Dortová	dortova
 Dorunda	dorunda
-Dos Reis	dos reis
+Dos Reis	dosreis
 Doundoulakis	doundoulakis
 Doğudan	dogudan
 Dragoun	dragoun
@@ -794,7 +794,7 @@ Duțan	dutan
 Działocha	dzialocha
 Dziewientnik	dziewientnik
 Díaz de Mendívil	diaz demendivil
-Dô Huu	do huu
+Dô Huu	dohuu
 Dõmov	domov
 Döhnel	dohnel
 Dăneșan	danesan
@@ -813,11 +813,11 @@ Egilstrøð	egilstrod
 Eichlerová	eichlerova
 Eichwaldt	eichwaldt
 Ekanger	ekanger
-El Hadad	elhadad
-El Haïry	elhairy
-El Kandoussi	elkandoussi
-El Materi	elmateri
-El Moaddem	elmoaddem
+El Hadad	el hadad
+El Haïry	el hairy
+El Kandoussi	el kandoussi
+El Materi	el materi
+El Moaddem	el moaddem
 Elderman	elderman
 Elfar	elfar
 Eliez	eliez
@@ -1240,7 +1240,7 @@ Ibarria	ibarria
 Ibisz	ibisz
 Ibn Shaddad	ibn shaddad
 Ibn Yahya	ibn yahya
-Ibn al-Muqaffaʿ	ibn almuqaffa
+Ibn al-Muqaffaʿ	ibn al muqaffa
 Ichise	ichise
 Igaraši	igarasi
 Igual	igual
@@ -3031,7 +3031,7 @@ Zábuš	zabus
 Zücher	zucher
 Zămârcaru	zamarcaru
 Zǔ	zu
-al-Saʻdāwī	alsadawi
+al-Saʻdāwī	al sadawi
 ap Adam	ap adam
 ap Gwynfor	ap gwynfor
 bin Saidi	bin saidi
@@ -3109,11 +3109,11 @@ de los Cobos	deloscobos
 de los Reyes	delosreyes
 de los Ríos	delosrios
 di Sebastiano	disebastiano
-do Prado	do prado
-do Rosário	do rosario
-dos Anjos	dos anjos
-dos Campos	dos campos
-dos Ramos	dos ramos
+do Prado	doprado
+do Rosário	dorosario
+dos Anjos	dosanjos
+dos Campos	doscampos
+dos Ramos	dosramos
 du Bourget	dubourget
 du Bouëxic	dubouexic
 du Cailar	ducailar

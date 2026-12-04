@@ -82,6 +82,7 @@ alisson	alisen
 alkis	alkus
 allah	ala
 allick	alik
+almudena	almudena
 alofa	alofa
 aloizio	aloisio
 aloys	alus
@@ -114,6 +115,7 @@ anedie	anedy
 aneeta	aneta
 angbin	angben
 angel	angel
+angeles	angeles
 angels	angels
 anh	an
 anicetas	anisetus
@@ -292,6 +294,7 @@ cagin	kagen
 cahangir	kahanger
 calen	kalen
 calloway	kalouai
+calzada	kalsada
 cam	kam
 camaryn	kamaren
 camille	kamile
@@ -303,6 +306,7 @@ captain	kapten
 carat	karet
 carene	karene
 caresse	karese
+caridad	karided
 carlos	karlus
 carloto	karloto
 carluccia	karlusia
@@ -390,6 +394,7 @@ creighton	krieten
 crispin	krispen
 cristen	kristen
 crow	krou
+cruz	krus
 csego	ksego
 cui	kui
 cuninghame	kuninghame
@@ -440,18 +445,7 @@ deighton	dieten
 deimante	diemante
 dekendrick	dekendrek
 del	del
-delaalmudena	delalmudena
-delacalzada	delakalsada
-delacaridad	delakarided
-delacruz	delakrus
-delamacarena	delamakarena
-delancey	delansy
-delapurificacion	delapurifikasien
-delasantisima	delasantisima
 delle	del
-delosangeles	delosangeles
-delosdolores	delosdolores
-delosremedios	delosremedius
 demetruis	demetruus
 demichael	demichel
 deneil	denel
@@ -1145,6 +1139,7 @@ lachele	lashel
 ladislau	ladislau
 laimins	laimins
 lalo	lalo
+lancey	lansy
 laterra	latera
 latif	latef
 latoya	latoia
@@ -1192,6 +1187,7 @@ lopez	lopes
 lorenzo	lorenso
 lori	lory
 lorielle	loriel
+los	los
 lothian	lothien
 lothrop	lothrep
 lotoya	lotoia
@@ -1221,6 +1217,7 @@ maajid	majed
 mable	mabel
 mac	mak
 macalaster	makalaster
+macarena	makarena
 macbean	makbean
 maccarthy	makarthy
 macclellan	maklelen
@@ -1605,6 +1602,7 @@ psemislava	psemislava
 puanani	puaneny
 pudencjanna	pudenkjana
 pulmu	pulmu
+purificacion	purifikasien
 putun	puten
 pwaki	puaky
 qais	kais
@@ -1665,6 +1663,7 @@ reginald	reginald
 rehor	reor
 reiley	riely
 reizla	riesla
+remedios	remedius
 remi	remy
 reney	reny
 reshma	reshma
@@ -1755,6 +1754,7 @@ sang	sang
 sanjiro	sanjiro
 sansal	sansel
 santa	santa
+santisima	santisima
 santoria	santoria
 saquan	saken
 sarah	sara

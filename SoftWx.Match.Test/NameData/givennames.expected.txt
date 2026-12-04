@@ -141,7 +141,7 @@ Annjeanette	annjeanette
 Anntionette	anntionette
 Anthony	anthony
 Antonella	antonella
-Antonio de la Santísima Trinidad	antonio delasantisima trinidad
+Antonio de la Santísima Trinidad	antonio de la santisima trinidad
 Antzi	antzi
 António Joaquim	antonio joaquim
 Anuhea	anuhea
@@ -391,7 +391,7 @@ Darnelle	darnelle
 Darpan	darpan
 David	david
 Day	day
-De Lancey	delancey
+De Lancey	de lancey
 Debria	debria
 Deighton	deighton
 Deimantė	deimante
@@ -827,7 +827,7 @@ Jermiin	jermiin
 Jerol	jerol
 Jessica	jessica
 Jesus	jesus
-Jesús de la Santísima Trinidad	jesus delasantisima trinidad
+Jesús de la Santísima Trinidad	jesus de la santisima trinidad
 Jetse	jetse
 Jewsei	jewsei
 Jhovany	jhovany
@@ -891,7 +891,7 @@ Jožica	jozica
 Ju-čchon	ju cchon
 Juan	juan
 Juan Ygnacio Bicente	juan ygnacio bicente
-Juan de la Cruz	juan delacruz
+Juan de la Cruz	juan de la cruz
 Juane	juane
 Judyth	judyth
 Julyetta	julyetta
@@ -1194,12 +1194,12 @@ Martimiano	martimiano
 Martise	martise
 Mary	mary
 Marziano	marziano
-María Josefa de los Dolores	maria josefa delosdolores
+María Josefa de los Dolores	maria josefa de los dolores
 María Juaniz	maria juaniz
 María Leonor	maria leonor
-María de la Almudena	maria delaalmudena
-María de los Remedios	maria delosremedios
-María de los Remedios Alicia Rodriga	maria delosremedios alicia rodriga
+María de la Almudena	maria de la almudena
+María de los Remedios	maria de los remedios
+María de los Remedios Alicia Rodriga	maria de los remedios alicia rodriga
 María de África	maria de africa
 Marģers	margers
 Masamoto	masamoto
@@ -2046,13 +2046,13 @@ de Asís	de asis
 de Capell	de capell
 de Jesus	de jesus
 de Jesús María	de jesus maria
-de la Calzada	delacalzada
-de la Caridad	delacaridad
-de la Macarena	delamacarena
-de la Purificación	delapurificacion
-de la Santísima Trinidad	delasantisima trinidad
-de los Dolores	delosdolores
-de los Ángeles	delosangeles
+de la Calzada	de la calzada
+de la Caridad	de la caridad
+de la Macarena	de la macarena
+de la Purificación	de la purificacion
+de la Santísima Trinidad	de la santisima trinidad
+de los Dolores	de los dolores
+de los Ángeles	de los angeles
 del Carmen	del carmen
 del Sagrado Corazón de Jesús	del sagrado corazon de jesus
 del Tránsito	del transito

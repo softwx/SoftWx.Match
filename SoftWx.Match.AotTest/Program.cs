@@ -93,8 +93,8 @@ namespace SoftWx.Match.AotTest {
             // Transform.StandardizeName (Arabic abd, van der, de la, isFamilyName, span, TryStandardizeName, oversized)
             AssertEqualString("abdul rahman", Transform.StandardizeName("abd al rahman"), "Transform.StandardizeName abd al");
             AssertEqualString("abdul rahman", "abdurrahman".StandardizeName(), "Transform.StandardizeName sun-letter");
-            AssertEqualString("vanderpool", "van der pool".StandardizeName(), "Transform.StandardizeName van der");
-            AssertEqualString("delacruz", "de la cruz".StandardizeName(), "Transform.StandardizeName de la");
+            AssertEqualString("vanderpool", "van der pool".StandardizeName(isFamilyName: true), "Transform.StandardizeName van der");
+            AssertEqualString("delacruz", "de la cruz".StandardizeName(isFamilyName: true), "Transform.StandardizeName de la");
             AssertEqualString("van william", "van william".StandardizeName(isFamilyName: false), "Transform.StandardizeName safe given");
             AssertEqualString("vandyke", "van dyke".StandardizeName(isFamilyName: true), "Transform.StandardizeName surname particle");
             AssertEqualString(null, Transform.StandardizeName((string?)null), "Transform.StandardizeName null");

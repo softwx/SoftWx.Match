@@ -11,6 +11,7 @@ C# library to support text and person name fuzzy matching, targeting `.NET 8` an
 > - **`null` is now treated exactly like `""`** in all `Levenshtein` and `DamerauOSA` distance and similarity methods. For example, `Similarity(null, "")` now returns 1 (previously 0). `Transform` methods still return `null` for `null` input.
 > - **`SimplifiedWord` writes the hard c sound as `k`** instead of `c`, so stored `SimplifiedWord` values must be regenerated.
 > - **`NormalizeString` keeps the letters of non-Latin scripts** (such as Cyrillic, Greek, Arabic, and Chinese) instead of deleting them, and its `foldToEnglishChars` parameter was removed, so code that calls it must be recompiled and stored normalized values that contain such letters must be regenerated.
+> - **`StandardizeName` joins multi-word particles such as `"de la"` and `"van der"` only with `isFamilyName: true`**, and never joins Arabic `al` or `el`, so `"de la cruz".StandardizeName()` now gives `"de la cruz"` (previously `"delacruz"`).
 >
 > The new `Transform.OutputVersion` tells you when `Transform` output changes.
 >
@@ -173,8 +174,10 @@ The `foldToEnglishChars` parameter was removed in v4.0.0. Letters of other scrip
 Standardizes multi-word and compound person-name prefix variants on pre-normalized lowercase space-separated text (typically output of `NormalizeString`); its rules match only ASCII words, so words in other scripts pass through unchanged. Like `SimplifiedWord`, it is primarily intended for person names (tuned for English-language data entry, while also working well for non-English names such as Hispanic and transliterated Arabic names entered by English speakers), though it may be applicable to other domains.
 
 - **Arabic theophoric `abd` prefixes:** consolidates separated and concatenated variants (`"abd al rahman"`, `"abdelrahman"`, `"abdurrahman"`, `"abdirahman"`) into canonical `"abdul <name>"` so the distinctive second name stands on its own, while keeping the `abdullah` family as a single word and leaving non-theophoric names (`"abdiel"`, `"abdias"`) untouched.
-- **Unambiguous multi-word particles:** joins `"van der"`, `"van den"`, `"van de"`, `"von der"`, `"de la"`, `"de los"`, `"de las"`, `"mc"`, and `"st"` to the following word (`"van der pool"` → `"vanderpool"`, `"de la cruz"` → `"delacruz"`, `"mc donald"` → `"mcdonald"`).
-- **`isFamilyName`** (default `false`): when `true`, also joins surname-only particles (`van`, `von`, `de`, `del`, `da`, `di`, `du`, `la`, `le`, `al`, `el`, `san`, `santa`, `mac`, `dela`, `delos`, `delas`, `della`) to the immediately following word (`"van dyke"` → `"vandyke"`, `"de leon"` → `"deleon"`, `"dela cruz"` → `"delacruz"`). Keep `false` for given names or full names so names like `"van william"` or `"van morrison"` stay separate.
+- **Unambiguous particles:** joins the pre-joined particles `vander`, `vanden`, `vande`, `vonder`, `mc`, and `st` to the following word (`"vander pool"` → `"vanderpool"`, `"mc donald"` → `"mcdonald"`).
+- **`isFamilyName`** (default `false`): when `true`, also joins multi-word particles (`van der`, `van den`, `van de`, `von der`, `de la`, `de los`, `de las`) and single-word surname particles (`van`, `von`, `de`, `del`, `da`, `di`, `du`, `la`, `le`, `san`, `santa`, `mac`, `do`, `dos`, `das`, `dela`, `delos`, `delas`, `della`) to the following word (`"van der pool"` → `"vanderpool"`, `"de la cruz"` → `"delacruz"`, `"van dyke"` → `"vandyke"`, `"dela cruz"` → `"delacruz"`). Keep `false` for given names, full names, or unknown fields, so names like `"van william"` or `"maria de los angeles"` stay separate.
+- **Arabic `al` and `el`** are never joined, so the distinctive root stands on its own (`"bin salmen al benghazi"` stays as it is).
+- **Particles before `abd` names or other particles:** a particle never joins an `abd` form, or another particle that has a word of its own to join; that word is handled on its own (`"de abd al rahman"` → `"de abdul rahman"`, and with `isFamilyName: true`, `"von la roche"` → `"von laroche"`).
 
 ```csharp
 using SoftWx.Match;
@@ -184,11 +187,13 @@ string? std = "abd al rahman".StandardizeName();                    // "abdul ra
 std = "abdurrahman".StandardizeName();                              // "abdul rahman"
 std = "abd el lah".StandardizeName();                               // "abdullah"
 
-// Multi-word particles (safe by default) & surname-only particles (isFamilyName: true)
-std = "van der pool".StandardizeName();                             // "vanderpool"
-std = "de la cruz".StandardizeName();                               // "delacruz"
-std = "van william".StandardizeName();                              // "van william"
+// Unambiguous particles (always) & surname particles (isFamilyName: true)
+std = "mc donald".StandardizeName();                                // "mcdonald"
+std = "de la cruz".StandardizeName();                               // "de la cruz"
+std = "de la cruz".StandardizeName(isFamilyName: true);             // "delacruz"
+std = "van der pool".StandardizeName(isFamilyName: true);           // "vanderpool"
 std = "van dyke".StandardizeName(isFamilyName: true);               // "vandyke"
+std = "van william".StandardizeName();                              // "van william"
 
 // Zero-allocation span writer
 Span<char> stdBuf = stackalloc char[64];
@@ -274,6 +279,9 @@ dotnet run --project SoftWx.Match.Benchmark -c Release
 - **Breaking:** `SimplifiedWord` writes the hard c sound as `k` instead of `c`: `"carl"` gives `"karl"` and `"jacqueline"` gives `"jakeline"`. Buckets keep the same members, except that a k sound spelled before `ch` with a letter other than c is kept (`"akchurin"` gives `"akchuren"`, previously `"achuren"`). Regenerate any stored `SimplifiedWord` values
 - **Breaking:** `NormalizeString` keeps the letters and digits of non-Latin scripts (such as Cyrillic, Greek, Arabic, Devanagari, and Chinese) instead of deleting them, so names written in those scripts no longer normalize to `""` and match each other. Latin letters are still folded to ASCII, and more of them are folded the way names using them are usually written in English, where they were previously deleted: `ə→a` (`"Əliyev"` gives `"aliyev"`), `ŋ→ng`, `ɛ→e`, `ɔ→o`, `ƶ→z`, Hausa `ɓ ɗ ƙ ƴ→b d k y`, and others. Rarer Latin letters are now kept instead of deleted, and Catalan `l·l` stays one word (`"Col·lell"` gives `"collell"`). Combining marks (such as accents and optional vowel marks) are stripped from Greek, Cyrillic, Armenian, Hebrew, and Arabic letters, and common separators of other major scripts (such as `،`, `।`, `。`, and `・`) and the ellipsis `…` become spaces. Regenerate stored values built from text containing such characters
 - **Breaking:** Removed the `foldToEnglishChars` parameter from `NormalizeString` and `TryNormalizeString`. Code that calls these methods must be recompiled, and calls that pass the argument must drop it. The default now keeps other scripts as `false` did; to keep Latin accents too, see [Comparing text that keeps accents](#comparing-text-that-keeps-accents)
+- **Breaking:** `StandardizeName` joins multi-word particles (`van der`, `van den`, `van de`, `von der`, `de la`, `de los`, `de las`) only with `isFamilyName: true`, because in a given or full name they can be part of a given name (`"maria de los angeles"`): `"de la cruz".StandardizeName()` gives `"de la cruz"` (previously `"delacruz"`). Single-word `van`, `von`, and `de` also join only with `isFamilyName: true`, including split forms (`"de lacruz"`, `"van derpool"`); pre-joined particles (`vander`, `mc`, `st`, ...) are still joined by default
+- **Breaking:** `StandardizeName` never joins Arabic `al` or `el`, so the root stands on its own: with `isFamilyName: true`, `"al saud"` gives `"al saud"` (previously `"alsaud"`)
+- **Breaking:** `StandardizeName` no longer joins a particle onto a following `abd` name or onto another particle that has a word of its own to join: with `isFamilyName: true`, `"de abd al rahman"` gives `"de abdul rahman"` (previously `"deabd alrahman"`) and `"von la roche"` gives `"von laroche"` (previously `"vonla roche"`). With `isFamilyName: true`, it also joins the Portuguese particles `do`, `dos`, and `das` (`"dos santos"` gives `"dossantos"`)
 - Fixed `NormalizeString` and `TryNormalizeString` throwing `ArgumentException` for input containing an unpaired surrogate (malformed UTF-16) or U+FFFE (a byte-swapped byte order mark); these are now deleted
 - Added `Transform.OutputVersion`, the major version in which `Transform` output last changed, to store with values built from `Transform` output so you know when to rebuild them
 - Faster (measured against v3.3.0 on `.NET 10`): `StandardizeName` is ~35–45% faster, `NormalizeString` on ASCII input is ~15–35% faster, and `SimplifiedWord` is ~10% faster. Also code simplifications across `DamerauOSA`, `Levenshtein`, and `Transform`

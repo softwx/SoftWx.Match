@@ -97,21 +97,27 @@ namespace SoftWx.Match {
         /// Arabic theophoric <c>abd</c> forms (e.g., <c>"abd al rahman"</c>, <c>"abdelrahman"</c>,
         /// <c>"abdurrahman"</c>, <c>"abdirahman"</c>) are canonicalized and split into
         /// <c>"abdul &lt;name&gt;"</c> so the high-value second component stands alone, while
-        /// <c>abdullah</c> forms remain a single word. Unambiguous multi-word particles
+        /// <c>abdullah</c> forms remain a single word. Arabic <c>al</c> and <c>el</c> are never
+        /// joined, so the root stands on its own. The unambiguous pre-joined particles (<c>vander</c>,
+        /// <c>vanden</c>, <c>vande</c>, <c>vonder</c>, <c>mc</c>, <c>st</c>) are joined to the
+        /// following word.
+        /// When <paramref name="isFamilyName"/> is <see langword="true"/>, multi-word particles
         /// (<c>van der</c>, <c>van den</c>, <c>van de</c>, <c>von der</c>, <c>de la</c>,
-        /// <c>de los</c>, <c>de las</c>, <c>mc</c>, <c>st</c>) are joined to the following word.
-        /// When <paramref name="isFamilyName"/> is <see langword="true"/>, additional surname-only
-        /// particles (<c>van</c>, <c>von</c>, <c>de</c>, <c>del</c>, <c>da</c>, <c>di</c>,
-        /// <c>du</c>, <c>la</c>, <c>le</c>, <c>al</c>, <c>el</c>, <c>san</c>, <c>santa</c>,
-        /// <c>mac</c>, <c>dela</c>, <c>delos</c>, <c>delas</c>, <c>della</c>) are also joined to
-        /// the immediately following word (e.g., <c>"van dyke"</c> to <c>"vandyke"</c>).
+        /// <c>de los</c>, <c>de las</c>) and single-word surname particles (<c>van</c>, <c>von</c>,
+        /// <c>de</c>, <c>del</c>, <c>da</c>, <c>di</c>, <c>du</c>, <c>la</c>, <c>le</c>, <c>san</c>,
+        /// <c>santa</c>, <c>mac</c>, <c>do</c>, <c>dos</c>, <c>das</c>, <c>dela</c>, <c>delos</c>,
+        /// <c>delas</c>, <c>della</c>) are also joined to the following word (e.g., <c>"van der meer"</c>
+        /// to <c>"vandermeer"</c>, <c>"van dyke"</c> to <c>"vandyke"</c>). A particle never joins an
+        /// <c>abd</c> form, or another particle that has a word of its own to join; that word is handled
+        /// on its own (<c>"de abd al rahman"</c> to <c>"de abdul rahman"</c>, and <c>"von la roche"</c>
+        /// to <c>"von laroche"</c> in a family name).
         /// Leave <paramref name="isFamilyName"/> as <see langword="false"/> for given names,
         /// full names, or unknown fields so names such as <c>"van william"</c> or
-        /// <c>"van morrison"</c> are not joined.
+        /// <c>"maria de los angeles"</c> are not joined.
         /// This method is thread-safe.</remarks>
         /// <param name="name">The pre-normalized lowercase name string to standardize, or <see langword="null"/>.</param>
-        /// <param name="isFamilyName">If <see langword="true"/>, also join single-word and ambiguous
-        /// surname particles (such as <c>"van dyke"</c>, <c>"de leon"</c>, <c>"dela cruz"</c>) to
+        /// <param name="isFamilyName">If <see langword="true"/>, also join multi-word and single-word
+        /// surname particles (such as <c>"de la cruz"</c>, <c>"van dyke"</c>, <c>"dela cruz"</c>) to
         /// the following word. Defaults to <see langword="false"/>.</param>
         /// <returns>The standardized name string, <see cref="string.Empty"/> if empty, or
         /// <see langword="null"/> if <paramref name="name"/> is <see langword="null"/>.</returns>
@@ -201,7 +207,7 @@ namespace SoftWx.Match {
         /// and transliterated Arabic names entered by English speakers), though it may be applicable
         /// to other domains. This method is thread-safe.</remarks>
         /// <param name="name">The pre-normalized lowercase name span to standardize.</param>
-        /// <param name="isFamilyName">If <see langword="true"/>, also join single-word and ambiguous
+        /// <param name="isFamilyName">If <see langword="true"/>, also join multi-word and single-word
         /// surname particles to the following word. Defaults to <see langword="false"/>.</param>
         /// <returns>The standardized name string, or <see cref="string.Empty"/> if empty.</returns>
         public static string StandardizeName(this ReadOnlySpan<char> name, bool isFamilyName = false) {
@@ -221,7 +227,7 @@ namespace SoftWx.Match {
         /// <param name="destination">The span to receive the standardized characters.</param>
         /// <param name="charsWritten">When this method returns <see langword="true"/>, the number of
         /// characters written to <paramref name="destination"/>; otherwise <c>0</c>.</param>
-        /// <param name="isFamilyName">If <see langword="true"/>, also join single-word and ambiguous
+        /// <param name="isFamilyName">If <see langword="true"/>, also join multi-word and single-word
         /// surname particles to the following word. Defaults to <see langword="false"/>.</param>
         /// <returns><see langword="true"/> if <paramref name="destination"/> was large enough to receive
         /// the standardized name; otherwise <see langword="false"/>.</returns>
@@ -627,6 +633,7 @@ namespace SoftWx.Match {
             '\u01C4' or '\u01C5' or '\u01C6' or '\u01F1' or '\u01F2' or '\u01F3' => "dz", // Ǆ ǅ ǆ Ǳ ǲ ǳ
             '\u01C7' or '\u01C8' or '\u01C9' => "lj", // Ǉ ǈ ǉ
             '\u01CA' or '\u01CB' or '\u01CC' => "nj", // Ǌ ǋ ǌ
+            '\uA78B' or '\uA78C' => "", // Ꞌ ꞌ (saltillo, a letter that looks like an apostrophe, deleted like one)
             '\uFB00' => "ff", // ﬀ
             '\uFB01' => "fi", // ﬁ
             '\uFB02' => "fl", // ﬂ
@@ -751,8 +758,7 @@ namespace SoftWx.Match {
                 if (t0.Length == 0) break;
 
                 // 1. Arabic theophoric "abd" / transposed "adb" forms (always evaluated first)
-                if (t0.Length >= 3 && t0[0] == 'a'
-                    && ((t0[1] == 'b' && t0[2] == 'd') || (t0[1] == 'd' && t0[2] == 'b'))) {
+                if (IsAbdForm(t0)) {
                     // Only "abd", a standalone article prefix ("abdul", "abdoul"), or a sun-letter prefix ("abdur",
                     // "abdush") can combine with the next word, so longer tokens never need it
                     int after1 = after0;
@@ -766,44 +772,37 @@ namespace SoftWx.Match {
                 }
 
                 // 2. Particle joins (only possible when more text follows and t0 is 2..6 chars)
-                if (after0 < srcLen && t0.Length is >= 2 and <= 6) {
-                    // Dutch/German & Romance particles that may start a 3-token compound ("van der", "de la")
-                    bool isCompound = t0 is "van" or "von" or "de";
-                    bool isParticle = isCompound || t0 switch {
-                        // Unambiguous pre-joined Dutch/German particles & mc/st (always safe)
-                        "vander" or "vanden" or "vande" or "vonder" or "mc" or "st" => true,
-                        // Surname-only particles
-                        "da" or "di" or "du" or "la" or "le" or "al" or "el" or "del" or "san" or "mac"
-                          or "dela" or "delos" or "delas" or "della" or "santa" => isFamilyName,
+                if (after0 < srcLen && t0.Length is >= 2 and <= 6 && IsParticle(t0, isFamilyName)) {
+                    ReadOnlySpan<char> t1 = NextToken(source, after0, out int after1);
+                    // Dutch/German & Romance 3-token compounds ("van der", "de la"); van/von/de are particles only
+                    // in a surname, because in a given or full name they can be part of a given name
+                    // ("maria de los angeles")
+                    bool isPair = t0 switch {
+                        "van" => t1 is "der" or "den" or "de",
+                        "von" => t1 is "der",
+                        "de" => t1 is "la" or "los" or "las",
                         _ => false,
                     };
-                    if (isParticle) {
-                        ReadOnlySpan<char> t1 = NextToken(source, after0, out int after1);
-                        if (t1.Length >= 2) {
-                            // 3-token compound particles (always safe)
-                            if (isCompound && t0 switch {
-                                "van" => t1 is "der" or "den" or "de",
-                                "von" => t1 is "der",
-                                _ => t1 is "la" or "los" or "las",
-                            }) {
-                                ReadOnlySpan<char> t2 = NextToken(source, after1, out int after2);
-                                if (t2.Length >= 2) {
-                                    AppendWord(outBuf, ref outLen, t0);
-                                    Append(outBuf, ref outLen, t1);
-                                    Append(outBuf, ref outLen, t2);
-                                    pos = after2;
-                                    continue;
-                                }
-                            }
-                            // 2-token join. A compound particle joins only in a surname, or in the split form
-                            // where its article was already joined to the root ("van derpool")
-                            if (!isCompound || isFamilyName || IsSplitCompoundParticle(t0, t1)) {
+                    // A particle never joins an abd form, or another particle it doesn't form a pair with and that
+                    // has a word of its own to join; that word is then handled on its own ("de abd al rahman" ->
+                    // "de abdul rahman", "von la roche" -> "von laroche", but "della santa" -> "dellasanta")
+                    if (t1.Length >= 2 && IsJoinableWord(t1, isPair, source, after1)) {
+                        // 3-token compound particles
+                        if (isPair) {
+                            ReadOnlySpan<char> t2 = NextToken(source, after1, out int after2);
+                            if (t2.Length >= 2 && IsJoinableWord(t2, isPair: false, source, after2)) {
                                 AppendWord(outBuf, ref outLen, t0);
                                 Append(outBuf, ref outLen, t1);
-                                pos = after1;
+                                Append(outBuf, ref outLen, t2);
+                                pos = after2;
                                 continue;
                             }
                         }
+                        // 2-token join
+                        AppendWord(outBuf, ref outLen, t0);
+                        Append(outBuf, ref outLen, t1);
+                        pos = after1;
+                        continue;
                     }
                 }
 
@@ -813,6 +812,31 @@ namespace SoftWx.Match {
             }
 
             return outLen;
+        }
+
+        // True for an Arabic theophoric "abd" or transposed "adb" form ("abd", "abdul", "abdelrahman", ...).
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool IsAbdForm(ReadOnlySpan<char> t) {
+            return t.Length >= 3 && t[0] == 'a' && ((t[1] == 'b' && t[2] == 'd') || (t[1] == 'd' && t[2] == 'b'));
+        }
+
+        // True if t is a surname particle that joins the following word: the unambiguous pre-joined particles
+        // (vander, mc, st, ...) always, surname-only particles (van, von, de, da, del, la, ...) only in family names.
+        private static bool IsParticle(ReadOnlySpan<char> t, bool isFamilyName) => t switch {
+            // Unambiguous pre-joined Dutch/German particles & mc/st (always safe)
+            "vander" or "vanden" or "vande" or "vonder" or "mc" or "st" => true,
+            // Surname-only particles. Arabic al/el are never joined, so the root stands alone
+            "van" or "von" or "de" or "da" or "di" or "du" or "la" or "le" or "del" or "san" or "mac" or "do"
+              or "dos" or "das" or "dela" or "delos" or "delas" or "della" or "santa" => isFamilyName,
+            _ => false,
+        };
+
+        // True if a particle may join word t, which ends at source[end]: t isn't an abd form (left for the abd rules),
+        // an Arabic al/el (always a separate word), or another particle, unless it completes a compound pair with the
+        // particle before it ("la" after "de") or has no word of 2+ chars after it to join ("santa" in "della santa").
+        private static bool IsJoinableWord(ReadOnlySpan<char> t, bool isPair, ReadOnlySpan<char> source, int end) {
+            if (IsAbdForm(t) || t is "al" or "el") return false;
+            return isPair || NextToken(source, end, out _).Length < 2 || !IsParticle(t, isFamilyName: true);
         }
 
         /// <summary>Attempts to handle Arabic theophoric <c>abd</c> / transposed <c>adb</c> tokens.
@@ -1041,18 +1065,6 @@ namespace SoftWx.Match {
                 || (len >= 4 && (s[len - 3] == 'o' || s[len - 3] == 'e') && (s[len - 2] == 'v' || s[len - 2] == 'w') && s[len - 1] == 'a')
                 || (len >= 3 && s[len - 2] == 'i' && s[len - 1] == 'c');
         }
-
-        // Split form where the second particle was already joined to the root: "van derpool", "de lacruz", "de losreyes".
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static bool IsSplitCompoundParticle(ReadOnlySpan<char> t0, ReadOnlySpan<char> t1) => t0 switch {
-            "van" => (t1.StartsWith("der") && t1.Length >= 5)
-                  || (t1.StartsWith("den") && t1.Length >= 5)
-                  || (t1.StartsWith("de") && t1.Length >= 4),
-            "von" => t1.StartsWith("der") && t1.Length >= 5,
-            _ => (t1.StartsWith("la") && t1.Length >= 4)
-              || (t1.StartsWith("los") && t1.Length >= 5)
-              || (t1.StartsWith("las") && t1.Length >= 5),
-        };
 
         // Returns the next space-separated word at or after start (empty if none) and sets nextPos just past it.
         private static ReadOnlySpan<char> NextToken(ReadOnlySpan<char> source, int start, out int nextPos) {
