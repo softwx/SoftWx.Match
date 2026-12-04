@@ -28,8 +28,9 @@ namespace SoftWx.Match.Test {
     // (CI uploads that folder when the tests fail). When a hash later doesn't match, the saved outputs of the recorded hash
     // are compared with the current ones, and the failure lists the inputs whose output changed.
     // Set SOFTWX_TRANSFORM_ACCEPT=1 to record the current hashes. A missing hash file is always recorded.
-    // When a new .NET major version is added to the test targets, its newer Unicode data can change
-    // NormalizeString output for newly assigned code points: update NewerThanNet8 rather than the hashes.
+    // When a new .NET major version is added to the test targets, or CI runs on a newer ICU, newer Unicode
+    // data can change NormalizeString output for newly assigned code points: update NewerThanNet8 rather
+    // than the hashes.
     [TestClass]
     public class TransformOutputHashTest {
         private const string AcceptVariable = "SOFTWX_TRANSFORM_ACCEPT";
@@ -38,16 +39,21 @@ namespace SoftWx.Match.Test {
         private const string VersionHeader = "# Transform.OutputVersion ";
         private const int ExamplesPerSection = 10;
 
-        // BMP code points unassigned in .NET 8's Unicode data and assigned as marks or symbols by .NET 10's.
-        // NormalizeString keeps unassigned code points (so a newly assigned letter gives the same output on every
-        // runtime) but deletes symbols, so these differ by runtime and are skipped. If a newer runtime makes this
-        // test fail on code points newly assigned as non-letters, add them here.
+        // BMP code points unassigned in .NET 8's Unicode data whose output depends on the runtime or platform, so
+        // they are skipped:
+        // - marks and symbols assigned by .NET 10's data: NormalizeString keeps unassigned code points but deletes
+        //   symbols
+        // - uppercase letters from Unicode 16 and later: they are lowercased only where the platform's ICU knows
+        //   them (such as a recent Linux ICU, but not Windows' ICU 72)
+        // If a newer runtime or ICU makes this test fail on newly assigned code points, add them here.
         private static readonly HashSet<char> NewerThanNet8 = [
             '\u0897', // Arabic pepet
             '\u1B4E', '\u1B4F', '\u1B7F', // Balinese punctuation
             '\u2427', '\u2428', '\u2429', // control pictures
             '\u2FFC', '\u2FFD', '\u2FFE', '\u2FFF', // ideographic description characters
             '\u31E4', '\u31E5', '\u31EF', // CJK strokes
+            '\u1C89', // Cyrillic capital tje
+            '\uA7CB', '\uA7CC', '\uA7CE', '\uA7D2', '\uA7D4', '\uA7DA', '\uA7DC', // Latin capital letters
         ];
 
         [TestMethod]

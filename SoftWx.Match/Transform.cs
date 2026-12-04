@@ -40,7 +40,9 @@ namespace SoftWx.Match {
         /// last changed.</summary>
         /// <remarks>Output changes only in major versions, and not every major version changes it. Store this
         /// number with any values built from <see cref="Transform"/> output (such as stored
-        /// <see cref="SimplifiedWord(string?)"/> results) and rebuild those values when it changes.</remarks>
+        /// <see cref="SimplifiedWord(string?)"/> results) and rebuild those values when it changes. Platform
+        /// Unicode updates can also change output for very recently encoded characters; see
+        /// <see cref="NormalizeString(string?, DigitHandling)"/>.</remarks>
         public static int OutputVersion => 4;
 
         /// <summary>Normalizes a string by folding case, Latin diacritics and letters, digits,
@@ -66,6 +68,13 @@ namespace SoftWx.Match {
         /// unpaired surrogates, and Unicode noncharacters are removed without adding a space (such as
         /// <c>"O'Brien"</c> to <c>"obrien"</c>). Leading and trailing spaces are trimmed. This method
         /// is thread-safe.</para>
+        /// <para>Lowercasing, decomposition, and character classification use the Unicode data of the
+        /// platform (the operating system's ICU) and of the .NET runtime. Output for characters that data
+        /// doesn't know yet (very recently encoded ones) can differ between machines and can change when the
+        /// operating system or .NET is updated, without a change in <see cref="OutputVersion"/>. Stored
+        /// values that may be affected contain a code point that is unassigned in the runtime's data or a
+        /// letter that is still uppercase. For the same output on every machine, pin the ICU version with
+        /// .NET's app-local ICU.</para>
         /// </remarks>
         /// <param name="text">The string to normalize, or <see langword="null"/>.</param>
         /// <param name="digitHandling">How ASCII digits (<c>'0'</c>–<c>'9'</c>) are handled.
