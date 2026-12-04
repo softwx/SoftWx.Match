@@ -6,48 +6,57 @@
 using System;
 
 namespace SoftWx.Match {
-    /// <summary>Types implementing the IDistance interface provide methods
-    /// for computing a relative distance between two strings.</summary>
+    /// <summary>Provides methods for computing a relative distance between two strings or character
+    /// spans.</summary>
+    /// <remarks><para>Source: <see href="https://github.com/softwx/SoftWx.Match"/>.</para></remarks>
     public interface IDistance {
-        /// <summary>Return a measure of the distance between two strings.</summary>
+        /// <summary>Returns a measure of the distance between two strings.</summary>
+        /// <remarks>A <see langword="null"/> string is treated the same as <c>""</c>.</remarks>
         /// <param name="string1">One of the strings to compare.</param>
         /// <param name="string2">The other string to compare.</param>
-        /// <returns>0 if the strings are equivalent, otherwise a positive number whose
-        /// magnitude increases as difference between the strings increases.</returns>
+        /// <returns><c>0</c> if the strings are equivalent; otherwise a positive number whose
+        /// magnitude increases as the difference between the strings increases.</returns>
         double Distance(string? string1, string? string2);
 
-        /// <summary>Return a measure of the distance between two strings.</summary>
+        /// <summary>Returns a measure of the distance between two strings within a maximum distance
+        /// threshold.</summary>
+        /// <remarks>A <see langword="null"/> string is treated the same as <c>""</c>.</remarks>
         /// <param name="string1">One of the strings to compare.</param>
         /// <param name="string2">The other string to compare.</param>
-        /// <param name="maxDistance">The maximum distance that is of interest. Values less than 1
-        /// are treated as 0 (returns 0 if the strings are equal, otherwise -1), and NaN returns -1.</param>
-        /// <returns>-1 if the distance is greater than the maxDistance, 0 if the strings
-        /// are equivalent, otherwise a positive number whose magnitude increases as
-        /// difference between the strings increases.</returns>
+        /// <param name="maxDistance">The maximum distance that is of interest. Values less than <c>1</c>
+        /// are treated as <c>0</c> (returns <c>0</c> if the strings are equal; otherwise <c>-1</c>),
+        /// and <see cref="double.NaN"/> returns <c>-1</c>.</param>
+        /// <returns><c>-1</c> if the distance is greater than <paramref name="maxDistance"/> or
+        /// <paramref name="maxDistance"/> is <see cref="double.NaN"/>, <c>0</c> if the strings are
+        /// equivalent, or a positive number whose magnitude increases as the difference between the
+        /// strings increases.</returns>
         double Distance(string? string1, string? string2, double maxDistance);
 
-        /// <summary>Return a measure of the distance between two character spans.</summary>
+        /// <summary>Returns a measure of the distance between two character spans.</summary>
         /// <remarks>The default implementation converts the spans to strings and delegates to
-        /// <see cref="Distance(string, string)"/>. Implementers should override this method
+        /// <see cref="Distance(string?, string?)"/>. Implementers should override this method
         /// to avoid string allocations.</remarks>
         /// <param name="string1">One of the character spans to compare.</param>
         /// <param name="string2">The other character span to compare.</param>
-        /// <returns>0 if the spans are equivalent, otherwise a positive number whose
-        /// magnitude increases as difference between the spans increases.</returns>
+        /// <returns><c>0</c> if the spans are equivalent; otherwise a positive number whose
+        /// magnitude increases as the difference between the spans increases.</returns>
         double Distance(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2) =>
             Distance(string1.ToString(), string2.ToString());
 
-        /// <summary>Return a measure of the distance between two character spans.</summary>
+        /// <summary>Returns a measure of the distance between two character spans within a maximum distance
+        /// threshold.</summary>
         /// <remarks>The default implementation converts the spans to strings and delegates to
-        /// <see cref="Distance(string, string, double)"/>. Implementers should override this method
+        /// <see cref="Distance(string?, string?, double)"/>. Implementers should override this method
         /// to avoid string allocations.</remarks>
         /// <param name="string1">One of the character spans to compare.</param>
         /// <param name="string2">The other character span to compare.</param>
-        /// <param name="maxDistance">The maximum distance that is of interest. Values less than 1
-        /// are treated as 0 (returns 0 if the strings are equal, otherwise -1), and NaN returns -1.</param>
-        /// <returns>-1 if the distance is greater than the maxDistance, 0 if the spans
-        /// are equivalent, otherwise a positive number whose magnitude increases as
-        /// difference between the spans increases.</returns>
+        /// <param name="maxDistance">The maximum distance that is of interest. Values less than <c>1</c>
+        /// are treated as <c>0</c> (returns <c>0</c> if the spans are equal; otherwise <c>-1</c>),
+        /// and <see cref="double.NaN"/> returns <c>-1</c>.</param>
+        /// <returns><c>-1</c> if the distance is greater than <paramref name="maxDistance"/> or
+        /// <paramref name="maxDistance"/> is <see cref="double.NaN"/>, <c>0</c> if the spans are
+        /// equivalent, or a positive number whose magnitude increases as the difference between the
+        /// spans increases.</returns>
         double Distance(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2, double maxDistance) =>
             Distance(string1.ToString(), string2.ToString(), maxDistance);
     }

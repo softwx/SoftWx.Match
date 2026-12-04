@@ -4,21 +4,23 @@
 // <authors> Steve Hatchett
 
 namespace SoftWx.Match {
-    /// <summary>The Distance class provides threadsafe static methods that compute the
-    /// distance between two strings.</summary>
-    /// <remarks>The methods are static versions of methods from classes that implement
-    /// the IDistance interface. In general (although not necessarily) these static
-    /// methods will be about the same speed as the methods of IDistance instantiated
-    /// classes. These methods use a per-thread scratch buffer and ArrayPool
-    /// for zero steady-state heap allocations. Note that since the methods in this class
-    /// are not implementations of the IDistance interface, some argument types and return
-    /// types may differ from the interface. The types will be those that match most closely
-    /// to the nature of the algorithm. For example, the Levenshtein methods take an int
-    /// maxDistance and return an int value instead of double since it only deals with
-    /// integral values.
-    /// The methods in this class also can be used as string and ReadOnlySpan&lt;char&gt;
-    /// extension methods as in this example:
-    ///   <code>var distance = "hello".Levenshtein("goodbye");</code>
+    /// <summary>Provides thread-safe static and extension methods for computing the distance between two
+    /// strings or character spans.</summary>
+    /// <remarks>
+    /// <para>The methods in this class are static versions of methods from classes that implement
+    /// <see cref="IDistance"/>. In general (although not necessarily), these static methods
+    /// are about the same speed as the methods of <see cref="IDistance"/> instances. They use
+    /// a per-thread scratch buffer and <see cref="System.Buffers.ArrayPool{T}"/> for zero
+    /// steady-state heap allocations.</para>
+    /// <para>Because the methods in this class do not implement <see cref="IDistance"/>, some
+    /// parameter and return types differ from the interface to match the nature of each
+    /// algorithm. For example, the Levenshtein methods take an <see langword="int"/>
+    /// <c>maxDistance</c> and return an <see langword="int"/> instead of <see langword="double"/>
+    /// because Levenshtein distance is always integral.</para>
+    /// <para>These methods can also be used as <see langword="string"/> and
+    /// <c>ReadOnlySpan&lt;char&gt;</c> extension methods, as in this example:</para>
+    /// <code>var distance = "hello".Levenshtein("goodbye");</code>
+    /// <para>Source: <see href="https://github.com/softwx/SoftWx.Match"/>.</para>
     /// </remarks>
     public static partial class Distance {
         // Algorithm-specific static methods live alongside their implementations

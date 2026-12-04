@@ -8,149 +8,152 @@ using System.Buffers;
 using System.Runtime.CompilerServices;
 
 namespace SoftWx.Match {
-    /// <summary>
-    /// Class providing optimized methods for computing Damerau-Levenshtein Optimal String
-    /// Alignment (OSA) comparisons between two strings.
-    /// </summary>
+    /// <summary>Computes Damerau-Levenshtein optimal string alignment (OSA) edit distance and similarity
+    /// between two strings or character spans.</summary>
     /// <remarks>
-    /// Copyright © 2015-2026 Steve Hatchett
-    /// The inspiration for creating highly optimized edit distance functions was
-    /// from Sten Hjelmqvist's "Fast, memory efficient" algorithm, described at
-    /// https://www.codeproject.com/Articles/13525/Fast-memory-efficient-Levenshtein-algorithm
-    /// The Damerau-Levenshtein algorithm is basically the Levenshtein algorithm with a
-    /// modification that considers transposition of two adjacent characters as a single edit.
-    /// The optimized algorithm was described in detail in my post at
-    /// https://blog.softwx.net/2015/01/optimizing-damerau-levenshtein_15.html
-    /// Also see https://en.wikipedia.org/wiki/Damerau%E2%80%93Levenshtein_distance
-    /// Note that this implementation of Damerau-Levenshtein is the simpler and faster optimal
-    /// string alignment (aka restricted edit) distance that differs slightly from the classic
-    /// algorithm by imposing the restriction that no substring is edited more than once. So,
-    /// for example, "CA" to "ABC" has an edit distance of 2 by a complete application of
-    /// Damerau-Levenshtein (transpose CA to AC, then insert B), but has a distance of 3 by the
-    /// method implemented here, which uses the optimal string alignment algorithm. This means
-    /// that this algorithm is not a true metric since it does not uphold the triangle inequality.
-    /// In real use though, this OSA version is often desired since it is faster and the cases
-    /// where it differs from unrestricted Damerau-Levenshtein are rare in practice.
-    /// The methods in this class are threadsafe: instances hold no state, so a single instance
-    /// can be shared across threads (for example, registered as a singleton).</remarks>
+    /// <para>The Damerau-Levenshtein algorithm extends Levenshtein edit distance by counting a transposition
+    /// of two adjacent characters as a single edit, in addition to single-character insertions, deletions,
+    /// and substitutions. This value is greater than or equal to <c>0</c>, where <c>0</c> indicates identical
+    /// inputs. Comparisons are ordinal over UTF-16 code units and case-sensitive (for example, <c>"Fred"</c>
+    /// and <c>"fred"</c> have a distance of <c>1</c>), and <see langword="null"/> strings are treated the
+    /// same as <c>""</c>.</para>
+    /// <para>This implementation computes the simpler and faster optimal string alignment (OSA, or restricted
+    /// edit) distance, which differs slightly from unrestricted Damerau-Levenshtein distance by imposing the
+    /// restriction that no substring is edited more than once. For example, transforming <c>"CA"</c> to
+    /// <c>"ABC"</c> has an unrestricted distance of <c>2</c> (transpose <c>CA</c> to <c>AC</c>, then insert
+    /// <c>B</c>), but an OSA distance of <c>3</c>. Because of this restriction, OSA is not a true metric
+    /// (it does not satisfy the triangle inequality), though it is often preferred in practice because it
+    /// is faster and differs from unrestricted Damerau-Levenshtein only in rare cases.</para>
+    /// <para>The inspiration for creating highly optimized edit distance functions came from Sten Hjelmqvist's
+    /// "Fast, memory efficient" algorithm, described at
+    /// <see href="https://www.codeproject.com/Articles/13525/Fast-memory-efficient-Levenshtein-algorithm"/>.
+    /// The optimized algorithm is described in detail at
+    /// <see href="https://blog.softwx.net/2015/01/optimizing-damerau-levenshtein_15.html"/>.
+    /// Also see <see href="https://en.wikipedia.org/wiki/Damerau%E2%80%93Levenshtein_distance"/> for general
+    /// information.</para>
+    /// <para>All methods in this class are thread-safe: instances hold no mutable state, so a single instance
+    /// can be shared across threads (for example, registered as a singleton).</para>
+    /// <para>Source: <see href="https://github.com/softwx/SoftWx.Match"/>.</para>
+    /// </remarks>
     public class DamerauOSA : IDistance, ISimilarity {
-        /// <summary>Create a new instance of DamerauOSA.</summary>
+        /// <summary>Initializes a new instance of <see cref="DamerauOSA"/>.</summary>
         public DamerauOSA() { }
 
-        /// <summary>Create a new instance of DamerauOSA using the specified expected
-        /// maximum string length that will be encountered.</summary>
+        /// <summary>Initializes a new instance of <see cref="DamerauOSA"/> with the specified expected
+        /// maximum string length.</summary>
         /// <remarks>The value no longer affects behavior or memory use (instances share the
         /// static methods' scratch buffers); this constructor is retained for compatibility.</remarks>
         /// <param name="expectedMaxStringLength">The expected maximum length of strings that will
-        /// be passed to the edit distance functions.</param>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown when expectedMaxStringLength is negative.</exception>
+        /// be passed to the Damerau-Levenshtein OSA methods.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="expectedMaxStringLength"/> is
+        /// negative.</exception>
         public DamerauOSA(int expectedMaxStringLength) {
             if (expectedMaxStringLength < 0) {
                 throw new ArgumentOutOfRangeException(nameof(expectedMaxStringLength), expectedMaxStringLength, "expectedMaxStringLength must be non-negative.");
             }
         }
 
-        /// <summary>Compute and return the Damerau-Levenshtein optimal string
-        /// alignment edit distance between two strings.</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is threadsafe.</remarks>
+        /// <summary>Computes the Damerau-Levenshtein optimal string alignment edit distance between two
+        /// strings.</summary>
+        /// <remarks>A <see langword="null"/> string is treated the same as <c>""</c>.</remarks>
         /// <param name="string1">One of the strings to compare.</param>
         /// <param name="string2">The other string to compare.</param>
-        /// <returns>0 if the strings are equivalent, otherwise a positive number whose
-        /// magnitude increases as difference between the strings increases.</returns>
+        /// <returns><c>0</c> if the strings are equivalent; otherwise a positive number whose
+        /// magnitude increases as the difference between the strings increases.</returns>
         public double Distance(string? string1, string? string2) =>
             DistanceStatic(string1.AsSpan(), string2.AsSpan());
 
-        /// <summary>Compute and return the Damerau-Levenshtein optimal string
-        /// alignment edit distance between two strings.</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is threadsafe.</remarks>
+        /// <summary>Computes the Damerau-Levenshtein optimal string alignment edit distance between two
+        /// strings within a maximum distance threshold.</summary>
+        /// <remarks>A <see langword="null"/> string is treated the same as <c>""</c>.</remarks>
         /// <param name="string1">One of the strings to compare.</param>
         /// <param name="string2">The other string to compare.</param>
-        /// <param name="maxDistance">The maximum distance that is of interest. Values less than 1
-        /// are treated as 0 (returns 0 if the strings are equal, otherwise -1), and NaN returns -1.</param>
-        /// <returns>-1 if the distance is greater than the maxDistance, 0 if the strings
-        /// are equivalent, otherwise a positive number whose magnitude increases as
-        /// difference between the strings increases.</returns>
+        /// <param name="maxDistance">The maximum distance that is of interest. Values less than <c>1</c>
+        /// are treated as <c>0</c> (returns <c>0</c> if the strings are equal; otherwise <c>-1</c>),
+        /// and <see cref="double.NaN"/> returns <c>-1</c>.</param>
+        /// <returns><c>-1</c> if the distance is greater than <paramref name="maxDistance"/> or
+        /// <paramref name="maxDistance"/> is <see cref="double.NaN"/>, <c>0</c> if the strings are
+        /// equivalent, or a positive number whose magnitude increases as the difference between the
+        /// strings increases.</returns>
         public double Distance(string? string1, string? string2, double maxDistance) =>
             Distance(string1.AsSpan(), string2.AsSpan(), maxDistance);
 
-        /// <summary>Return Damerau-Levenshtein optimal string alignment similarity
-        /// between two strings (1 - (damerau distance / len of longer string)).</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is threadsafe.</remarks>
+        /// <summary>Computes the Damerau-Levenshtein optimal string alignment similarity between two
+        /// strings.</summary>
+        /// <remarks>Computed as <c>1 - (distance / max(len1, len2))</c> (<c>1.0</c> when both are empty).
+        /// A <see langword="null"/> string is treated the same as <c>""</c>.</remarks>
         /// <param name="string1">One of the strings to compare.</param>
         /// <param name="string2">The other string to compare.</param>
-        /// <returns>The degree of similarity 0 to 1.0, where 0 represents a lack of any
-        /// notable similarity, and 1 represents equivalent strings.</returns>
+        /// <returns>The degree of similarity from <c>0</c> to <c>1.0</c>, where <c>0</c> represents
+        /// a lack of any notable similarity and <c>1.0</c> represents equivalent strings.</returns>
         public double Similarity(string? string1, string? string2) =>
             Match.Similarity.DamerauOSA(string1.AsSpan(), string2.AsSpan());
 
-        /// <summary>Return Damerau-Levenshtein optimal string alignment similarity
-        /// between two strings (1 - (damerau distance / len of longer string)).</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is threadsafe.</remarks>
+        /// <summary>Computes the Damerau-Levenshtein optimal string alignment similarity between two strings,
+        /// if it meets a minimum similarity threshold.</summary>
+        /// <remarks>Computed as <c>1 - (distance / max(len1, len2))</c> (<c>1.0</c> when both are empty).
+        /// A <see langword="null"/> string is treated the same as <c>""</c>.</remarks>
         /// <param name="string1">One of the strings to compare.</param>
         /// <param name="string2">The other string to compare.</param>
-        /// <param name="minSimilarity">The minimum similarity that is of interest.</param>
-        /// <returns>The degree of similarity 0 to 1.0, where -1 represents a similarity
-        /// lower than minSimilarity, otherwise, a number between 0 and 1.0 where 0
-        /// represents a lack of any notable similarity, and 1 represents equivalent
-        /// strings.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown when minSimilarity is NaN or outside the range 0 to 1.0.</exception>
+        /// <param name="minSimilarity">The minimum similarity that is of interest, in the range <c>0</c> to
+        /// <c>1.0</c>.</param>
+        /// <returns><c>-1</c> if the similarity is lower than <paramref name="minSimilarity"/>; otherwise
+        /// a number between <c>0</c> and <c>1.0</c>, where <c>0</c> represents a lack of any notable
+        /// similarity and <c>1.0</c> represents equivalent strings.</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="minSimilarity"/> is
+        /// <see cref="double.NaN"/> or outside the range <c>0</c> to <c>1.0</c>.</exception>
         public double Similarity(string? string1, string? string2, double minSimilarity) =>
             Match.Similarity.DamerauOSA(string1.AsSpan(), string2.AsSpan(), minSimilarity);
 
-        /// <summary>Compute and return the Damerau-Levenshtein optimal string
-        /// alignment edit distance between two character spans.</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is threadsafe.</remarks>
+        /// <summary>Computes the Damerau-Levenshtein optimal string alignment edit distance between two
+        /// character spans.</summary>
         /// <param name="string1">One of the character spans to compare.</param>
         /// <param name="string2">The other character span to compare.</param>
-        /// <returns>0 if the spans are equivalent, otherwise a positive number whose
-        /// magnitude increases as difference between the spans increases.</returns>
+        /// <returns><c>0</c> if the spans are equivalent; otherwise a positive number whose
+        /// magnitude increases as the difference between the spans increases.</returns>
         public double Distance(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2) =>
             DistanceStatic(string1, string2);
 
-        /// <summary>Compute and return the Damerau-Levenshtein optimal string
-        /// alignment edit distance between two character spans.</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is threadsafe.</remarks>
+        /// <summary>Computes the Damerau-Levenshtein optimal string alignment edit distance between two
+        /// character spans within a maximum distance threshold.</summary>
         /// <param name="string1">One of the character spans to compare.</param>
         /// <param name="string2">The other character span to compare.</param>
-        /// <param name="maxDistance">The maximum distance that is of interest. Values less than 1
-        /// are treated as 0 (returns 0 if the strings are equal, otherwise -1), and NaN returns -1.</param>
-        /// <returns>-1 if the distance is greater than the maxDistance, 0 if the spans
-        /// are equivalent, otherwise a positive number whose magnitude increases as
-        /// difference between the spans increases.</returns>
+        /// <param name="maxDistance">The maximum distance that is of interest. Values less than <c>1</c>
+        /// are treated as <c>0</c> (returns <c>0</c> if the spans are equal; otherwise <c>-1</c>),
+        /// and <see cref="double.NaN"/> returns <c>-1</c>.</param>
+        /// <returns><c>-1</c> if the distance is greater than <paramref name="maxDistance"/> or
+        /// <paramref name="maxDistance"/> is <see cref="double.NaN"/>, <c>0</c> if the spans are
+        /// equivalent, or a positive number whose magnitude increases as the difference between the
+        /// spans increases.</returns>
         public double Distance(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2, double maxDistance) {
             if (double.IsNaN(maxDistance)) return -1;
             return DistanceStatic(string1, string2, Helpers.ClampMaxDistance(maxDistance));
         }
 
-        /// <summary>Return Damerau-Levenshtein optimal string alignment similarity
-        /// between two character spans (1 - (damerau distance / len of longer span)).</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is threadsafe.</remarks>
+        /// <summary>Computes the Damerau-Levenshtein optimal string alignment similarity between two
+        /// character spans.</summary>
+        /// <remarks>Computed as <c>1 - (distance / max(len1, len2))</c> (<c>1.0</c> when both are
+        /// empty).</remarks>
         /// <param name="string1">One of the character spans to compare.</param>
         /// <param name="string2">The other character span to compare.</param>
-        /// <returns>The degree of similarity 0 to 1.0, where 0 represents a lack of any
-        /// notable similarity, and 1 represents equivalent spans.</returns>
+        /// <returns>The degree of similarity from <c>0</c> to <c>1.0</c>, where <c>0</c> represents
+        /// a lack of any notable similarity and <c>1.0</c> represents equivalent spans.</returns>
         public double Similarity(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2) =>
             Match.Similarity.DamerauOSA(string1, string2);
 
-        /// <summary>Return Damerau-Levenshtein optimal string alignment similarity
-        /// between two character spans (1 - (damerau distance / len of longer span)).</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method is threadsafe.</remarks>
+        /// <summary>Computes the Damerau-Levenshtein optimal string alignment similarity between two
+        /// character spans, if it meets a minimum similarity threshold.</summary>
+        /// <remarks>Computed as <c>1 - (distance / max(len1, len2))</c> (<c>1.0</c> when both are
+        /// empty).</remarks>
         /// <param name="string1">One of the character spans to compare.</param>
         /// <param name="string2">The other character span to compare.</param>
-        /// <param name="minSimilarity">The minimum similarity that is of interest.</param>
-        /// <returns>The degree of similarity 0 to 1.0, where -1 represents a similarity
-        /// lower than minSimilarity, otherwise, a number between 0 and 1.0 where 0
-        /// represents a lack of any notable similarity, and 1 represents equivalent
-        /// spans.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown when minSimilarity is NaN or outside the range 0 to 1.0.</exception>
+        /// <param name="minSimilarity">The minimum similarity that is of interest, in the range <c>0</c> to
+        /// <c>1.0</c>.</param>
+        /// <returns><c>-1</c> if the similarity is lower than <paramref name="minSimilarity"/>; otherwise
+        /// a number between <c>0</c> and <c>1.0</c>, where <c>0</c> represents a lack of any notable
+        /// similarity and <c>1.0</c> represents equivalent spans.</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="minSimilarity"/> is
+        /// <see cref="double.NaN"/> or outside the range <c>0</c> to <c>1.0</c>.</exception>
         public double Similarity(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2, double minSimilarity) =>
             Match.Similarity.DamerauOSA(string1, string2, minSimilarity);
 
@@ -277,11 +280,20 @@ namespace SoftWx.Match {
 
     // DamerauOSA members of the static Distance class, kept here so this file can be copied on its own.
     public static partial class Distance {
-        /// <inheritdoc cref="Match.DamerauOSA.Distance(string, string)"/>
+        /// <inheritdoc cref="Match.DamerauOSA.Distance(string?, string?)"/>
         public static int DamerauOSA(this string? string1, string? string2) =>
             Match.DamerauOSA.DistanceStatic(string1.AsSpan(), string2.AsSpan());
 
-        /// <inheritdoc cref="Match.DamerauOSA.Distance(string, string, double)"/>
+        /// <summary>Computes the Damerau-Levenshtein optimal string alignment edit distance between two
+        /// strings within a maximum distance threshold.</summary>
+        /// <remarks>A <see langword="null"/> string is treated the same as <c>""</c>.</remarks>
+        /// <param name="string1">One of the strings to compare.</param>
+        /// <param name="string2">The other string to compare.</param>
+        /// <param name="maxDistance">The maximum distance that is of interest. Values less than <c>1</c>
+        /// are treated as <c>0</c> (returns <c>0</c> if the strings are equal; otherwise <c>-1</c>).</param>
+        /// <returns><c>-1</c> if the distance is greater than <paramref name="maxDistance"/>, <c>0</c>
+        /// if the strings are equivalent, or a positive integer whose magnitude increases as the
+        /// difference between the strings increases.</returns>
         public static int DamerauOSA(this string? string1, string? string2, int maxDistance) =>
             Match.DamerauOSA.DistanceStatic(string1.AsSpan(), string2.AsSpan(), maxDistance);
 
@@ -289,18 +301,26 @@ namespace SoftWx.Match {
         public static int DamerauOSA(this ReadOnlySpan<char> string1, ReadOnlySpan<char> string2) =>
             Match.DamerauOSA.DistanceStatic(string1, string2);
 
-        /// <inheritdoc cref="Match.DamerauOSA.Distance(ReadOnlySpan{char}, ReadOnlySpan{char}, double)"/>
+        /// <summary>Computes the Damerau-Levenshtein optimal string alignment edit distance between two
+        /// character spans within a maximum distance threshold.</summary>
+        /// <param name="string1">One of the character spans to compare.</param>
+        /// <param name="string2">The other character span to compare.</param>
+        /// <param name="maxDistance">The maximum distance that is of interest. Values less than <c>1</c>
+        /// are treated as <c>0</c> (returns <c>0</c> if the spans are equal; otherwise <c>-1</c>).</param>
+        /// <returns><c>-1</c> if the distance is greater than <paramref name="maxDistance"/>, <c>0</c>
+        /// if the spans are equivalent, or a positive integer whose magnitude increases as the
+        /// difference between the spans increases.</returns>
         public static int DamerauOSA(this ReadOnlySpan<char> string1, ReadOnlySpan<char> string2, int maxDistance) =>
             Match.DamerauOSA.DistanceStatic(string1, string2, maxDistance);
     }
 
     // DamerauOSA members of the static Similarity class, kept here so this file can be copied on its own.
     public static partial class Similarity {
-        /// <inheritdoc cref="Match.DamerauOSA.Similarity(string, string)"/>
+        /// <inheritdoc cref="Match.DamerauOSA.Similarity(string?, string?)"/>
         public static double DamerauOSA(string? string1, string? string2) =>
             DamerauOSA(string1.AsSpan(), string2.AsSpan());
 
-        /// <inheritdoc cref="Match.DamerauOSA.Similarity(string, string, double)"/>
+        /// <inheritdoc cref="Match.DamerauOSA.Similarity(string?, string?, double)"/>
         public static double DamerauOSA(string? string1, string? string2, double minSimilarity) =>
             DamerauOSA(string1.AsSpan(), string2.AsSpan(), minSimilarity);
 

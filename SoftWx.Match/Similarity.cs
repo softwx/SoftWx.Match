@@ -4,11 +4,14 @@
 // <authors> Steve Hatchett
 
 namespace SoftWx.Match {
-    /// <summary>The Similarity class provides threadsafe static methods that compute a
-    /// normalized value of similarity between two strings.</summary>
-    /// <remarks>The methods are static versions of methods from classes that implement
-    /// the ISimilarity interface. These methods use a per-thread scratch buffer
-    /// and ArrayPool for zero steady-state heap allocations.</remarks>
+    /// <summary>Provides thread-safe static methods for computing a normalized similarity between two strings
+    /// or character spans.</summary>
+    /// <remarks>
+    /// <para>The methods in this class are static versions of methods from classes that implement
+    /// <see cref="ISimilarity"/>. They use a per-thread scratch buffer and
+    /// <see cref="System.Buffers.ArrayPool{T}"/> for zero steady-state heap allocations.</para>
+    /// <para>Source: <see href="https://github.com/softwx/SoftWx.Match"/>.</para>
+    /// </remarks>
     public static partial class Similarity {
         // Algorithm-specific static methods live alongside their implementations
         // (e.g., Levenshtein.cs, DamerauOSA.cs) so individual algorithms can be copied standalone.

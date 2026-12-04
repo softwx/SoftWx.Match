@@ -15,57 +15,58 @@ namespace SoftWx.Match {
     /// <see cref="Transform.NormalizeString(string?, DigitHandling)"/>. Digits of other scripts are always kept
     /// unchanged.</summary>
     public enum DigitHandling {
-        /// <summary>Preserve ASCII digits (<c>'0'</c>–<c>'9'</c>) unchanged.</summary>
+        /// <summary>Preserves ASCII digits (<c>'0'</c>–<c>'9'</c>) unchanged.</summary>
         Keep = 0,
-        /// <summary>Remove all ASCII digits.</summary>
+        /// <summary>Removes all ASCII digits.</summary>
         Remove = 1,
-        /// <summary>Convert common typo/OCR digits (<c>'0'</c> to <c>'o'</c> and <c>'1'</c> to <c>'l'</c>)
-        /// and remove all other digits.</summary>
+        /// <summary>Converts common typo/OCR digits (<c>'0'</c> to <c>'o'</c> and <c>'1'</c> to <c>'l'</c>)
+        /// and removes all other ASCII digits.</summary>
         CommonTypos = 2,
-        /// <summary>Convert all ASCII digits to letter look-alikes
+        /// <summary>Converts all ASCII digits to letter look-alikes
         /// (<c>0→o, 1→l, 2→z, 3→e, 4→a, 5→s, 6→g, 7→t, 8→b, 9→g</c>).</summary>
         AllToLetters = 3
     }
 
-    /// <summary>The Transform class provides thread-safe static and extension methods that
-    /// normalize, standardize, or simplify strings and words to support fuzzy matching.</summary>
-    /// <remarks>https://github.com/softwx/SoftWx.Match
-    /// All methods in this class are stateless and thread-safe. Methods use a per-thread scratch
-    /// buffer to avoid intermediate heap allocations, with an <c>ArrayPool&lt;char&gt;</c> fallback
-    /// for long inputs.</remarks>
+    /// <summary>Provides thread-safe static and extension methods that normalize, standardize, or simplify
+    /// strings and words to support fuzzy matching.</summary>
+    /// <remarks>
+    /// <para>All methods in this class are stateless and thread-safe. Methods use a per-thread scratch
+    /// buffer to avoid intermediate heap allocations, with an <see cref="ArrayPool{T}"/> fallback
+    /// for long inputs.</para>
+    /// <para>Source: <see href="https://github.com/softwx/SoftWx.Match"/>.</para>
+    /// </remarks>
     public static class Transform {
         /// <summary>The major package version in which the output of any <see cref="Transform"/> method
         /// last changed.</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// Output changes only in major versions, and not every major version changes it. Store this
+        /// <remarks>Output changes only in major versions, and not every major version changes it. Store this
         /// number with any values built from <see cref="Transform"/> output (such as stored
         /// <see cref="SimplifiedWord(string?)"/> results) and rebuild those values when it changes.</remarks>
         public const int OutputVersion = 4;
 
         /// <summary>Normalizes a string by folding case, Latin diacritics and letters, digits,
         /// punctuation, and whitespace into lowercase words for fuzzy matching.</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// Intended for text such as names and addresses, and for preparing input for
+        /// <remarks>
+        /// <para>Intended for text such as names and addresses, and for preparing input for
         /// <see cref="StandardizeName(string?, bool)"/>, <see cref="SimplifiedWord(string?)"/>,
-        /// <c>Levenshtein</c>, and <c>DamerauOSA</c>.
-        /// Letters are lowercased. Latin letters are folded to ASCII <c>'a'</c>–<c>'z'</c>: diacritics
-        /// are stripped (via Unicode Form D), and non-decomposable Latin letters (such as <c>ß</c>,
-        /// <c>æ</c>, <c>œ</c>, <c>ø</c>, <c>ł</c>, <c>đ</c>, <c>þ</c>, <c>ı</c>, <c>ə</c>, <c>ŋ</c>,
-        /// <c>ɛ</c>, <c>ɓ</c>) and common typographic ligatures are folded the way names using them are
-        /// usually written in English (<c>"Əliyev"</c> to <c>"aliyev"</c>); rarer Latin letters are kept.
-        /// Catalan <c>"l·l"</c> stays one word (<c>"Col·lell"</c> to <c>"collell"</c>).
-        /// Letters and digits of other scripts (such as Cyrillic, Greek, Arabic, Devanagari, or Chinese)
-        /// are kept. Combining marks (such as accents and optional vowel marks) are stripped from Greek,
-        /// Cyrillic, Armenian, Hebrew, and Arabic letters, and Greek final sigma becomes <c>σ</c>; marks
-        /// that are part of letters in other scripts are kept, in composed form (Unicode Form C).
-        /// Whitespace, control characters, ASCII punctuation and symbols (including periods, dashes,
-        /// slashes, brackets, <c>#</c>, and <c>&amp;</c>), non-ASCII dashes and ellipses, and common word
-        /// separators of other scripts (such as the Arabic comma, Devanagari danda, and ideographic full
-        /// stop) are converted to a single ASCII space. Apostrophes, quotation marks, and <c>!</c> are
-        /// deleted without inserting a space, as are non-ASCII symbols (such as <c>©</c> and emoji) and
-        /// other remaining non-letter characters (including unpaired surrogates and Unicode
-        /// noncharacters). Leading, trailing, and repeated spaces are removed.
-        /// This method is thread-safe.</remarks>
+        /// <c>Levenshtein</c>, and <c>DamerauOSA</c>.</para>
+        /// <para>Letters are lowercased. Accents are stripped from Latin letters, and special Latin
+        /// letters and ligatures are folded to ASCII <c>'a'</c>–<c>'z'</c> (such as <c>"José Weiß"</c>
+        /// to <c>"jose weiss"</c> and <c>"Əliyev"</c> to <c>"aliyev"</c>), while rarer Latin letters are
+        /// kept. Catalan <c>"l·l"</c> stays one word (<c>"Col·lell"</c> to <c>"collell"</c>). Letters and
+        /// digits of other scripts (such as Cyrillic, Greek, Arabic, Devanagari, and Chinese) are kept;
+        /// accents and optional marks are stripped from Greek, Cyrillic, Armenian, Hebrew, and Arabic
+        /// (such as <c>"Νίκος"</c> to <c>"νικοσ"</c>), while marks that are part of letters in other
+        /// scripts are kept in composed form (Unicode Form C).</para>
+        /// <para>Whitespace, control characters, ASCII punctuation and symbols (except apostrophes,
+        /// quotes, and <c>!</c>), non-ASCII dashes, ellipses, bullets, middle dots, guillemets,
+        /// <c>¡</c>, <c>¿</c>, and common word separators of other scripts collapse to a single ASCII
+        /// space. Full-width ASCII characters are handled like their ASCII equivalents. Apostrophes,
+        /// quotation marks, <c>!</c>, other non-ASCII punctuation and symbols (such as <c>§</c> and
+        /// emoji), invisible format characters (such as soft hyphens and zero-width characters),
+        /// unpaired surrogates, and Unicode noncharacters are removed without adding a space (such as
+        /// <c>"O'Brien"</c> to <c>"obrien"</c>). Leading and trailing spaces are trimmed. This method
+        /// is thread-safe.</para>
+        /// </remarks>
         /// <param name="text">The string to normalize, or <see langword="null"/>.</param>
         /// <param name="digitHandling">How ASCII digits (<c>'0'</c>–<c>'9'</c>) are handled.
         /// Defaults to <see cref="DigitHandling.Keep"/>.</param>
@@ -83,40 +84,34 @@ namespace SoftWx.Match {
             return ToResult(buf, length, text.AsSpan(), text);
         }
 
-        /// <summary>Standardizes multi-word and compound person-name prefix variants (such as
-        /// Arabic theophoric <c>abd</c> names, Dutch/German <c>van der</c>/<c>vander</c>, Romance
-        /// <c>de la</c>/<c>dela</c>, and <c>mc</c>/<c>st</c> prefixes) into a consistent form.</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// Expects pre-normalized lowercase space-separated input (such as the output of
-        /// <see cref="NormalizeString(string?, DigitHandling)"/>). The rules match only ASCII words, so
-        /// words in other scripts pass through unchanged.
-        /// Primarily intended for person names, though it may be applicable to other domains.
-        /// Rules are tuned for English-language data entry, while also being useful for non-English
-        /// names (such as Hispanic and transliterated Arabic names) in the context of English-speaker
-        /// data entry.
-        /// Arabic theophoric <c>abd</c> forms (e.g., <c>"abd al rahman"</c>, <c>"abdelrahman"</c>,
-        /// <c>"abdurrahman"</c>, <c>"abdirahman"</c>) are canonicalized and split into
-        /// <c>"abdul &lt;name&gt;"</c> so the high-value second component stands alone, while
-        /// <c>abdullah</c> forms remain a single word. Arabic <c>al</c> and <c>el</c> are never
-        /// joined, so the root stands on its own. The unambiguous pre-joined particles (<c>vander</c>,
-        /// <c>vanden</c>, <c>vande</c>, <c>vonder</c>, <c>mc</c>, <c>st</c>) are joined to the
-        /// following word.
-        /// When <paramref name="isFamilyName"/> is <see langword="true"/>, multi-word particles
-        /// (<c>van der</c>, <c>van den</c>, <c>van de</c>, <c>von der</c>, <c>de la</c>,
-        /// <c>de los</c>, <c>de las</c>) and single-word surname particles (<c>van</c>, <c>von</c>,
-        /// <c>de</c>, <c>del</c>, <c>da</c>, <c>di</c>, <c>du</c>, <c>la</c>, <c>le</c>, <c>san</c>,
-        /// <c>santa</c>, <c>mac</c>, <c>do</c>, <c>dos</c>, <c>das</c>, <c>dela</c>, <c>delos</c>,
-        /// <c>delas</c>, <c>della</c>) are also joined to the following word (e.g., <c>"van der meer"</c>
-        /// to <c>"vandermeer"</c>, <c>"van dyke"</c> to <c>"vandyke"</c>). A particle never joins an
-        /// <c>abd</c> form, or another particle that has a word of its own to join; that word is handled
-        /// on its own (<c>"de abd al rahman"</c> to <c>"de abdul rahman"</c>, and <c>"von la roche"</c>
-        /// to <c>"von laroche"</c> in a family name).
-        /// Leave <paramref name="isFamilyName"/> as <see langword="false"/> for given names,
-        /// full names, or unknown fields so names such as <c>"van william"</c> or
-        /// <c>"maria de los angeles"</c> are not joined.
-        /// This method is thread-safe.</remarks>
-        /// <param name="name">The pre-normalized lowercase name string to standardize, or <see langword="null"/>.</param>
-        /// <param name="isFamilyName">If <see langword="true"/>, also join multi-word and single-word
+        /// <summary>Standardizes common multi-word and compound person-name prefixes (such as
+        /// <c>abd al rahman</c>/<c>abdelrahman</c>, <c>van der</c>/<c>vander</c>,
+        /// <c>de la</c>/<c>dela</c>, and <c>mc</c>/<c>st</c>) into a consistent form.</summary>
+        /// <remarks>
+        /// <para>Expects pre-normalized lowercase space-separated input (such as from
+        /// <see cref="NormalizeString(string?, DigitHandling)"/>). Rules match ASCII words only (words
+        /// in other scripts pass through unchanged). Primarily intended for person names in
+        /// English-language data entry, including non-English names entered by English speakers.</para>
+        /// <para>Arabic <c>abd</c> compound names (such as <c>"abd al rahman"</c>, <c>"abdelrahman"</c>,
+        /// and <c>"abdurrahman"</c>) become <c>"abdul &lt;name&gt;"</c>, while <c>abdullah</c> stays
+        /// one word and Arabic <c>al</c> and <c>el</c> stay separate. Unambiguous pre-joined prefixes
+        /// (<c>vander</c>, <c>vanden</c>, <c>vande</c>, <c>vonder</c>, <c>mc</c>, <c>st</c>) join the
+        /// following word (such as <c>"mc donald"</c> to <c>"mcdonald"</c>).</para>
+        /// <para>When <paramref name="isFamilyName"/> is <see langword="true"/>, also joins multi-word
+        /// (<c>van der</c>, <c>van den</c>, <c>van de</c>, <c>von der</c>, <c>de la</c>, <c>de los</c>,
+        /// <c>de las</c>) and single-word (<c>van</c>, <c>von</c>, <c>de</c>, <c>del</c>, <c>da</c>,
+        /// <c>di</c>, <c>du</c>, <c>la</c>, <c>le</c>, <c>san</c>, <c>santa</c>, <c>mac</c>, <c>do</c>,
+        /// <c>dos</c>, <c>das</c>, <c>dela</c>, <c>delos</c>, <c>delas</c>, <c>della</c>) surname
+        /// particles to the following word (such as <c>"de la cruz"</c> to <c>"delacruz"</c> and
+        /// <c>"van dyke"</c> to <c>"vandyke"</c>). A particle never joins an <c>abd</c> name,
+        /// <c>al</c>/<c>el</c>, or another particle that has its own word to join. Leave
+        /// <paramref name="isFamilyName"/> as <see langword="false"/> for given names, full names, or
+        /// unknown fields so names such as <c>"van william"</c> or <c>"maria de los angeles"</c> stay
+        /// separate. This method is thread-safe.</para>
+        /// </remarks>
+        /// <param name="name">The pre-normalized lowercase name string to standardize, or
+        /// <see langword="null"/>.</param>
+        /// <param name="isFamilyName">If <see langword="true"/>, also joins multi-word and single-word
         /// surname particles (such as <c>"de la cruz"</c>, <c>"van dyke"</c>, <c>"dela cruz"</c>) to
         /// the following word. Defaults to <see langword="false"/>.</param>
         /// <returns>The standardized name string, <see cref="string.Empty"/> if empty, or
@@ -130,15 +125,15 @@ namespace SoftWx.Match {
 
         /// <summary>Returns a simplified pseudo-phonetic form of a single word designed to collapse
         /// spelling variants into cohesive buckets while keeping distinct words separate.</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method expects a single pre-normalized lowercase word. Its rules are for ASCII letters
-        /// (<c>'a'</c>–<c>'z'</c>); other characters pass through unchanged, except that repeated characters
-        /// are collapsed to one. Multi-word strings (such as full names)
-        /// should be normalized and split into individual words before calling this method.
-        /// Primarily intended for person names, though it may be applicable to other domains.
-        /// Rules are tuned for English-language data entry, while also being useful for non-English
-        /// names (such as Hispanic and transliterated Arabic names) in the context of English-speaker
-        /// data entry. This method is thread-safe.</remarks>
+        /// <remarks>
+        /// <para>Expects a single pre-normalized lowercase word. Its rules apply to ASCII letters
+        /// (<c>'a'</c>–<c>'z'</c>); other characters pass through unchanged, except that repeated
+        /// characters are collapsed to one. Multi-word strings (such as full names) should be normalized
+        /// and split into individual words before calling this method.</para>
+        /// <para>Primarily intended for person names in English-language data entry, including non-English
+        /// names (such as Hispanic and transliterated Arabic names) entered by English speakers, though
+        /// it may be applicable to other domains. This method is thread-safe.</para>
+        /// </remarks>
         /// <param name="word">The pre-normalized lowercase word to simplify, or <see langword="null"/>.</param>
         /// <returns>The simplified form of <paramref name="word"/>, <see cref="string.Empty"/> if empty,
         /// or <see langword="null"/> if <paramref name="word"/> is <see langword="null"/>.</returns>
@@ -151,13 +146,13 @@ namespace SoftWx.Match {
 
         /// <summary>Normalizes a character span by folding case, Latin diacritics and letters, digits,
         /// punctuation, and whitespace into lowercase words for fuzzy matching.</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// See <see cref="NormalizeString(string?, DigitHandling)"/> for the rules. This method is
-        /// thread-safe.</remarks>
+        /// <remarks>See <see cref="NormalizeString(string?, DigitHandling)"/> for the normalization
+        /// rules. This method is thread-safe.</remarks>
         /// <param name="text">The character span to normalize.</param>
         /// <param name="digitHandling">How ASCII digits (<c>'0'</c>–<c>'9'</c>) are handled.
         /// Defaults to <see cref="DigitHandling.Keep"/>.</param>
-        /// <returns>The normalized string, or <see cref="string.Empty"/> if empty or no characters remain.</returns>
+        /// <returns>The normalized string, or <see cref="string.Empty"/> if empty or no characters
+        /// remain.</returns>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="digitHandling"/> is not a
         /// defined <see cref="DigitHandling"/> value.</exception>
         public static string NormalizeString(
@@ -171,9 +166,8 @@ namespace SoftWx.Match {
 
         /// <summary>Attempts to write the normalized form of <paramref name="text"/> into
         /// <paramref name="destination"/> with zero heap allocations for ASCII inputs.</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// See <see cref="NormalizeString(string?, DigitHandling)"/> for the rules. This method is
-        /// thread-safe.</remarks>
+        /// <remarks>See <see cref="NormalizeString(string?, DigitHandling)"/> for the normalization
+        /// rules. This method is thread-safe.</remarks>
         /// <param name="text">The character span to normalize.</param>
         /// <param name="destination">The span to receive the normalized characters.</param>
         /// <param name="charsWritten">When this method returns <see langword="true"/>, the number of
@@ -199,15 +193,12 @@ namespace SoftWx.Match {
             return TryCopy(buf, length, destination, out charsWritten);
         }
 
-        /// <summary>Standardizes multi-word and compound person-name prefix variants in a character
+        /// <summary>Standardizes common multi-word and compound person-name prefixes in a character
         /// span into a consistent form.</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// Expects pre-normalized lowercase space-separated input. Primarily intended for person
-        /// names (tuned for English-language data entry, including non-English names such as Hispanic
-        /// and transliterated Arabic names entered by English speakers), though it may be applicable
-        /// to other domains. This method is thread-safe.</remarks>
+        /// <remarks>See <see cref="StandardizeName(string?, bool)"/> for the standardization rules.
+        /// This method is thread-safe.</remarks>
         /// <param name="name">The pre-normalized lowercase name span to standardize.</param>
-        /// <param name="isFamilyName">If <see langword="true"/>, also join multi-word and single-word
+        /// <param name="isFamilyName">If <see langword="true"/>, also joins multi-word and single-word
         /// surname particles to the following word. Defaults to <see langword="false"/>.</param>
         /// <returns>The standardized name string, or <see cref="string.Empty"/> if empty.</returns>
         public static string StandardizeName(this ReadOnlySpan<char> name, bool isFamilyName = false) {
@@ -218,16 +209,13 @@ namespace SoftWx.Match {
 
         /// <summary>Attempts to write the standardized form of <paramref name="name"/> into
         /// <paramref name="destination"/> with zero heap allocations.</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// Expects pre-normalized lowercase space-separated input. Primarily intended for person
-        /// names (tuned for English-language data entry, including non-English names such as Hispanic
-        /// and transliterated Arabic names entered by English speakers), though it may be applicable
-        /// to other domains. This method is thread-safe.</remarks>
+        /// <remarks>See <see cref="StandardizeName(string?, bool)"/> for the standardization rules.
+        /// This method is thread-safe.</remarks>
         /// <param name="name">The pre-normalized lowercase name span to standardize.</param>
         /// <param name="destination">The span to receive the standardized characters.</param>
         /// <param name="charsWritten">When this method returns <see langword="true"/>, the number of
         /// characters written to <paramref name="destination"/>; otherwise <c>0</c>.</param>
-        /// <param name="isFamilyName">If <see langword="true"/>, also join multi-word and single-word
+        /// <param name="isFamilyName">If <see langword="true"/>, also joins multi-word and single-word
         /// surname particles to the following word. Defaults to <see langword="false"/>.</param>
         /// <returns><see langword="true"/> if <paramref name="destination"/> was large enough to receive
         /// the standardized name; otherwise <see langword="false"/>.</returns>
@@ -247,15 +235,11 @@ namespace SoftWx.Match {
 
         /// <summary>Returns a simplified pseudo-phonetic form of a single word span designed to
         /// collapse spelling variants into cohesive buckets while keeping distinct words separate.</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method expects a single pre-normalized lowercase word. Its rules are for ASCII letters
-        /// (<c>'a'</c>–<c>'z'</c>); other characters pass through unchanged, except that repeated characters
-        /// are collapsed to one. Primarily intended for person names
-        /// (tuned for English-language data entry, including non-English names such as Hispanic
-        /// and transliterated Arabic names entered by English speakers), though it may be
-        /// applicable to other domains. This method is thread-safe.</remarks>
+        /// <remarks>See <see cref="SimplifiedWord(string?)"/> for the simplification rules. This method
+        /// is thread-safe.</remarks>
         /// <param name="word">The pre-normalized lowercase word span to simplify.</param>
-        /// <returns>The simplified form of <paramref name="word"/>, or <see cref="string.Empty"/> if empty.</returns>
+        /// <returns>The simplified form of <paramref name="word"/>, or <see cref="string.Empty"/> if
+        /// empty.</returns>
         public static string SimplifiedWord(this ReadOnlySpan<char> word) {
             if (word.IsEmpty) return string.Empty;
             char[] buf = SimplifyToBuffer(word, out int length);
@@ -264,13 +248,8 @@ namespace SoftWx.Match {
 
         /// <summary>Attempts to write the simplified pseudo-phonetic form of a single word span into
         /// <paramref name="destination"/> with zero heap allocations for typical word lengths.</summary>
-        /// <remarks>https://github.com/softwx/SoftWx.Match
-        /// This method expects a single pre-normalized lowercase word. Its rules are for ASCII letters
-        /// (<c>'a'</c>–<c>'z'</c>); other characters pass through unchanged, except that repeated characters
-        /// are collapsed to one. Primarily intended for person names
-        /// (tuned for English-language data entry, including non-English names such as Hispanic
-        /// and transliterated Arabic names entered by English speakers), though it may be
-        /// applicable to other domains. This method is thread-safe.</remarks>
+        /// <remarks>See <see cref="SimplifiedWord(string?)"/> for the simplification rules. This method
+        /// is thread-safe.</remarks>
         /// <param name="word">The pre-normalized lowercase word span to simplify.</param>
         /// <param name="destination">The span to receive the simplified characters. Contents beyond
         /// <paramref name="charsWritten"/> are unspecified (they may be used as working space).</param>
@@ -423,9 +402,8 @@ namespace SoftWx.Match {
             return mayExpandLigatures ? workLen * 3 : workLen;
         }
 
-        /// <summary>Writes the normalized characters of <paramref name="source"/> into
-        /// <paramref name="outBuf"/> (which must hold at least GetMaxNormalizedLength chars)
-        /// and returns the written length.</summary>
+        // Writes the normalized characters of source into outBuf (which must hold at least
+        // GetMaxNormalizedLength chars) and returns the written length.
         private static int NormalizeCore(
             ReadOnlySpan<char> source,
             Span<char> outBuf,
@@ -745,9 +723,8 @@ namespace SoftWx.Match {
             return srcLen + (srcLen >> 1) + 4;
         }
 
-        /// <summary>Standardizes pre-normalized lowercase space-separated name tokens from
-        /// <paramref name="source"/> into <paramref name="outBuf"/> (which must hold at least
-        /// GetMaxStandardizedLength chars) and returns the written length.</summary>
+        // Standardizes pre-normalized lowercase space-separated name tokens from source into outBuf
+        // (which must hold at least GetMaxStandardizedLength chars) and returns the written length.
         private static int StandardizeCore(ReadOnlySpan<char> source, Span<char> outBuf, bool isFamilyName) {
             int srcLen = source.Length;
             int outLen = 0;
@@ -839,8 +816,8 @@ namespace SoftWx.Match {
             return isPair || NextToken(source, end, out _).Length < 2 || !IsParticle(t, isFamilyName: true);
         }
 
-        /// <summary>Attempts to handle Arabic theophoric <c>abd</c> / transposed <c>adb</c> tokens.
-        /// Returns <c>true</c> (after appending the standardized form) if handled.</summary>
+        // Attempts to handle Arabic abd / transposed adb tokens.
+        // Returns true (after appending the standardized form) if handled.
         private static bool TryAppendArabicAbd(
             ReadOnlySpan<char> t0,
             ReadOnlySpan<char> t1,
