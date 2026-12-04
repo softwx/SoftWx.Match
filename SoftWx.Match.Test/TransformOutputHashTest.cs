@@ -24,8 +24,8 @@ namespace SoftWx.Match.Test {
     // TransformOutputHashes.txt. Most inputs are nonsense; the point is complete coverage of everything
     // short, which real-name tests (NameRegressionTest) can't give.
     //
-    // When a section's hash matches, its outputs are saved once, gzipped, to the git-ignored
-    // TransformOutputs folder. When a hash later doesn't match, the saved outputs of the recorded hash
+    // Each section's outputs are saved once per hash, gzipped, to the git-ignored TransformOutputs folder
+    // (CI uploads that folder when the tests fail). When a hash later doesn't match, the saved outputs of the recorded hash
     // are compared with the current ones, and the failure lists the inputs whose output changed.
     // Set SOFTWX_TRANSFORM_ACCEPT=1 to record the current hashes. A missing hash file is always recorded.
     // When a new .NET major version is added to the test targets, its newer Unicode data can change
@@ -71,7 +71,7 @@ namespace SoftWx.Match.Test {
                 } else if (expected != null && expected != hash) {
                     failures.Add(DescribeChange(section, lines, Path.Combine(outputsFolder, expected + ".txt.gz"), report));
                 }
-                if (expected == hash || accept || recorded == null) SaveOutputs(Path.Combine(outputsFolder, hash + ".txt.gz"), lines);
+                SaveOutputs(Path.Combine(outputsFolder, hash + ".txt.gz"), lines);
             }
 
             if (recorded == null || accept) WriteHashes(hashPath, current);
@@ -204,8 +204,9 @@ namespace SoftWx.Match.Test {
                 + string.Join(Environment.NewLine, formatted.Take(ExamplesPerSection));
         }
 
-        // Saves a section's outputs under their hash. It's only a cache for DescribeChange, so a failure to
-        // write (such as the net8.0 and net10.0 test runs saving the same file at once) is ignored.
+        // Saves a section's outputs under their hash, whether or not it matches, so the outputs of another
+        // machine (such as a CI artifact) can be compared with these. It's only a cache, so a failure to write
+        // (such as the net8.0 and net10.0 test runs saving the same file at once) is ignored.
         private static void SaveOutputs(string path, List<string> lines) {
             if (File.Exists(path)) return;
             try {

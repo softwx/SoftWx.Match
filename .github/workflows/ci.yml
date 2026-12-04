@@ -43,6 +43,16 @@ jobs:
       - name: Test (.NET 8, Debug)
         run: dotnet test SoftWx.Match.Test/SoftWx.Match.Test.csproj --configuration Debug -f net8.0 --verbosity normal
 
+      - name: Upload Transform outputs on test failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: transform-outputs-${{ matrix.os }}
+          path: |
+            SoftWx.Match.Test/TransformOutputs/
+            SoftWx.Match.Test/bin/*/*/transform-output-changes.txt
+          if-no-files-found: ignore
+
       - name: Verify standalone single-algorithm copyability (.NET 8)
         shell: pwsh
         run: |
