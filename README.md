@@ -284,7 +284,7 @@ dotnet run --project SoftWx.Match.Benchmark -c Release
 - **Breaking:** `StandardizeName` no longer joins a particle onto a following `abd` name or onto another particle that has a word of its own to join: with `isFamilyName: true`, `"de abd al rahman"` gives `"de abdul rahman"` (previously `"deabd alrahman"`) and `"von la roche"` gives `"von laroche"` (previously `"vonla roche"`). With `isFamilyName: true`, it also joins the Portuguese particles `do`, `dos`, and `das` (`"dos santos"` gives `"dossantos"`)
 - Fixed `NormalizeString` and `TryNormalizeString` throwing `ArgumentException` for input containing an unpaired surrogate (malformed UTF-16) or U+FFFE (a byte-swapped byte order mark); these are now deleted
 - Added `Transform.OutputVersion`, the major version in which `Transform` output last changed, to store with values built from `Transform` output so you know when to rebuild them
-- Faster (measured against v3.3.0 on `.NET 10`): `StandardizeName` is ~35–45% faster, `NormalizeString` on ASCII input is ~15–35% faster, and `SimplifiedWord` is ~10% faster. Also code simplifications across `DamerauOSA`, `Levenshtein`, and `Transform`
+- Faster (measured against v3.3.0 on `.NET 10`): `NormalizeString` on ASCII input is ~30–60% faster (about the same on non-ASCII input), `StandardizeName` is ~15–20% faster, and `SimplifiedWord` is ~10% faster. Also code simplifications across `DamerauOSA`, `Levenshtein`, and `Transform`
 
 **v3.3.0**
 - **Breaking:** Fixed `StandardizeName` wrongly splitting some names that follow or start with `abd`. Results change for the affected names:
