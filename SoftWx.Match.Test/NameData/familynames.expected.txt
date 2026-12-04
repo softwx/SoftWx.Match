@@ -732,8 +732,8 @@ Dipanda	dipanda
 Dirloaica	dirloaica
 Disertori	disertori
 Distelhorst	distelhorst
-Do Amaral	doamaral
-Do Marcolino	domarcolino
+Do Amaral	do amaral
+Do Marcolino	do marcolino
 Doaré	doare
 Dobbels	dobbels
 Doerrer	doerrer
@@ -794,7 +794,7 @@ Duțan	dutan
 Działocha	dzialocha
 Dziewientnik	dziewientnik
 Díaz de Mendívil	diaz demendivil
-Dô Huu	dohuu
+Dô Huu	do huu
 Dõmov	domov
 Döhnel	dohnel
 Dăneșan	danesan
@@ -3109,8 +3109,8 @@ de los Cobos	deloscobos
 de los Reyes	delosreyes
 de los Ríos	delosrios
 di Sebastiano	disebastiano
-do Prado	doprado
-do Rosário	dorosario
+do Prado	do prado
+do Rosário	do rosario
 dos Anjos	dosanjos
 dos Campos	doscampos
 dos Ramos	dosramos

@@ -12,8 +12,8 @@ using System.Text;
 
 namespace SoftWx.Match {
     /// <summary>Specifies how ASCII digits (<c>'0'</c>–<c>'9'</c>) are handled by
-    /// <see cref="Transform.NormalizeString(string?, DigitHandling)"/>. Digits of other scripts are always kept
-    /// unchanged.</summary>
+    /// <see cref="Transform.NormalizeString(string?, DigitHandling)"/>. Full-width digits (<c>'０'</c>–<c>'９'</c>)
+    /// are handled like ASCII digits; digits of other scripts are always kept unchanged.</summary>
     public enum DigitHandling {
         /// <summary>Preserves ASCII digits (<c>'0'</c>–<c>'9'</c>) unchanged.</summary>
         Keep = 0,
@@ -41,7 +41,7 @@ namespace SoftWx.Match {
         /// <remarks>Output changes only in major versions, and not every major version changes it. Store this
         /// number with any values built from <see cref="Transform"/> output (such as stored
         /// <see cref="SimplifiedWord(string?)"/> results) and rebuild those values when it changes.</remarks>
-        public const int OutputVersion = 4;
+        public static int OutputVersion => 4;
 
         /// <summary>Normalizes a string by folding case, Latin diacritics and letters, digits,
         /// punctuation, and whitespace into lowercase words for fuzzy matching.</summary>
@@ -100,8 +100,8 @@ namespace SoftWx.Match {
         /// <para>When <paramref name="isFamilyName"/> is <see langword="true"/>, also joins multi-word
         /// (<c>van der</c>, <c>van den</c>, <c>van de</c>, <c>von der</c>, <c>de la</c>, <c>de los</c>,
         /// <c>de las</c>) and single-word (<c>van</c>, <c>von</c>, <c>de</c>, <c>del</c>, <c>da</c>,
-        /// <c>di</c>, <c>du</c>, <c>la</c>, <c>le</c>, <c>san</c>, <c>santa</c>, <c>mac</c>, <c>do</c>,
-        /// <c>dos</c>, <c>das</c>, <c>dela</c>, <c>delos</c>, <c>delas</c>, <c>della</c>) surname
+        /// <c>di</c>, <c>du</c>, <c>la</c>, <c>le</c>, <c>san</c>, <c>santa</c>, <c>mac</c>,
+        /// <c>dos</c>, <c>dela</c>, <c>delos</c>, <c>delas</c>, <c>della</c>) surname
         /// particles to the following word (such as <c>"de la cruz"</c> to <c>"delacruz"</c> and
         /// <c>"van dyke"</c> to <c>"vandyke"</c>). A particle never joins an <c>abd</c> name,
         /// <c>al</c>/<c>el</c>, or another particle that has its own word to join. Leave
@@ -803,8 +803,8 @@ namespace SoftWx.Match {
             // Unambiguous pre-joined Dutch/German particles & mc/st (always safe)
             "vander" or "vanden" or "vande" or "vonder" or "mc" or "st" => true,
             // Surname-only particles. Arabic al/el are never joined, so the root stands alone
-            "van" or "von" or "de" or "da" or "di" or "du" or "la" or "le" or "del" or "san" or "mac" or "do"
-              or "dos" or "das" or "dela" or "delos" or "delas" or "della" or "santa" => isFamilyName,
+            "van" or "von" or "de" or "da" or "di" or "du" or "la" or "le" or "del" or "san" or "mac"
+              or "dos" or "dela" or "delos" or "delas" or "della" or "santa" => isFamilyName,
             _ => false,
         };
 

@@ -120,7 +120,7 @@ jobs:
               || !buf.Slice(0, nNorm).SequenceEqual("st john".AsSpan())
               || "abd al rahman".StandardizeName() != "abdul rahman"
               || "van dyke".StandardizeName(isFamilyName: true) != "vandyke"
-              || !Transform.TryStandardizeName("de la cruz".AsSpan(), buf, out int nStd)
+              || !Transform.TryStandardizeName("de la cruz".AsSpan(), buf, out int nStd, isFamilyName: true)
               || !buf.Slice(0, nStd).SequenceEqual("delacruz".AsSpan())
               || "ashleigh".SimplifiedWord() != "ashly"
               || "schneider".AsSpan().SimplifiedWord() != "shnider"

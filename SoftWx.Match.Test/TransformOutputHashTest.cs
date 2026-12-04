@@ -28,6 +28,8 @@ namespace SoftWx.Match.Test {
     // TransformOutputs folder. When a hash later doesn't match, the saved outputs of the recorded hash
     // are compared with the current ones, and the failure lists the inputs whose output changed.
     // Set SOFTWX_TRANSFORM_ACCEPT=1 to record the current hashes. A missing hash file is always recorded.
+    // When a new .NET major version is added to the test targets, its newer Unicode data can change
+    // NormalizeString output for newly assigned code points: update NewerThanNet8 rather than the hashes.
     [TestClass]
     public class TransformOutputHashTest {
         private const string AcceptVariable = "SOFTWX_TRANSFORM_ACCEPT";

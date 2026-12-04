@@ -113,6 +113,7 @@ alvarez	alvares
 alyeksiyevich	alieksievich
 amable	amabel
 amamartua	amamartua
+amaral	amarel
 amaya	amaia
 ame	ame
 americo	ameriko
@@ -872,7 +873,6 @@ disertori	disertery
 distelhorst	distelhorst
 ditroia	ditroia
 do	do
-doamaral	doamarel
 doare	doare
 dobbels	dobels
 doc	dok
@@ -880,7 +880,6 @@ doerrer	doerer
 dogra	dogra
 dogudan	doguden
 dohnel	donel
-dohuu	dou
 doi	doi
 doksum	doksem
 dolgopolov	dolgopolev
@@ -888,7 +887,6 @@ dolgovs	dolgovs
 dolhopolov	dolhopolev
 doliber	doliber
 doluta	doluta
-domarcolino	domarkolino
 domaslowska	domaslouska
 dombrovskis	dombrovskus
 domov	domev
@@ -899,14 +897,12 @@ dongvani	dongveny
 donlon	donlen
 donnathova	donathova
 donohoue	donohue
-doprado	doprado
 doriano	doriano
 dorko	dorko
 dorlea	dorlea
 dornbluth	dornbluth
 dorndorf	dorndorf
 dorofeyev	dorofieev
-dorosario	dorosario
 dortova	dortova
 dorunda	dorunda
 dosanjos	dosanjus
@@ -1441,6 +1437,7 @@ huong	huong
 huppe	hupe
 hurewytsch	hureuitsh
 husakow	husakou
+huu	hu
 huynh	huin
 hwang	huang
 ianni	iany
@@ -1996,6 +1993,7 @@ maranon	maranen
 marashli	marashly
 marayev	maraiev
 marcker	marker
+marcolino	markolino
 mard	mard
 margraves	margraves
 mariappa	mariapa
@@ -2477,6 +2475,7 @@ pourcelle	pursel
 pousseo	puseo
 pouyanne	puiane
 pozin	posen
+prado	prado
 prajinaru	prajinaru
 pram	pram
 prang	prang

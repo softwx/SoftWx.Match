@@ -977,14 +977,18 @@ namespace SoftWx.Match.Test {
         [DataRow("de st quentin", "de stquentin", "de stquentin")]
         [DataRow("mc st john", "mc stjohn", "mc stjohn")]
         [DataRow("mc mc donald", "mc mcdonald", "mc mcdonald")]
+        // Even in given-name mode, a word that is a particle in a surname is not absorbed when it has a word of its own
+        [DataRow("st san juan", "st san juan", "st sanjuan")]
+        [DataRow("mc de la cruz", "mc de la cruz", "mc delacruz")]
+        [DataRow("st san", "stsan", "stsan")]
         [DataRow("de de la cruz", "de de la cruz", "de delacruz")]
         [DataRow("van van der pool", "van van der pool", "van vanderpool")]
         [DataRow("de la santa cruz", "de la santa cruz", "dela santacruz")]
         [DataRow("della santa", "della santa", "dellasanta")]
         [DataRow("della santa j", "della santa j", "dellasanta j")]
-        // Portuguese do, dos, and das are surname-only particles
+        // Portuguese dos is a surname-only particle; do and das are not particles (Vietnamese Do, Indian Das)
         [DataRow("maria dos santos", "maria dos santos", "maria dossantos")]
-        [DataRow("joao do nascimento das neves", "joao do nascimento das neves", "joao donascimento dasneves")]
+        [DataRow("joao do nascimento das neves", "joao do nascimento das neves", "joao do nascimento das neves")]
         public void StandardizeNameShouldHandleParticlesAndAbdAnywhereInMultiWordNames(
             string input, string expected, string expectedFamilyName) {
             Assert.AreEqual(expected, input.StandardizeName(isFamilyName: false));

@@ -2,7 +2,7 @@
 
 Input and expected-result files for `NameRegressionTest`, which runs the Transform name pipeline over real names and compares the results with the recorded results.
 
-The pipeline is `NormalizeString` (folding to English characters, `DigitHandling.CommonTypos`), then `StandardizeName` (with `isFamilyName: true` for family names), then `SimplifiedWord` on each unique word of the standardized names.
+The pipeline is `NormalizeString` (with `DigitHandling.CommonTypos`), then `StandardizeName` (with `isFamilyName: true` for family names), then `SimplifiedWord` on each unique word of the standardized names.
 
 ## Files
 
