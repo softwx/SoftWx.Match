@@ -43,8 +43,8 @@ namespace SoftWx.Match.Test {
         // they are skipped:
         // - marks and symbols assigned by .NET 10's data: NormalizeString keeps unassigned code points but deletes
         //   symbols
-        // - uppercase letters from Unicode 16 and later: they are lowercased only where the platform's ICU knows
-        //   them (such as a recent Linux ICU, but not Windows' ICU 72)
+        // - uppercase letters from Unicode 16 and later: they are lowercased only by an ICU version that knows
+        //   them (not Windows' ICU 72)
         // If a newer runtime or ICU makes this test fail on newly assigned code points, add them here.
         private static readonly HashSet<char> NewerThanNet8 = [
             '\u0897', // Arabic pepet
