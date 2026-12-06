@@ -452,6 +452,22 @@ namespace SoftWx.Match.Test {
         }
 
         [TestMethod]
+        public void DamerauOSANamedPairsShouldMatchReferenceImplementation() {
+            var ed = new DamerauOSA();
+            foreach (var (a, b) in TestHelper.NamedTestPairs) {
+                foreach (var (s1, s2) in new[] { (a, b), (b, a) }) {
+                    int expected = EditDistanceReference.RefDamerauOSA(s1, s2);
+                    Assert.AreEqual(expected, (int)ed.Distance(s1, s2), $"s1='{s1}', s2='{s2}'");
+                    Assert.AreEqual(expected, Distance.DamerauOSA(s1, s2), $"s1='{s1}', s2='{s2}'");
+                    Assert.AreEqual(EditDistanceReference.RefDamerauOSASimilarity(s1, s2), Similarity.DamerauOSA(s1, s2), 1e-12, $"s1='{s1}', s2='{s2}'");
+                    for (int maxDist = 0; maxDist <= 4; maxDist++) {
+                        Assert.AreEqual(EditDistanceReference.RefDamerauOSA(s1, s2, maxDist), Distance.DamerauOSA(s1, s2, maxDist), $"s1='{s1}', s2='{s2}', max={maxDist}");
+                    }
+                }
+            }
+        }
+
+        [TestMethod]
         public void DamerauOSALongerStringsShouldMatchReferenceImplementation() {
             var ed = new DamerauOSA();
             var pairs = TestHelper.BuildLongerTestPairs();

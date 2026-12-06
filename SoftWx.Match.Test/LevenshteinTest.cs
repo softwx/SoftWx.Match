@@ -475,6 +475,22 @@ namespace SoftWx.Match.Test {
         }
 
         [TestMethod]
+        public void LevNamedPairsShouldMatchReferenceImplementation() {
+            var ed = new Levenshtein();
+            foreach (var (a, b) in TestHelper.NamedTestPairs) {
+                foreach (var (s1, s2) in new[] { (a, b), (b, a) }) {
+                    int expected = EditDistanceReference.RefLevenshtein(s1, s2);
+                    Assert.AreEqual(expected, (int)ed.Distance(s1, s2), $"s1='{s1}', s2='{s2}'");
+                    Assert.AreEqual(expected, Distance.Levenshtein(s1, s2), $"s1='{s1}', s2='{s2}'");
+                    Assert.AreEqual(EditDistanceReference.RefLevenshteinSimilarity(s1, s2), Similarity.Levenshtein(s1, s2), 1e-12, $"s1='{s1}', s2='{s2}'");
+                    for (int maxDist = 0; maxDist <= 4; maxDist++) {
+                        Assert.AreEqual(EditDistanceReference.RefLevenshtein(s1, s2, maxDist), Distance.Levenshtein(s1, s2, maxDist), $"s1='{s1}', s2='{s2}', max={maxDist}");
+                    }
+                }
+            }
+        }
+
+        [TestMethod]
         public void LevLongerStringsShouldMatchReferenceImplementation() {
             var ed = new Levenshtein();
             var pairs = TestHelper.BuildLongerTestPairs();

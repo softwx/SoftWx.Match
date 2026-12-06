@@ -18,6 +18,24 @@ namespace SoftWx.Match.Test {
         }
 
         /// <summary>
+        /// Real-name pairs used by every distance and similarity test: the classic Jaro-Winkler examples
+        /// (Wikipedia's FAREMVIEL/FARMVILLE, and pairs from Porter and Winkler's comparator tables and
+        /// Winkler's 1990 paper), lowercased.
+        /// </summary>
+        public static readonly (string S1, string S2)[] NamedTestPairs = [
+            ("faremviel", "farmville"), ("martha", "marhta"), ("dwayne", "duane"), ("dixon", "dicksonx"),
+            ("shackleford", "shackelford"), ("dunningham", "cunnigham"), ("cunningham", "cunnigham"),
+            ("campell", "campbell"), ("nichleson", "nichulson"), ("jones", "johnson"), ("massey", "massie"),
+            ("abroms", "abrams"), ("abroma", "abrams"), ("hardin", "martinez"), ("itman", "smith"),
+            ("galloway", "calloway"), ("lampley", "campley"), ("dixon", "dickson"), ("frederick", "fredric"),
+            ("michele", "michelle"), ("jesse", "jessie"), ("jonathon", "jonathan"), ("julies", "julius"),
+            ("julies", "juluis"), ("jeraldine", "geraldine"), ("yvette", "yevett"), ("tanya", "tonya"),
+            ("jon", "john"), ("jon", "jan"), ("brookhaven", "brrokhaven"), ("brook hallow", "brook hllw"),
+            ("decatur", "decatir"), ("fitzrureiter", "fitzenreiter"), ("higbee", "highee"), ("higbee", "higvee"),
+            ("lacura", "locura"), ("iowa", "iona"), ("1st", "ist"),
+        ];
+
+        /// <summary>
         /// Builds a deterministic set of longer string pairs (lengths 5..32 plus buffer-tier boundary pairs
         /// around 265 and 525 chars) exercising multi-row diagonal-band sliding, band-edge transpositions,
         /// SIMD common-prefix stripping, and per-thread buffer/ArrayPool transitions.
