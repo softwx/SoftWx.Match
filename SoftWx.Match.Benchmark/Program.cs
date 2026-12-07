@@ -55,9 +55,14 @@ namespace SoftWx.Match.Benchmark {
         }
     }
 
+    /// <summary>Category of string pairs used by distance and similarity benchmarks.</summary>
     public enum PairKind {
+        /// <summary>Closely related or mutated string pairs.</summary>
         Similar,
-        Dissimilar
+        /// <summary>Unrelated string pairs.</summary>
+        Dissimilar,
+        /// <summary>Equal-content string pairs with distinct string instances.</summary>
+        Identical
     }
 
     [MemoryDiagnoser]
@@ -365,6 +370,184 @@ namespace SoftWx.Match.Benchmark {
                 if (Transform.TryStandardizeName(this.sampleNames[i].AsSpan(), buffer, out int written, isFamilyName: true)) {
                     sum += written;
                 }
+            }
+            return sum;
+        }
+    }
+
+    /// <summary>Benchmarks <see cref="Similarity.JaroWinkler(string?, string?)"/> across lengths and pair kinds.</summary>
+    [MemoryDiagnoser]
+    public class JaroWinklerBenchmarks {
+        private const int PairCount = 16;
+        private string[] left = null!;
+        private string[] right = null!;
+
+        /// <summary>Length of generated benchmark strings (256/257 straddles the per-thread cache / ArrayPool boundary at 512 combined chars).</summary>
+        [Params(6, 25, 256, 257, 1024)]
+        public int StringLength { get; set; }
+
+        /// <summary>Whether generated string pairs are similar or dissimilar.</summary>
+        [Params(PairKind.Similar, PairKind.Dissimilar)]
+        public PairKind Kind { get; set; }
+
+        /// <summary>Initializes the benchmark string pairs for the current parameters.</summary>
+        [GlobalSetup]
+        public void Setup() {
+            var baseStrings = Program.RandomStrings(this.StringLength, this.StringLength, PairCount * 2, 24, seed: 1);
+            this.left = new string[PairCount];
+            this.right = new string[PairCount];
+            for (int i = 0; i < PairCount; i++) {
+                this.left[i] = baseStrings[i];
+                this.right[i] = this.Kind == PairKind.Similar
+                    ? Program.MutateWithTwoEdits(baseStrings[i], i)
+                    : baseStrings[PairCount + i];
+            }
+        }
+
+        /// <summary>Benchmarks unbounded static Jaro-Winkler similarity.</summary>
+        [Benchmark(OperationsPerInvoke = PairCount)]
+        public double StaticUnbounded() {
+            double sum = 0;
+            for (int i = 0; i < PairCount; i++) {
+                sum += Similarity.JaroWinkler(this.left[i], this.right[i]);
+            }
+            return sum;
+        }
+
+        /// <summary>Benchmarks static Jaro-Winkler similarity with a 0.85 minimum threshold.</summary>
+        [Benchmark(OperationsPerInvoke = PairCount)]
+        public double StaticMin085() {
+            double sum = 0;
+            for (int i = 0; i < PairCount; i++) {
+                sum += Similarity.JaroWinkler(this.left[i], this.right[i], 0.85);
+            }
+            return sum;
+        }
+    }
+
+    /// <summary>Benchmarks <see cref="Similarity.JaroWinkler(string?, string?)"/> on realistic person-name pairs.</summary>
+    [MemoryDiagnoser]
+    public class JaroWinklerNameBenchmarks {
+        private const int PairCount = 16;
+
+        internal static readonly (string Left, string Right)[] SimilarPairs = [
+            ("Martha", "Marhta"), ("Dixon", "Dicksonx"), ("William", "Wiliam"), ("Jonathan", "Jonathon"),
+            ("Katherine", "Catherine"), ("Alexander", "Alexandar"), ("Christopher", "Christoper"), ("Elizabeth", "Elizabth"),
+            ("Michael", "Micheal"), ("Stephanie", "Stefanie"), ("Benjamin", "Benjamen"), ("Matthew", "Mathew"),
+            ("Rebecca", "Rebekah"), ("Nicholas", "Nikolas"), ("Victoria", "Viktoria"), ("Samantha", "Samanatha")
+        ];
+
+        internal static readonly (string Left, string Right)[] DissimilarPairs = [
+            ("Martha", "George"), ("Dixon", "Patricia"), ("William", "Zoe"), ("Jonathan", "Amy"),
+            ("Katherine", "Bruce"), ("Alexander", "Megan"), ("Christopher", "Ian"), ("Elizabeth", "Omar"),
+            ("Michael", "Nora"), ("Stephanie", "Paul"), ("Benjamin", "Chloe"), ("Matthew", "Diane"),
+            ("Rebecca", "Frank"), ("Nicholas", "Grace"), ("Victoria", "Henry"), ("Samantha", "Derek")
+        ];
+
+        private string[] left = null!;
+        private string[] right = null!;
+
+        /// <summary>Kind of person-name pairs to benchmark.</summary>
+        [Params(PairKind.Similar, PairKind.Dissimilar, PairKind.Identical)]
+        public PairKind Kind { get; set; }
+
+        /// <summary>Initializes the person-name pairs for the selected <see cref="Kind"/>.</summary>
+        [GlobalSetup]
+        public void Setup() {
+            this.left = new string[PairCount];
+            this.right = new string[PairCount];
+            for (int i = 0; i < PairCount; i++) {
+                switch (this.Kind) {
+                    case PairKind.Similar:
+                        this.left[i] = SimilarPairs[i].Left;
+                        this.right[i] = SimilarPairs[i].Right;
+                        break;
+                    case PairKind.Dissimilar:
+                        this.left[i] = DissimilarPairs[i].Left;
+                        this.right[i] = DissimilarPairs[i].Right;
+                        break;
+                    case PairKind.Identical:
+                        this.left[i] = SimilarPairs[i].Left;
+                        // Allocate a distinct string instance so character comparison runs rather than reference equality.
+                        this.right[i] = new string(SimilarPairs[i].Left.ToCharArray());
+                        break;
+                }
+            }
+        }
+
+        /// <summary>Benchmarks unbounded static Jaro-Winkler similarity on person names.</summary>
+        [Benchmark(OperationsPerInvoke = PairCount)]
+        public double StaticUnbounded() {
+            double sum = 0;
+            for (int i = 0; i < PairCount; i++) {
+                sum += Similarity.JaroWinkler(this.left[i], this.right[i]);
+            }
+            return sum;
+        }
+
+        /// <summary>Benchmarks static Jaro-Winkler similarity on person names with a 0.85 minimum threshold.</summary>
+        [Benchmark(OperationsPerInvoke = PairCount)]
+        public double StaticMin085() {
+            double sum = 0;
+            for (int i = 0; i < PairCount; i++) {
+                sum += Similarity.JaroWinkler(this.left[i], this.right[i], 0.85);
+            }
+            return sum;
+        }
+    }
+
+    /// <summary>Benchmarks <see cref="Similarity.JaroWinkler(string?, string?)"/> across 256 shuffled person-name pairs mixing in-order, transposed, and dissimilar inputs.</summary>
+    [MemoryDiagnoser]
+    public class JaroWinklerShuffledNameBenchmarks {
+        private const int PairCount = 256;
+        private string[] left = null!;
+        private string[] right = null!;
+
+        /// <summary>Builds and shuffles 256 mixed person-name pairs.</summary>
+        [GlobalSetup]
+        public void Setup() {
+            var pool = new string[32];
+            for (int i = 0; i < 16; i++) {
+                pool[i] = JaroWinklerNameBenchmarks.SimilarPairs[i].Left;
+                pool[16 + i] = JaroWinklerNameBenchmarks.DissimilarPairs[i].Right;
+            }
+
+            this.left = new string[PairCount];
+            this.right = new string[PairCount];
+            var rng = new Random(42);
+            for (int i = 0; i < PairCount; i++) {
+                int kind = i % 3;
+                string src = pool[rng.Next(pool.Length)];
+                this.left[i] = src;
+                if (kind == 0) {
+                    // Similar in-order: substitute one interior/tail character so matches stay ordered.
+                    char[] chars = src.ToCharArray();
+                    int idx = chars.Length / 2;
+                    chars[idx] = chars[idx] == 'z' ? 'a' : (char)(chars[idx] + 1);
+                    this.right[i] = new string(chars);
+                } else if (kind == 1) {
+                    // Similar transposed: swap the first two characters (when distinct) and mutate the last character.
+                    this.right[i] = Program.MutateWithTwoEdits(src, variant: 1);
+                } else {
+                    // Dissimilar: pick a different name from the pool.
+                    this.right[i] = pool[(Array.IndexOf(pool, src) + 1 + rng.Next(pool.Length - 1)) % pool.Length];
+                }
+            }
+
+            // Deterministic Fisher-Yates shuffle to defeat short-cycle branch prediction.
+            for (int i = PairCount - 1; i > 0; i--) {
+                int j = rng.Next(i + 1);
+                (this.left[i], this.left[j]) = (this.left[j], this.left[i]);
+                (this.right[i], this.right[j]) = (this.right[j], this.right[i]);
+            }
+        }
+
+        /// <summary>Benchmarks unbounded static Jaro-Winkler similarity on 256 shuffled person-name pairs.</summary>
+        [Benchmark(OperationsPerInvoke = PairCount)]
+        public double StaticUnbounded() {
+            double sum = 0;
+            for (int i = 0; i < PairCount; i++) {
+                sum += Similarity.JaroWinkler(this.left[i], this.right[i]);
             }
             return sum;
         }

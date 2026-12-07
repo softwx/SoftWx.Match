@@ -4,22 +4,68 @@
 // <authors> Steve Hatchett
 
 using System;
+using System.Text;
 
 namespace SoftWx.Match.Test {
     /// <summary>
     /// Literal port of strcmp95 (version 2, U.S. Census Bureau, a public domain U.S. Government work),
     /// William Winkler's Jaro-Winkler string comparator, written from the logic of Bill Winkler, George
     /// McLaughlin, and Matt Jaro with modifications by Maureen Lynch. Each option of the original can be
-    /// switched off, and RefJaroWinkler applies the library's conventions on top of it.
+    /// switched off, and RefJaroWinkler applies the library's conventions on top of it. RefJaro is a separate,
+    /// independent implementation of plain Jaro similarity written from Jaro's definition.
     /// </summary>
     internal static class JaroWinklerReference {
+        // Plain Jaro similarity written directly from Jaro's definition, independently of strcmp95, so tests
+        // can confirm that a prefix scale of 0 gives plain Jaro. Characters match when equal and no farther
+        // apart than half the longer length minus one, each pairing with the first unmatched candidate.
+        // Transpositions are half the matched characters that are out of order. Departure from the textbook
+        // definition: like strcmp95, the half is taken with integer division, so 3 out-of-order characters
+        // count as 1 transposition, not 1.5. Uses the library's conventions: ordinal comparison, null treated
+        // as "", and two empty strings equal.
+        public static double RefJaro(string? s, string? t, double minSimilarity = 0) {
+            s ??= ""; t ??= "";
+            double similarity;
+            if (s.Length == 0 && t.Length == 0) {
+                similarity = 1.0;
+            } else {
+                int window = Math.Max(0, Math.Max(s.Length, t.Length) / 2 - 1);
+                var tTaken = new bool[t.Length];
+                var sMatchedChars = new StringBuilder();
+                for (int i = 0; i < s.Length; i++) {
+                    for (int j = Math.Max(0, i - window); j < Math.Min(t.Length, i + window + 1); j++) {
+                        if (!tTaken[j] && s[i] == t[j]) {
+                            tTaken[j] = true;
+                            sMatchedChars.Append(s[i]);
+                            break;
+                        }
+                    }
+                }
+                var tMatchedChars = new StringBuilder();
+                for (int j = 0; j < t.Length; j++) {
+                    if (tTaken[j]) tMatchedChars.Append(t[j]);
+                }
+                int m = sMatchedChars.Length;
+                if (m == 0) {
+                    similarity = 0.0;
+                } else {
+                    int outOfOrder = 0;
+                    for (int k = 0; k < m; k++) {
+                        if (sMatchedChars[k] != tMatchedChars[k]) outOfOrder++;
+                    }
+                    int transpositions = outOfOrder / 2;
+                    similarity = (m / (double)s.Length + m / (double)t.Length + (m - transpositions) / (double)m) / 3.0;
+                }
+            }
+            return (similarity >= minSimilarity) ? similarity : -1;
+        }
+
         // The library's Jaro-Winkler: Winkler's core comparator (no similar-character credit, no long-string
         // adjustment), compared ordinally without case folding or trimming, with null treated as "", two
-        // empty strings as equal, and an exact (integer) test of the 0.7 boost threshold.
+        // empty strings as equal. The 0.7 boost threshold keeps strcmp95's floating-point comparison.
         public static double RefJaroWinkler(string? s, string? t, double prefixScale = 0.1, double minSimilarity = 0) {
             s ??= ""; t ??= "";
             double similarity = (s.Length == 0 && t.Length == 0) ? 1.0
-                : Strcmp95(s, t, prefixScale, adjustSimilar: false, adjustLong: false, toUpper: false, trim: false, exactThreshold: true);
+                : Strcmp95(s, t, prefixScale, adjustSimilar: false, adjustLong: false, toUpper: false, trim: false);
             return (similarity >= minSimilarity) ? similarity : -1;
         }
 
@@ -27,6 +73,7 @@ namespace SoftWx.Match.Test {
         // character recognition confusions. The original declares 39 pairs but only uses the first 36.
         private static readonly int[,] SimilarWeights = BuildSimilarWeights();
 
+        // Builds the symmetric similar-character weight table indexed up to 'Z' (90).
         private static int[,] BuildSimilarWeights() {
             char[,] pairs = {
                 {'A','E'}, {'A','I'}, {'A','O'}, {'A','U'}, {'B','V'}, {'E','I'}, {'E','O'}, {'E','U'},
@@ -44,13 +91,13 @@ namespace SoftWx.Match.Test {
         }
 
         private static bool NotNum(char c) => c > '9' || c < '0';
+        // Checks whether c can index SimilarWeights, since strcmp95 only scores characters up to 'Z'.
         private static bool InRange(char c) => c > 0 && c < 91;
 
         // strcmp95 with its options: adjustSimilar (the similar-character credit), adjustLong (ind_c[0]),
-        // toUpper (ind_c[1]), trim (stripping leading and trailing spaces), and exactThreshold (deciding
-        // weight > 0.7 in integers instead of floating point). The original has all but exactThreshold on.
+        // toUpper (ind_c[1]), and trim (stripping leading and trailing spaces). The original has all of them on.
         public static double Strcmp95(string ying, string yang, double prefixScale = 0.1, bool adjustSimilar = true,
-            bool adjustLong = true, bool toUpper = true, bool trim = true, bool exactThreshold = false) {
+            bool adjustLong = true, bool toUpper = true, bool trim = true) {
             if (trim) { ying = ying.Trim(' '); yang = yang.Trim(' '); }
             int yingLength = ying.Length, yangLength = yang.Length;
             if (yingLength <= 0 || yangLength <= 0) return 0.0;
@@ -124,13 +171,8 @@ namespace SoftWx.Match.Test {
             double weight = numSim / yingLength + numSim / yangLength + ((double)(numCom - nTrans)) / numCom;
             weight /= 3.0;
 
-            // Continue to boost the weight if the strings are similar. The exact test is only defined without
-            // the similar-character credit, which makes the weight non-integral.
-            bool boost = (exactThreshold && nSimi == 0)
-                ? 10L * ((long)numCom * numCom * yangLength + (long)numCom * numCom * yingLength + (long)(numCom - nTrans) * yingLength * yangLength)
-                    > 21L * yingLength * yangLength * numCom
-                : weight > 0.7;
-            if (boost) {
+            // Continue to boost the weight if the strings are similar
+            if (weight > 0.7) {
                 // Adjust for having up to the first 4 characters in common
                 int j = (minv >= 4) ? 4 : minv;
                 int i;

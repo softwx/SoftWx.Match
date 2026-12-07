@@ -13,6 +13,8 @@ namespace SoftWx.Match.AotTest {
             VerifySimilarity(new Levenshtein(128), "flintstone", "hanson", 0.4, 0.75, -1.0, "ISimilarity Levenshtein");
             VerifyDistance(new DamerauOSA(), "flintstone", "flintsotne", 1.0, 1, 1.0, "IDistance DamerauOSA");
             VerifySimilarity(new DamerauOSA(128), "flintstone", "flintsotne", 0.9, 0.75, 0.9, "ISimilarity DamerauOSA");
+            VerifySimilarity(new JaroWinkler(), "martha", "marhta", 17.3 / 18.0, 0.99, -1.0, "ISimilarity JaroWinkler");
+            VerifySimilarity(new JaroWinkler(0.25), "martha", "marhta", 71.0 / 72.0, 0.95, 71.0 / 72.0, "ISimilarity JaroWinkler(0.25)");
 
             // Concrete + ReadOnlySpan<char> overloads
             var lev = new Levenshtein();
@@ -53,6 +55,33 @@ namespace SoftWx.Match.AotTest {
             AssertEqual(1.0, Similarity.DamerauOSA(null, null), "Null DamerauOSA similarity");
             try {
                 _ = Similarity.Levenshtein("a", "b", 1.5);
+                throw new InvalidOperationException("Expected ArgumentOutOfRangeException was not thrown.");
+            } catch (ArgumentOutOfRangeException) {
+                // expected
+            }
+
+            // JaroWinkler (static & instance, spans, custom prefixScale, minSimilarity, per-thread cache at 70 chars vs ArrayPool above 512 combined chars)
+            var jw = new JaroWinkler();
+            var jwZero = new JaroWinkler(0.0);
+            AssertEqual(17.3 / 18.0, Similarity.JaroWinkler("martha", "marhta"), "Static JaroWinkler");
+            AssertEqual(17.3 / 18.0, jw.Similarity("martha".AsSpan(), "marhta".AsSpan()), "Instance JaroWinkler span");
+            AssertEqual(17.3 / 18.0, Similarity.JaroWinkler("martha".AsSpan(), "marhta".AsSpan(), 0.95), "Static JaroWinkler span bounded pass");
+            AssertEqual(-1.0, Similarity.JaroWinkler("martha", "marhta", 0.99), "Static JaroWinkler bounded fail");
+            AssertEqual(17.0 / 18.0, jwZero.Similarity("martha", "marhta"), "JaroWinkler prefixScale=0");
+            AssertEqual(1.0, Similarity.JaroWinkler(null, null), "Null JaroWinkler");
+
+            string jw70a = "x" + new string('a', 68) + "y";
+            string jw70b = "z" + new string('a', 68) + "w";
+            AssertEqual(103.0 / 105.0, Similarity.JaroWinkler(jw70a, jw70b), "Static JaroWinkler cached 70-char");
+            AssertEqual(103.0 / 105.0, jw.Similarity(jw70a.AsSpan(), jw70b.AsSpan(), 0.95), "Instance JaroWinkler cached 70-char bounded");
+
+            string jw600a = "abcd" + new string('e', 595) + "x";
+            string jw600b = "abcd" + new string('e', 595) + "y";
+            AssertEqual(899.4 / 900.0, Similarity.JaroWinkler(jw600a, jw600b), "Static JaroWinkler ArrayPool 600-char");
+            AssertEqual(899.4 / 900.0, jw.Similarity(jw600a, jw600b, 0.99), "Instance JaroWinkler ArrayPool 600-char bounded");
+
+            try {
+                _ = new JaroWinkler(0.3);
                 throw new InvalidOperationException("Expected ArgumentOutOfRangeException was not thrown.");
             } catch (ArgumentOutOfRangeException) {
                 // expected

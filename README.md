@@ -27,7 +27,7 @@ dotnet add package SoftWx.Match
 
 SoftWx.Match has no external dependencies, and minimal internal dependencies. Each source file carries its MIT license so you can copy only the files you need directly into your project:
 
-- **Single algorithm (instance + static `Distance`/`Similarity` methods):** copy `Levenshtein.cs` (or `DamerauOSA.cs`) and `Helpers.cs`. If you don't need the interfaces, remove `: IDistance, ISimilarity` from the class declaration; otherwise also copy `IDistance.cs` and `ISimilarity.cs`.
+- **Single algorithm (instance + static `Distance`/`Similarity` methods):** copy `Levenshtein.cs`, `DamerauOSA.cs`, or `JaroWinkler.cs` along with `Helpers.cs`. If you don't need the interfaces, remove `: IDistance, ISimilarity` (or `: ISimilarity`) from the class declaration; otherwise also copy `IDistance.cs` and/or `ISimilarity.cs`.
 - **`Transform` (`NormalizeString`, `StandardizeName`, `SimplifiedWord`):** copy `Transform.cs` alone (zero internal dependencies).
 
 ## Overview
@@ -37,9 +37,9 @@ This project started as a place to publish code from a series of blog posts on o
 - [Optimizing Levenshtein Algorithm in C#](https://blog.softwx.net/2014/12/optimizing-levenshtein-algorithm-in-c.html)
 - [Optimizing Damerau-Levenshtein in C#](https://blog.softwx.net/2015/01/optimizing-damerau-levenshtein_15.html)
 
-A primary goal of the library is to provide string distance and similarity methods optimized for speed and memory efficiency. Functionality is exposed both as instantiable classes (implementing `IDistance` / `ISimilarity`) and as static methods; both are thread-safe, and instances hold no state, so a single instance can be shared across threads.
+A primary goal of the library is to provide string distance and similarity methods optimized for speed and memory efficiency. Functionality is exposed both as instantiable classes (implementing `IDistance` / `ISimilarity`) and as static methods; both are thread-safe, and instances hold no mutable state, so a single instance can be shared across threads.
 
-SoftWx.Match is a 100% safe managed C# implementation of Wagner-Fischer Levenshtein and Damerau-Levenshtein OSA — ideal for short strings (person names, words, identifiers) and bounded `maxDistance` / `minSimilarity` filtering, with zero steady-state allocations. For unbounded edit distance on long strings (or bulk 1-to-many ASCII searches against a fixed query), bit-parallel algorithms such as Myers/Hyyrö are asymptotically faster.
+SoftWx.Match is a 100% safe managed C# implementation of Wagner-Fischer Levenshtein, Damerau-Levenshtein OSA, and Jaro-Winkler similarity — ideal for short strings (person names, words, identifiers), with zero steady-state allocations. The edit distances also exit early for bounded `maxDistance` / `minSimilarity` filtering. For unbounded edit distance on long strings (or bulk 1-to-many ASCII searches against a fixed query), bit-parallel algorithms such as Myers/Hyyrö are asymptotically faster.
 
 ## Distance
 
@@ -94,7 +94,7 @@ staticDist = "fred flintstone".AsSpan(5).DamerauOSA("flintsotne".AsSpan()); // 1
 
 ## Similarity
 
-Classes implementing `ISimilarity` compute a normalized measure of similarity between two strings from `0.0` (no similarity) to `1.0` (equivalent strings), or `-1` when below `minSimilarity`. The similarity formula is `1 - (edit distance / length of longer string)`.
+Classes implementing `ISimilarity` compute a normalized measure of similarity between two strings from `0.0` (no similarity) to `1.0` (equivalent strings), or `-1` when below `minSimilarity`. For `Levenshtein` and `DamerauOSA`, similarity is `1 - (edit distance / length of longer string)`.
 
 ### Levenshtein
 
@@ -130,6 +130,28 @@ sim = ed.Similarity("fred flintstone".AsSpan(5), "flintsotne".AsSpan()); // 0.9
 sim = Similarity.DamerauOSA("flintstone", "flintsotne");  // 0.9
 sim = Similarity.DamerauOSA("flintstone", "hanson", 0.75); // -1
 sim = Similarity.DamerauOSA("fred flintstone".AsSpan(5), "flintsotne".AsSpan(), 0.75); // 0.9
+```
+
+### Jaro-Winkler
+
+Computes William Winkler's Jaro-Winkler similarity (`strcmp95`), designed for short strings such as person names, with zero steady-state heap allocations. The prefix boost (up to 4 leading non-digit characters, default scale `0.1`) applies when the Jaro similarity is above `0.7`.
+
+```csharp
+using SoftWx.Match;
+
+// Instantiated class version (thread-safe; instances hold no mutable state)
+var jw = new JaroWinkler();
+double sim = jw.Similarity("MARTHA", "MARHTA");           // ~0.961
+sim = jw.Similarity("MARTHA", "MARHTA", 0.9);             // ~0.961 (-1 if below minSimilarity)
+sim = jw.Similarity("MARTHA".AsSpan(), "MARHTA".AsSpan()); // ~0.961
+
+// Custom prefix scale in [0, 0.25] (0 gives plain Jaro similarity)
+var jaro = new JaroWinkler(prefixScale: 0);
+sim = jaro.Similarity("MARTHA", "MARHTA");                // ~0.944
+
+// Thread-safe static methods (standard 0.1 prefix scale)
+sim = Similarity.JaroWinkler("MARTHA", "MARHTA");         // ~0.961
+sim = Similarity.JaroWinkler("MARTHA", "HANSON", 0.75);   // -1
 ```
 
 ## Transform
@@ -270,6 +292,9 @@ dotnet run --project SoftWx.Match.Benchmark -c Release
 ```
 
 ## Release Notes
+
+**v4.1.0**
+- Added `JaroWinkler` (`ISimilarity`) and `Similarity.JaroWinkler` (Winkler's comparator, `strcmp95`) with configurable prefix scale, `ReadOnlySpan<char>` and `minSimilarity` overloads, and zero steady-state heap allocations (on `.NET 10`, about 2.2–2.8× as fast as a direct C# port of Winkler's `strcmp95` C code on person names, and 1.8–10× as fast on longer strings)
 
 **v4.0.0**
 - **Breaking:** Dropped the `netstandard2.0` target (including .NET Framework support); the library now targets `.NET 8` and `.NET 10`. Use v3.3.0 for older targets

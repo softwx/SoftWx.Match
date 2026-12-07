@@ -2,16 +2,19 @@
 
   <PropertyGroup>
     <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
-    <Version>4.0.0</Version>
+    <Version>4.1.0</Version>
     <Authors>Steve Hatchett</Authors>
-    <Description>C# library to support text and person name fuzzy matching. Contains Levenshtein and Damerau-Levenshtein (optimal string alignment) edit distance and normalized similarity functions optimized for speed and reduced memory consumption, including bounded max-distance and min-similarity variants, plus text normalization, person name standardization, and pseudo-phonetic word simplification transforms.</Description>
+    <Description>C# library to support text and person name fuzzy matching. Contains Levenshtein and Damerau-Levenshtein (optimal string alignment) edit distance and normalized similarity functions, and Jaro-Winkler similarity, optimized for speed and reduced memory consumption, including bounded max-distance and min-similarity variants, plus text normalization, person name standardization, and pseudo-phonetic word simplification transforms.</Description>
     <Copyright>Copyright © 2015-2026 Steve Hatchett</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/softwx/SoftWx.Match</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/softwx/SoftWx.Match</RepositoryUrl>
-    <PackageReleaseNotes>v4.0.0
+    <PackageReleaseNotes>v4.1.0
+- Added JaroWinkler (ISimilarity) and Similarity.JaroWinkler (Winkler's comparator, strcmp95) with configurable prefix scale, ReadOnlySpan&lt;char&gt; and minSimilarity overloads, and zero steady-state heap allocations (on .NET 10, about 2.2–2.8× as fast as a direct C# port of Winkler's strcmp95 C code on person names, and 1.8–10× as fast on longer strings)
+
+v4.0.0
 - BREAKING: Dropped the netstandard2.0 target (including .NET Framework support); the library now targets .NET 8 and .NET 10. Use v3.3.0 for older targets
 - BREAKING: null is now treated exactly like "" in every Levenshtein and DamerauOSA Distance and Similarity overload (instance, static, and extension methods), matching the ReadOnlySpan&lt;char&gt; overloads. Only comparisons of null with "" change: Similarity(null, "") returns 1 (previously 0); Similarity(null, "", minSimilarity) returns 1 (previously 0 or -1); Distance(null, "", maxDistance) with a negative maxDistance returns 0 (previously -1)
 - BREAKING: SimplifiedWord writes the hard c sound as k instead of c: "carl" gives "karl" and "jacqueline" gives "jakeline". Buckets keep the same members, except that a k sound spelled before ch with a letter other than c is kept ("akchurin" gives "akchuren", previously "achuren"). Regenerate any stored SimplifiedWord values
@@ -68,7 +71,7 @@ v3.0.0
 - Fixed inverted null handling in Similarity.DamerauOSA and Helpers.NullSimilarityResults
 - Fixed fractional and NaN maxDistance handling in Levenshtein.Distance and DamerauOSA.Distance
 - Added missing ISimilarity interface declaration to DamerauOSA</PackageReleaseNotes>
-    <PackageTags>levenshtein;damerau;damerau-levenshtein;edit-distance;similarity;matching;fuzzy;normalization;names;phonetic;softwx</PackageTags>
+    <PackageTags>levenshtein;damerau;damerau-levenshtein;jaro;jaro-winkler;edit-distance;similarity;matching;fuzzy;normalization;names;phonetic;softwx</PackageTags>
 
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
