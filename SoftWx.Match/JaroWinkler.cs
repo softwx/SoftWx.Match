@@ -14,8 +14,9 @@ namespace SoftWx.Match {
     /// those that appear in a different order, and gives extra weight to a common prefix of up to 4
     /// characters. The result ranges from <c>0</c> (nothing in common) to <c>1.0</c> (equivalent inputs).
     /// This is William Winkler's comparator as published by the U.S. Census Bureau (strcmp95): the prefix
-    /// boost applies only when the Jaro similarity is above <c>0.7</c>, and digits don't count toward the
-    /// prefix. As in strcmp95, the threshold test is a floating-point comparison, so a pair whose Jaro
+    /// boost applies only when the Jaro similarity is above <c>0.7</c>, and the counted prefix ends at the
+    /// first digit. As in strcmp95, transpositions are half the number of matched characters that are out of
+    /// order, rounded down, and the threshold test is a floating-point comparison, so a pair whose Jaro
     /// similarity is exactly <c>0.7</c> in theory may still be boosted when the computed value rounds just
     /// above it. The comparator's optional adjustments for similar characters and long strings are not
     /// applied.</para>
@@ -39,8 +40,9 @@ namespace SoftWx.Match {
 
         /// <summary>Initializes a new instance of <see cref="JaroWinkler"/> with the specified prefix
         /// scale.</summary>
-        /// <param name="prefixScale">How much each common prefix character (up to 4) raises the similarity,
-        /// in the range <c>0</c> to <c>0.25</c>. The standard value is <c>0.1</c>; <c>0</c> gives the plain
+        /// <param name="prefixScale">The fraction of the remaining difference (1 - Jaro similarity) added to
+        /// the similarity for each common prefix character (up to 4, ending at the first digit), in the range
+        /// <c>0</c> to <c>0.25</c>. The standard value is <c>0.1</c>; <c>0</c> gives the plain
         /// Jaro similarity, and at <c>0.25</c> any pair above the <c>0.7</c> Jaro threshold sharing 4 leading
         /// non-digit characters scores <c>1.0</c> even when the strings are not identical.</param>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="prefixScale"/> is

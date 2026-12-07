@@ -134,7 +134,7 @@ sim = Similarity.DamerauOSA("fred flintstone".AsSpan(5), "flintsotne".AsSpan(), 
 
 ### Jaro-Winkler
 
-Computes William Winkler's Jaro-Winkler similarity (`strcmp95`), designed for short strings such as person names, with zero steady-state heap allocations. The prefix boost (up to 4 leading non-digit characters, default scale `0.1`) applies when the Jaro similarity is above `0.7`.
+Computes William Winkler's Jaro-Winkler similarity (`strcmp95`), designed for short strings such as person names, with zero steady-state heap allocations. The prefix boost (up to 4 leading characters, ending at the first digit, default scale `0.1`) applies when the Jaro similarity is above `0.7`. Comparison is ordinal and case-sensitive, and `strcmp95`'s optional adjustments for similar characters and long strings are not applied.
 
 ```csharp
 using SoftWx.Match;
