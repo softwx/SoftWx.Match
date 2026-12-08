@@ -89,7 +89,7 @@ namespace SoftWx.Match.AotTest {
                 // expected
             }
 
-            // BigramDice (static & instance, spans, minSimilarity, ArrayPool above 512 bigrams)
+            // BigramDice static methods (spans, minSimilarity, ArrayPool above 512 bigrams); instances are covered by VerifySimilarity above
             AssertEqual(0.4, Similarity.BigramDice("martha", "marhta"), "Static BigramDice");
             AssertEqual(0.4, Similarity.BigramDice("martha".AsSpan(), "marhta".AsSpan(), 0.4), "Static BigramDice span bounded pass");
             AssertEqual(-1.0, Similarity.BigramDice("martha", "marhta", 0.5), "Static BigramDice bounded fail");

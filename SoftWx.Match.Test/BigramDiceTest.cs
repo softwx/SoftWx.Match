@@ -142,9 +142,9 @@ namespace SoftWx.Match.Test {
         [TestMethod]
         public void BigramDiceShouldCompareAllUtf16CodeUnits() {
             Check("\0\0a", "\0a");
-            Check("￿￿耀", "耀￿￿");
-            Check("a￿b", "￿ab");
-            Check("😀x", "x\ude00\ud83d");
+            Check("\uffff\uffff\u8000", "\u8000\uffff\uffff");
+            Check("a\uffffb", "\uffffab");
+            Check("\ud83d\ude00x", "x\ude00\ud83d");
         }
 
         [TestMethod]

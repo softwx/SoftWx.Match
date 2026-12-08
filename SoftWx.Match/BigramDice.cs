@@ -97,7 +97,7 @@ namespace SoftWx.Match {
         internal static double SimilarityStatic(ReadOnlySpan<char> s1, ReadOnlySpan<char> s2, bool sortPairs, double minSimilarity) {
             Helpers.ValidateMinSimilarity(minSimilarity);
             // Even if every bigram of the shorter span is shared, a large length difference can rule out a match.
-            // Spans shorter than 2 are left to the special cases below, which are already fast.
+            // Spans shorter than 2 skip this check: they are already fast, and an empty span could make maxShared negative.
             int shorter = Math.Min(s1.Length, s2.Length);
             if (shorter > 1) {
                 int maxShared = sortPairs ? shorter : shorter - 1;
@@ -121,7 +121,7 @@ namespace SoftWx.Match {
                 s2 = t;
             }
             if (s1.Length == 0) return (s2.Length == 0) ? 1.0 : 0.0;
-            // Neither string has a bigram, so compare the single characters.
+            // Both are single characters, so they are either equal or have nothing in common.
             if (s2.Length == 1) return (s1[0] == s2[0]) ? 1.0 : 0.0;
 
             int shared = CountShared(s1, s2, sortPairs);
