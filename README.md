@@ -27,7 +27,7 @@ dotnet add package SoftWx.Match
 
 SoftWx.Match has no external dependencies, and minimal internal dependencies. Each source file carries its MIT license so you can copy only the files you need directly into your project:
 
-- **Single algorithm (instance + static `Distance`/`Similarity` methods):** copy `Levenshtein.cs`, `DamerauOSA.cs`, or `JaroWinkler.cs` along with `Helpers.cs`. If you don't need the interfaces, remove `: IDistance, ISimilarity` (or `: ISimilarity`) from the class declaration; otherwise also copy `IDistance.cs` and/or `ISimilarity.cs`.
+- **Single algorithm (instance + static `Distance`/`Similarity` methods):** copy `Levenshtein.cs`, `DamerauOSA.cs`, `JaroWinkler.cs`, or `BigramDice.cs` along with `Helpers.cs`. If you don't need the interfaces, remove `: IDistance, ISimilarity` (or `: ISimilarity`) from the class declaration; otherwise also copy `IDistance.cs` and/or `ISimilarity.cs`.
 - **`Transform` (`NormalizeString`, `StandardizeName`, `SimplifiedWord`):** copy `Transform.cs` alone (zero internal dependencies).
 
 ## Overview
@@ -39,7 +39,7 @@ This project started as a place to publish code from a series of blog posts on o
 
 A primary goal of the library is to provide string distance and similarity methods optimized for speed and memory efficiency. Functionality is exposed both as instantiable classes (implementing `IDistance` / `ISimilarity`) and as static methods; both are thread-safe, and instances hold no mutable state, so a single instance can be shared across threads.
 
-SoftWx.Match is a 100% safe managed C# implementation of Wagner-Fischer Levenshtein, Damerau-Levenshtein OSA, and Jaro-Winkler similarity — ideal for short strings (person names, words, identifiers), with zero steady-state allocations. The edit distances also exit early for bounded `maxDistance` / `minSimilarity` filtering. For unbounded edit distance on long strings (or bulk 1-to-many ASCII searches against a fixed query), bit-parallel algorithms such as Myers/Hyyrö are asymptotically faster.
+SoftWx.Match is a 100% safe managed C# implementation of Wagner-Fischer Levenshtein, Damerau-Levenshtein OSA, Jaro-Winkler similarity, and bigram (Sørensen-Dice) similarity — ideal for short strings (person names, words, identifiers), with zero steady-state allocations. The edit distances also exit early for bounded `maxDistance` / `minSimilarity` filtering. For unbounded edit distance on long strings (or bulk 1-to-many ASCII searches against a fixed query), bit-parallel algorithms such as Myers/Hyyrö are asymptotically faster.
 
 ## Distance
 
@@ -153,6 +153,39 @@ sim = jaro.Similarity("MARTHA", "MARHTA");                // ~0.944
 sim = Similarity.JaroWinkler("MARTHA", "MARHTA");         // ~0.961
 sim = Similarity.JaroWinkler("MARTHA", "HANSON", 0.75);   // -1
 ```
+
+### Bigram (Sørensen-Dice)
+
+Computes the Sørensen-Dice coefficient over bigrams (pairs of adjacent characters), with zero steady-state heap allocations: twice the number of bigrams two strings share, divided by the total number in both. Repeated bigrams count each time. Because only the bigrams matter and not where they appear, it handles words or parts of words that have moved better than edit distance does, but different strings made of the same bigrams score `1.0`. Comparison is ordinal and case-sensitive.
+
+A swap of two letters breaks up to three bigrams. The `sortPairs` option is more forgiving: it ignores the order of the two characters in each bigram, so `th` matches `ht`. It also counts each string's first character as a bigram of its own, so that reversed names such as `nora` and `aron` don't score `1.0`.
+
+| Pair | Standard | `sortPairs: true` |
+|---|---|---|
+| katherine / catherine | 0.88 | 0.78 |
+| smith / smyth | 0.50 | 0.60 |
+| martha / marhta | 0.40 | 0.67 |
+| brian / brain | 0.25 | 0.60 |
+| nora / aron | 0.00 | 0.75 |
+
+```csharp
+using SoftWx.Match;
+
+// Instantiated class version (thread-safe; instances hold no mutable state)
+var dice = new BigramDice();
+double sim = dice.Similarity("martha", "marhta");            // 0.4
+sim = dice.Similarity("martha", "marhta", 0.5);              // -1 (below minSimilarity)
+sim = dice.Similarity("martha".AsSpan(), "marhta".AsSpan()); // 0.4
+
+// Ignore the order of the characters in each bigram
+var sorted = new BigramDice(sortPairs: true);
+sim = sorted.Similarity("martha", "marhta");                 // ~0.667
+
+// Thread-safe static methods (standard Sørensen-Dice)
+sim = Similarity.BigramDice("katherine", "catherine");       // 0.875
+```
+
+If you need the Jaccard index, it is `dice / (2 - dice)` for the standard coefficient (with repeated bigrams counted each time), and ranks pairs in the same order.
 
 ## Transform
 
@@ -295,6 +328,7 @@ dotnet run --project SoftWx.Match.Benchmark -c Release
 
 **v4.1.0**
 - Added `JaroWinkler` (`ISimilarity`) and `Similarity.JaroWinkler` (Winkler's comparator, `strcmp95`) with configurable prefix scale, `ReadOnlySpan<char>` and `minSimilarity` overloads, and zero steady-state heap allocations (on `.NET 10`, about 2.2–2.8× as fast as a direct C# port of Winkler's `strcmp95` C code on person names, and 1.8–10× as fast on longer strings)
+- Added `BigramDice` (`ISimilarity`) and `Similarity.BigramDice`, bigram similarity (Sørensen-Dice coefficient), with an option that is more forgiving of swapped letters, `ReadOnlySpan<char>` and `minSimilarity` overloads, and zero steady-state heap allocations
 
 **v4.0.0**
 - **Breaking:** Dropped the `netstandard2.0` target (including .NET Framework support); the library now targets `.NET 8` and `.NET 10`. Use v3.3.0 for older targets

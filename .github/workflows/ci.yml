@@ -59,7 +59,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $root = Join-Path ([System.IO.Path]::GetTempPath()) "softwx-copytest-$([guid]::NewGuid().ToString('N'))"
           try {
-            foreach ($algo in @('Levenshtein', 'DamerauOSA', 'JaroWinkler')) {
+            foreach ($algo in @('Levenshtein', 'DamerauOSA', 'JaroWinkler', 'BigramDice')) {
               $dir = Join-Path $root $algo
               New-Item -ItemType Directory -Path $dir -Force | Out-Null
               Copy-Item "SoftWx.Match/$algo.cs", "SoftWx.Match/Helpers.cs" $dir
@@ -101,6 +101,19 @@ jobs:
               throw new InvalidOperationException("JaroWinkler standalone copy check failed.");
           }
           Console.WriteLine("JaroWinkler standalone copy check passed.");
+          '@ | Set-Content (Join-Path $dir 'Program.cs')
+              } elseif ($algo -eq 'BigramDice') {
+                @'
+          using System;
+          using SoftWx.Match;
+          var dice = new BigramDice();
+          if (Math.Abs(dice.Similarity("martha", "marhta") - 0.4) > 1e-12
+              || Math.Abs(Similarity.BigramDice("martha", "marhta") - 0.4) > 1e-12
+              || Math.Abs(new BigramDice(sortPairs: true).Similarity("martha".AsSpan(), "marhta".AsSpan()) - 2.0 / 3.0) > 1e-12
+              || Similarity.BigramDice("martha", "hanson", 0.75) != -1) {
+              throw new InvalidOperationException("BigramDice standalone copy check failed.");
+          }
+          Console.WriteLine("BigramDice standalone copy check passed.");
           '@ | Set-Content (Join-Path $dir 'Program.cs')
               } else {
                 @'

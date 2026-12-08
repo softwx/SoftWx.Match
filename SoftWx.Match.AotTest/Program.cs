@@ -15,6 +15,8 @@ namespace SoftWx.Match.AotTest {
             VerifySimilarity(new DamerauOSA(128), "flintstone", "flintsotne", 0.9, 0.75, 0.9, "ISimilarity DamerauOSA");
             VerifySimilarity(new JaroWinkler(), "martha", "marhta", 17.3 / 18.0, 0.99, -1.0, "ISimilarity JaroWinkler");
             VerifySimilarity(new JaroWinkler(0.25), "martha", "marhta", 71.0 / 72.0, 0.95, 71.0 / 72.0, "ISimilarity JaroWinkler(0.25)");
+            VerifySimilarity(new BigramDice(), "martha", "marhta", 0.4, 0.75, -1.0, "ISimilarity BigramDice");
+            VerifySimilarity(new BigramDice(sortPairs: true), "martha", "marhta", 2.0 / 3.0, 0.5, 2.0 / 3.0, "ISimilarity BigramDice(sortPairs)");
 
             // Concrete + ReadOnlySpan<char> overloads
             var lev = new Levenshtein();
@@ -86,6 +88,15 @@ namespace SoftWx.Match.AotTest {
             } catch (ArgumentOutOfRangeException) {
                 // expected
             }
+
+            // BigramDice (static & instance, spans, minSimilarity, ArrayPool above 512 bigrams)
+            AssertEqual(0.4, Similarity.BigramDice("martha", "marhta"), "Static BigramDice");
+            AssertEqual(0.4, Similarity.BigramDice("martha".AsSpan(), "marhta".AsSpan(), 0.4), "Static BigramDice span bounded pass");
+            AssertEqual(-1.0, Similarity.BigramDice("martha", "marhta", 0.5), "Static BigramDice bounded fail");
+            AssertEqual(1.0, Similarity.BigramDice(null, null), "Null BigramDice");
+            string dice601a = "x" + new string('a', 599) + "y";
+            string dice601b = "z" + new string('a', 599) + "w";
+            AssertEqual(598.0 / 600.0, Similarity.BigramDice(dice601a, dice601b), "Static BigramDice ArrayPool 601-char");
 
             // Transform.SimplifiedWord (string, span, TrySimplifiedWord, oversized ArrayPool path beyond the 512-char per-thread buffer)
             AssertEqualString("ashly", Transform.SimplifiedWord("ashleigh"), "Transform.SimplifiedWord string");

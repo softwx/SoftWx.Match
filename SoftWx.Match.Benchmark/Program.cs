@@ -552,6 +552,90 @@ namespace SoftWx.Match.Benchmark {
             return sum;
         }
     }
+
+    /// <summary>Benchmarks <see cref="BigramDice"/> across lengths and pair kinds.</summary>
+    [MemoryDiagnoser]
+    public class BigramDiceBenchmarks {
+        private const int PairCount = 16;
+        private string[] left = null!;
+        private string[] right = null!;
+        private BigramDice dice = null!;
+
+        /// <summary>Length of generated benchmark strings (more than 512 bigrams uses ArrayPool).</summary>
+        [Params(6, 25, 256, 1024)]
+        public int StringLength { get; set; }
+
+        /// <summary>Whether the string pairs are similar or dissimilar.</summary>
+        [Params(PairKind.Similar, PairKind.Dissimilar)]
+        public PairKind Kind { get; set; }
+
+        /// <summary>Whether to ignore the order of the characters in each bigram.</summary>
+        [Params(false, true)]
+        public bool SortPairs { get; set; }
+
+        /// <summary>Initializes the benchmark string pairs for the current parameters.</summary>
+        [GlobalSetup]
+        public void Setup() {
+            this.dice = new BigramDice(this.SortPairs);
+            var baseStrings = Program.RandomStrings(this.StringLength, this.StringLength, PairCount * 2, 24, seed: 1);
+            this.left = new string[PairCount];
+            this.right = new string[PairCount];
+            for (int i = 0; i < PairCount; i++) {
+                this.left[i] = baseStrings[i];
+                this.right[i] = this.Kind == PairKind.Similar
+                    ? Program.MutateWithTwoEdits(baseStrings[i], i)
+                    : baseStrings[PairCount + i];
+            }
+        }
+
+        /// <summary>Benchmarks unbounded bigram similarity.</summary>
+        [Benchmark(OperationsPerInvoke = PairCount)]
+        public double Unbounded() {
+            double sum = 0;
+            for (int i = 0; i < PairCount; i++) {
+                sum += this.dice.Similarity(this.left[i], this.right[i]);
+            }
+            return sum;
+        }
+    }
+
+    /// <summary>Benchmarks <see cref="BigramDice"/> on realistic person-name pairs.</summary>
+    [MemoryDiagnoser]
+    public class BigramDiceNameBenchmarks {
+        private const int PairCount = 16;
+        private string[] left = null!;
+        private string[] right = null!;
+        private BigramDice dice = null!;
+
+        /// <summary>Whether the string pairs are similar or dissimilar.</summary>
+        [Params(PairKind.Similar, PairKind.Dissimilar)]
+        public PairKind Kind { get; set; }
+
+        /// <summary>Whether to ignore the order of the characters in each bigram.</summary>
+        [Params(false, true)]
+        public bool SortPairs { get; set; }
+
+        /// <summary>Initializes the person-name pairs for the selected <see cref="Kind"/>.</summary>
+        [GlobalSetup]
+        public void Setup() {
+            this.dice = new BigramDice(this.SortPairs);
+            var pairs = this.Kind == PairKind.Similar
+                ? JaroWinklerNameBenchmarks.SimilarPairs
+                : JaroWinklerNameBenchmarks.DissimilarPairs;
+            this.left = Array.ConvertAll(pairs, p => p.Left);
+            this.right = Array.ConvertAll(pairs, p => p.Right);
+        }
+
+        /// <summary>Benchmarks unbounded bigram similarity.</summary>
+        [Benchmark(OperationsPerInvoke = PairCount)]
+        public double Unbounded() {
+            double sum = 0;
+            for (int i = 0; i < PairCount; i++) {
+                sum += this.dice.Similarity(this.left[i], this.right[i]);
+            }
+            return sum;
+        }
+    }
 }
 /*
 Permission is hereby granted, free of charge, to any person obtaining a copy
