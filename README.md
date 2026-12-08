@@ -39,7 +39,7 @@ This project started as a place to publish code from a series of blog posts on o
 
 A primary goal of the library is to provide string distance and similarity methods optimized for speed and memory efficiency. Functionality is exposed both as instantiable classes (implementing `IDistance` / `ISimilarity`) and as static methods; both are thread-safe, and instances hold no mutable state, so a single instance can be shared across threads.
 
-SoftWx.Match is a 100% safe managed C# implementation of Wagner-Fischer Levenshtein, Damerau-Levenshtein OSA, Jaro-Winkler similarity, and bigram (Sørensen-Dice) similarity — ideal for short strings (person names, words, identifiers), with zero steady-state allocations. The edit distances also exit early for bounded `maxDistance` / `minSimilarity` filtering. For unbounded edit distance on long strings (or bulk 1-to-many ASCII searches against a fixed query), bit-parallel algorithms such as Myers/Hyyrö are asymptotically faster.
+SoftWx.Match is a 100% safe managed C# implementation of Wagner-Fischer Levenshtein, Damerau-Levenshtein OSA, Jaro-Winkler similarity, and bigram (Sørensen-Dice) similarity — ideal for short strings (person names, words, identifiers), with zero steady-state allocations. The edit distances also exit early for bounded `maxDistance` / `minSimilarity` filtering, and bigram similarity with `minSimilarity` skips pairs whose lengths alone rule out a match. For unbounded edit distance on long strings (or bulk 1-to-many ASCII searches against a fixed query), bit-parallel algorithms such as Myers/Hyyrö are asymptotically faster.
 
 ## Distance
 

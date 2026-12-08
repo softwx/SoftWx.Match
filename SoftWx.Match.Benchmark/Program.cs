@@ -499,47 +499,54 @@ namespace SoftWx.Match.Benchmark {
     /// <summary>Benchmarks <see cref="Similarity.JaroWinkler(string?, string?)"/> across 256 shuffled person-name pairs mixing in-order, transposed, and dissimilar inputs.</summary>
     [MemoryDiagnoser]
     public class JaroWinklerShuffledNameBenchmarks {
-        private const int PairCount = 256;
+        internal const int PairCount = 256;
         private string[] left = null!;
         private string[] right = null!;
 
         /// <summary>Builds and shuffles 256 mixed person-name pairs.</summary>
-        [GlobalSetup]
-        public void Setup() {
+        internal static (string[] Left, string[] Right) BuildShuffledNamePairs() {
             var pool = new string[32];
             for (int i = 0; i < 16; i++) {
                 pool[i] = JaroWinklerNameBenchmarks.SimilarPairs[i].Left;
                 pool[16 + i] = JaroWinklerNameBenchmarks.DissimilarPairs[i].Right;
             }
 
-            this.left = new string[PairCount];
-            this.right = new string[PairCount];
+            var left = new string[PairCount];
+            var right = new string[PairCount];
             var rng = new Random(42);
             for (int i = 0; i < PairCount; i++) {
                 int kind = i % 3;
                 string src = pool[rng.Next(pool.Length)];
-                this.left[i] = src;
+                left[i] = src;
                 if (kind == 0) {
                     // Similar in-order: substitute one interior/tail character so matches stay ordered.
                     char[] chars = src.ToCharArray();
                     int idx = chars.Length / 2;
                     chars[idx] = chars[idx] == 'z' ? 'a' : (char)(chars[idx] + 1);
-                    this.right[i] = new string(chars);
+                    right[i] = new string(chars);
                 } else if (kind == 1) {
                     // Similar transposed: swap the first two characters (when distinct) and mutate the last character.
-                    this.right[i] = Program.MutateWithTwoEdits(src, variant: 1);
+                    right[i] = Program.MutateWithTwoEdits(src, variant: 1);
                 } else {
                     // Dissimilar: pick a different name from the pool.
-                    this.right[i] = pool[(Array.IndexOf(pool, src) + 1 + rng.Next(pool.Length - 1)) % pool.Length];
+                    right[i] = pool[(Array.IndexOf(pool, src) + 1 + rng.Next(pool.Length - 1)) % pool.Length];
                 }
             }
 
             // Deterministic Fisher-Yates shuffle to defeat short-cycle branch prediction.
             for (int i = PairCount - 1; i > 0; i--) {
                 int j = rng.Next(i + 1);
-                (this.left[i], this.left[j]) = (this.left[j], this.left[i]);
-                (this.right[i], this.right[j]) = (this.right[j], this.right[i]);
+                (left[i], left[j]) = (left[j], left[i]);
+                (right[i], right[j]) = (right[j], right[i]);
             }
+
+            return (left, right);
+        }
+
+        /// <summary>Initializes the shuffled person-name pairs.</summary>
+        [GlobalSetup]
+        public void Setup() {
+            (this.left, this.right) = BuildShuffledNamePairs();
         }
 
         /// <summary>Benchmarks unbounded static Jaro-Winkler similarity on 256 shuffled person-name pairs.</summary>
@@ -607,8 +614,8 @@ namespace SoftWx.Match.Benchmark {
         private string[] right = null!;
         private BigramDice dice = null!;
 
-        /// <summary>Whether the string pairs are similar or dissimilar.</summary>
-        [Params(PairKind.Similar, PairKind.Dissimilar)]
+        /// <summary>Kind of person-name pairs to benchmark.</summary>
+        [Params(PairKind.Similar, PairKind.Dissimilar, PairKind.Identical)]
         public PairKind Kind { get; set; }
 
         /// <summary>Whether to ignore the order of the characters in each bigram.</summary>
@@ -619,11 +626,25 @@ namespace SoftWx.Match.Benchmark {
         [GlobalSetup]
         public void Setup() {
             this.dice = new BigramDice(this.SortPairs);
-            var pairs = this.Kind == PairKind.Similar
-                ? JaroWinklerNameBenchmarks.SimilarPairs
-                : JaroWinklerNameBenchmarks.DissimilarPairs;
-            this.left = Array.ConvertAll(pairs, p => p.Left);
-            this.right = Array.ConvertAll(pairs, p => p.Right);
+            this.left = new string[PairCount];
+            this.right = new string[PairCount];
+            for (int i = 0; i < PairCount; i++) {
+                switch (this.Kind) {
+                    case PairKind.Similar:
+                        this.left[i] = JaroWinklerNameBenchmarks.SimilarPairs[i].Left;
+                        this.right[i] = JaroWinklerNameBenchmarks.SimilarPairs[i].Right;
+                        break;
+                    case PairKind.Dissimilar:
+                        this.left[i] = JaroWinklerNameBenchmarks.DissimilarPairs[i].Left;
+                        this.right[i] = JaroWinklerNameBenchmarks.DissimilarPairs[i].Right;
+                        break;
+                    case PairKind.Identical:
+                        this.left[i] = JaroWinklerNameBenchmarks.SimilarPairs[i].Left;
+                        // Allocate a distinct string instance so character comparison runs rather than reference equality.
+                        this.right[i] = new string(JaroWinklerNameBenchmarks.SimilarPairs[i].Left.ToCharArray());
+                        break;
+                }
+            }
         }
 
         /// <summary>Benchmarks unbounded bigram similarity.</summary>
@@ -632,6 +653,55 @@ namespace SoftWx.Match.Benchmark {
             double sum = 0;
             for (int i = 0; i < PairCount; i++) {
                 sum += this.dice.Similarity(this.left[i], this.right[i]);
+            }
+            return sum;
+        }
+
+        /// <summary>Benchmarks bigram similarity on person names with a 0.85 minimum threshold.</summary>
+        [Benchmark(OperationsPerInvoke = PairCount)]
+        public double Min085() {
+            double sum = 0;
+            for (int i = 0; i < PairCount; i++) {
+                sum += this.dice.Similarity(this.left[i], this.right[i], 0.85);
+            }
+            return sum;
+        }
+    }
+
+    /// <summary>Benchmarks <see cref="BigramDice"/> across 256 shuffled person-name pairs mixing in-order, transposed, and dissimilar inputs.</summary>
+    [MemoryDiagnoser]
+    public class BigramDiceShuffledNameBenchmarks {
+        private string[] left = null!;
+        private string[] right = null!;
+        private BigramDice dice = null!;
+
+        /// <summary>Whether to ignore the order of the characters in each bigram.</summary>
+        [Params(false, true)]
+        public bool SortPairs { get; set; }
+
+        /// <summary>Initializes the BigramDice instance and 256 shuffled mixed person-name pairs.</summary>
+        [GlobalSetup]
+        public void Setup() {
+            this.dice = new BigramDice(this.SortPairs);
+            (this.left, this.right) = JaroWinklerShuffledNameBenchmarks.BuildShuffledNamePairs();
+        }
+
+        /// <summary>Benchmarks unbounded bigram similarity on 256 shuffled person-name pairs.</summary>
+        [Benchmark(OperationsPerInvoke = JaroWinklerShuffledNameBenchmarks.PairCount)]
+        public double Unbounded() {
+            double sum = 0;
+            for (int i = 0; i < JaroWinklerShuffledNameBenchmarks.PairCount; i++) {
+                sum += this.dice.Similarity(this.left[i], this.right[i]);
+            }
+            return sum;
+        }
+
+        /// <summary>Benchmarks bigram similarity on 256 shuffled person-name pairs with a 0.85 minimum threshold.</summary>
+        [Benchmark(OperationsPerInvoke = JaroWinklerShuffledNameBenchmarks.PairCount)]
+        public double Min085() {
+            double sum = 0;
+            for (int i = 0; i < JaroWinklerShuffledNameBenchmarks.PairCount; i++) {
+                sum += this.dice.Similarity(this.left[i], this.right[i], 0.85);
             }
             return sum;
         }

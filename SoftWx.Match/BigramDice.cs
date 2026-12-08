@@ -93,9 +93,16 @@ namespace SoftWx.Match {
         public double Similarity(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2, double minSimilarity) =>
             SimilarityStatic(string1, string2, sortPairs, minSimilarity);
 
-        // Validates minSimilarity, then returns the similarity or -1 if it falls below the threshold.
+        // Validates minSimilarity, rejects pairs whose lengths alone rule out the threshold, then computes similarity.
         internal static double SimilarityStatic(ReadOnlySpan<char> s1, ReadOnlySpan<char> s2, bool sortPairs, double minSimilarity) {
             Helpers.ValidateMinSimilarity(minSimilarity);
+            // Even if every bigram of the shorter span is shared, a large length difference can rule out a match.
+            // Spans shorter than 2 are left to the special cases below, which are already fast.
+            int shorter = Math.Min(s1.Length, s2.Length);
+            if (shorter > 1) {
+                int maxShared = sortPairs ? shorter : shorter - 1;
+                if (DiceSimilarity(maxShared, s1.Length, s2.Length, sortPairs) < minSimilarity) return -1;
+            }
             double similarity = SimilarityStatic(s1, s2, sortPairs);
             return (similarity >= minSimilarity) ? similarity : -1;
         }
@@ -118,13 +125,15 @@ namespace SoftWx.Match {
             if (s2.Length == 1) return (s1[0] == s2[0]) ? 1.0 : 0.0;
 
             int shared = CountShared(s1, s2, sortPairs);
-            long total = (long)s1.Length + s2.Length;
-            if (sortPairs) {
-                // The first characters are one extra bigram each, which can only match each other.
-                if (s1[0] == s2[0]) shared++;
-            } else {
-                total -= 2;
-            }
+            // With sortPairs, the first characters are one extra bigram each, which can only match each other.
+            if (sortPairs && s1[0] == s2[0]) shared++;
+            return DiceSimilarity(shared, s1.Length, s2.Length, sortPairs);
+        }
+
+        // Computes 2 * shared / total bigrams for two spans with at least one bigram between them.
+        private static double DiceSimilarity(int shared, int len1, int len2, bool sortPairs) {
+            long total = (long)len1 + len2;
+            if (!sortPairs) total -= 2;
             return 2.0 * shared / total;
         }
 
@@ -157,16 +166,23 @@ namespace SoftWx.Match {
         }
 
         // Counts shared bigrams using a scratch buffer with room for exactly the bigrams of s2. Each one that is
-        // matched is removed, by moving the last into its place, so that it can't be matched again.
+        // matched is removed, by moving the first into its place and slicing off the front, so that it can't be
+        // matched again. That leaves the bigram that followed it at the same index, which is checked first because
+        // matches tend to come in runs. This is only a hint: the count is the same whichever equal bigram is removed.
         private static int CountShared(ReadOnlySpan<char> s1, ReadOnlySpan<char> s2, bool sortPairs, Span<uint> unmatched) {
             for (int i = 0; i < unmatched.Length; i++) unmatched[i] = Bigram(s2[i], s2[i + 1], sortPairs);
             int shared = 0;
+            int next = 0;
             for (int i = 1; i < s1.Length; i++) {
-                int index = unmatched.IndexOf(Bigram(s1[i - 1], s1[i], sortPairs));
+                uint bigram = Bigram(s1[i - 1], s1[i], sortPairs);
+                int index = (next < unmatched.Length && unmatched[next] == bigram)
+                    ? next
+                    : unmatched.IndexOf(bigram);
                 if (index < 0) continue;
                 shared++;
-                unmatched[index] = unmatched[^1];
-                unmatched = unmatched[..^1];
+                unmatched[index] = unmatched[0];
+                unmatched = unmatched[1..];
+                next = index;
             }
             return shared;
         }

@@ -116,7 +116,7 @@ namespace SoftWx.Match.Test {
             var names = File.ReadLines(path).Where((_, i) => i % 7 == 0).Take(300).ToList();
             Assert.AreEqual(300, names.Count);
             foreach (var s1 in names) {
-                foreach (var s2 in names) Check(s1, s2);
+                foreach (var s2 in names) Check(s1, s2, 0.85);
             }
         }
 
@@ -159,6 +159,51 @@ namespace SoftWx.Match.Test {
             Assert.AreEqual(1.0, Similarity.BigramDice("", null));
             Assert.AreEqual(0.0, Similarity.BigramDice(null, "hi"));
             Assert.AreEqual(1.0, Similarity.BigramDice(null, null, 1.0));
+        }
+
+        [TestMethod]
+        public void BigramDiceTightLengthBoundShouldMatchReferenceAtBoundaryAndBitIncrement() {
+            Check("rob", "robert", 4.0 / 7.0, double.BitIncrement(4.0 / 7.0), 6.0 / 9.0, double.BitIncrement(6.0 / 9.0));
+            Check("ab", "abcdef", 2.0 / 6.0, double.BitIncrement(2.0 / 6.0), 4.0 / 8.0, double.BitIncrement(4.0 / 8.0));
+            Check("smith", "smithson", 8.0 / 11.0, double.BitIncrement(8.0 / 11.0), 10.0 / 13.0, double.BitIncrement(10.0 / 13.0));
+        }
+
+        [TestMethod]
+        public void BigramDiceDegenerateZeroMinSimilarityShouldMatchReference() {
+            foreach (string rhs in new[] { "a", "ab", "abc" }) {
+                Check("", rhs, 0.0);
+                foreach (var dice in new[] { standard, sorted }) {
+                    Assert.AreEqual(0.0, dice.Similarity(null, rhs, 0.0));
+                    Assert.AreEqual(0.0, dice.Similarity(rhs, null, 0.0));
+                }
+                Assert.AreEqual(0.0, Similarity.BigramDice(null, rhs, 0.0));
+                Assert.AreEqual(0.0, Similarity.BigramDice(rhs, null, 0.0));
+            }
+            foreach (var dice in new[] { standard, sorted }) {
+                Assert.AreEqual(1.0, dice.Similarity(null, "", 0.0));
+                Assert.AreEqual(1.0, dice.Similarity("", null, 0.0));
+                Assert.AreEqual(1.0, dice.Similarity(null, null, 0.0));
+            }
+            Check("", "", 0.0);
+            Check("a", "a", 0.0);
+            Check("a", "b", 0.0);
+            Check("a", "ab", 0.0);
+            Check("a", "ba", 0.0);
+        }
+
+        [TestMethod]
+        public void BigramDiceNullCharInputsShouldMatchReference() {
+            Check("\0\0", "\0\0\0", 0.0, 0.5, 1.0);
+            Check("a\0\0b", "a\0b", 0.0, 0.5, 1.0);
+            Check("\0a", "a\0", 0.0, 0.5, 1.0);
+        }
+
+        [TestMethod]
+        public void BigramDiceRepeatedBigramMultiEditShouldMatchReference() {
+            Check("abxabababyab", "abyabababxab", 0.0, 0.5, 0.85, 1.0);
+            Check("ababxabab", "ababyabab", 0.0, 0.5, 0.85, 1.0);
+            Check("banana_banana", "banxna_banyna", 0.0, 0.5, 0.85, 1.0);
+            Check("mississippi", "misxissxppi", 0.0, 0.5, 0.85, 1.0);
         }
 
         [TestMethod]
