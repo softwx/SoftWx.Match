@@ -98,6 +98,20 @@ namespace SoftWx.Match.AotTest {
             string dice601b = "z" + new string('a', 599) + "w";
             AssertEqual(598.0 / 600.0, Similarity.BigramDice(dice601a, dice601b), "Static BigramDice ArrayPool 601-char");
 
+            // DoubleMetaphone (string, span, maxLength, Match levels, ArrayPool beyond the 128-char stack buffers)
+            var (smithPrimary, smithAlternate) = DoubleMetaphone.Encode("smith");
+            AssertEqualString("SM0", smithPrimary, "DoubleMetaphone primary");
+            AssertEqualString("XMT", smithAlternate, "DoubleMetaphone alternate");
+            AssertEqualString("ARKTKT", DoubleMetaphone.Encode("architect", 10).Primary, "DoubleMetaphone maxLength");
+            AssertEqualString("", DoubleMetaphone.Encode(null).Alternate, "DoubleMetaphone null");
+            Span<char> metaphonePrimary = stackalloc char[4], metaphoneAlternate = stackalloc char[4];
+            DoubleMetaphone.Encode("SCHNEIDER".AsSpan(), metaphonePrimary, metaphoneAlternate, out int metaphonePrimaryLength, out int metaphoneAlternateLength);
+            AssertEqualString("XNTR", metaphonePrimary.Slice(0, metaphonePrimaryLength).ToString(), "DoubleMetaphone span primary");
+            AssertEqualString("SNTR", metaphoneAlternate.Slice(0, metaphoneAlternateLength).ToString(), "DoubleMetaphone span alternate");
+            AssertEqual((int)DoubleMetaphoneMatch.Normal, (int)DoubleMetaphone.Match("smith", "schmidt"), "DoubleMetaphone Match");
+            AssertEqual((int)DoubleMetaphoneMatch.Strong, (int)DoubleMetaphone.Match(DoubleMetaphone.Encode("kathryn"), DoubleMetaphone.Encode("catherine")), "DoubleMetaphone Match codes");
+            AssertEqual(150, DoubleMetaphone.Encode(new string('b', 300).Replace("bb", "ba"), 1000).Primary.Length, "DoubleMetaphone ArrayPool 300-char");
+
             // Transform.SimplifiedWord (string, span, TrySimplifiedWord, oversized ArrayPool path beyond the 512-char per-thread buffer)
             AssertEqualString("ashly", Transform.SimplifiedWord("ashleigh"), "Transform.SimplifiedWord string");
             AssertEqualString("shnider", "schneider".SimplifiedWord(), "Transform.SimplifiedWord extension");

@@ -706,6 +706,57 @@ namespace SoftWx.Match.Benchmark {
             return sum;
         }
     }
+
+    /// <summary>Benchmarks <see cref="DoubleMetaphone"/> on person names.</summary>
+    [MemoryDiagnoser]
+    public class DoubleMetaphoneBenchmarks {
+        private const int PairCount = 16;
+        private string[] left = null!;
+        private string[] right = null!;
+
+        /// <summary>Initializes 16 similar person-name pairs.</summary>
+        [GlobalSetup]
+        public void Setup() {
+            this.left = new string[PairCount];
+            this.right = new string[PairCount];
+            for (int i = 0; i < PairCount; i++) {
+                (this.left[i], this.right[i]) = JaroWinklerNameBenchmarks.SimilarPairs[i];
+            }
+        }
+
+        /// <summary>Benchmarks encoding a name to code strings.</summary>
+        [Benchmark(OperationsPerInvoke = PairCount)]
+        public int Encode() {
+            int sum = 0;
+            for (int i = 0; i < PairCount; i++) {
+                sum += DoubleMetaphone.Encode(this.left[i]).Alternate.Length;
+            }
+            return sum;
+        }
+
+        /// <summary>Benchmarks encoding a name to character spans, without allocating.</summary>
+        [Benchmark(OperationsPerInvoke = PairCount)]
+        public int EncodeSpan() {
+            Span<char> primary = stackalloc char[DoubleMetaphone.DefaultMaxLength];
+            Span<char> alternate = stackalloc char[DoubleMetaphone.DefaultMaxLength];
+            int sum = 0;
+            for (int i = 0; i < PairCount; i++) {
+                DoubleMetaphone.Encode(this.left[i], primary, alternate, out _, out int alternateLength);
+                sum += alternateLength;
+            }
+            return sum;
+        }
+
+        /// <summary>Benchmarks comparing two names, which encodes both.</summary>
+        [Benchmark(OperationsPerInvoke = PairCount)]
+        public int Match() {
+            int sum = 0;
+            for (int i = 0; i < PairCount; i++) {
+                sum += (int)DoubleMetaphone.Match(this.left[i], this.right[i]);
+            }
+            return sum;
+        }
+    }
 }
 /*
 Permission is hereby granted, free of charge, to any person obtaining a copy

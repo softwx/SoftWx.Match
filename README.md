@@ -29,6 +29,7 @@ SoftWx.Match has no external dependencies, and minimal internal dependencies. Ea
 
 - **Single algorithm (instance + static `Distance`/`Similarity` methods):** copy `Levenshtein.cs`, `DamerauOSA.cs`, `JaroWinkler.cs`, or `BigramDice.cs` along with `Helpers.cs`. If you don't need the interfaces, remove `: IDistance, ISimilarity` (or `: ISimilarity`) from the class declaration; otherwise also copy `IDistance.cs` and/or `ISimilarity.cs`.
 - **`Transform` (`NormalizeString`, `StandardizeName`, `SimplifiedWord`):** copy `Transform.cs` alone (zero internal dependencies).
+- **`DoubleMetaphone`:** copy `DoubleMetaphone.cs` alone (zero internal dependencies).
 
 ## Overview
 
@@ -39,7 +40,7 @@ This project started as a place to publish code from a series of blog posts on o
 
 A primary goal of the library is to provide string distance and similarity methods optimized for speed and memory efficiency. Functionality is exposed both as instantiable classes (implementing `IDistance` / `ISimilarity`) and as static methods; both are thread-safe, and instances hold no mutable state, so a single instance can be shared across threads.
 
-SoftWx.Match is a 100% safe managed C# implementation of Wagner-Fischer Levenshtein, Damerau-Levenshtein OSA, Jaro-Winkler similarity, and bigram (Sørensen-Dice) similarity — ideal for short strings (person names, words, identifiers), with zero steady-state allocations. The edit distances also exit early for bounded `maxDistance` / `minSimilarity` filtering, and bigram similarity with `minSimilarity` skips pairs whose lengths alone rule out a match. For unbounded edit distance on long strings (or bulk 1-to-many ASCII searches against a fixed query), bit-parallel algorithms such as Myers/Hyyrö are asymptotically faster.
+SoftWx.Match is a 100% safe managed C# implementation of Wagner-Fischer Levenshtein, Damerau-Levenshtein OSA, Jaro-Winkler similarity, bigram (Sørensen-Dice) similarity, and Double Metaphone phonetic codes — ideal for short strings (person names, words, identifiers), with zero steady-state allocations. The edit distances also exit early for bounded `maxDistance` / `minSimilarity` filtering, and bigram similarity with `minSimilarity` skips pairs whose lengths alone rule out a match. For unbounded edit distance on long strings (or bulk 1-to-many ASCII searches against a fixed query), bit-parallel algorithms such as Myers/Hyyrö are asymptotically faster.
 
 ## Distance
 
@@ -187,6 +188,40 @@ sim = Similarity.BigramDice("katherine", "catherine");       // 0.875
 
 If you need the Jaccard index, it is `dice / (2 - dice)` for the standard coefficient (with repeated bigrams counted each time), and ranks pairs in the same order.
 
+## Double Metaphone
+
+`DoubleMetaphone` encodes words with Lawrence Philips' Double Metaphone phonetic algorithm, so that words that may sound alike get a code in common. Each word gets a primary code for its most likely pronunciation and an alternate code for another one, such as a non-English pronunciation of a name. When a word has only one pronunciation, its alternate code is the same as its primary code. Codes use the letters `A F H J K L M N P R S T X`, with `0` (zero) for the th sound and `X` for the sh and ch sounds. Vowels are left out, except at the start of the word, where they all become `A`.
+
+The codes are the same as those of Philips' original C++ code and of most other implementations, so they can be compared with codes from other tools. They are 4 characters long at most by default; pass a larger `maxLength` for longer codes, which tell more words apart. Letters are compared without regard to case, and letters other than `A`–`Z`, `Ç`, and `Ñ` are skipped, so run `NormalizeString` first. Encoding allocates nothing except the strings returned, and the span overload allocates nothing.
+
+`Match` compares two words by their codes, at the levels Philips described: `Strong` when the primary codes are equal, `Normal` when one word's primary code equals the other's alternate code, `Minimal` when only the alternate codes are equal, and `None` otherwise. Words without codes (with no letters to encode) match nothing.
+
+| Word | Primary | Alternate |
+|---|---|---|
+| smith | SM0 | XMT |
+| schmidt | XMT | SMT |
+| catherine | K0RN | KTRN |
+| kathryn | K0RN | KTRN |
+| michael | MKL | MXL |
+| mitchell | MXL | MXL |
+
+```csharp
+using SoftWx.Match;
+
+var (primary, alternate) = DoubleMetaphone.Encode("smith");          // ("SM0", "XMT")
+var codes = DoubleMetaphone.Encode("christopher", maxLength: 6);      // ("KRSTFR", "KRSTFR")
+
+DoubleMetaphoneMatch level = DoubleMetaphone.Match("smith", "schmidt"); // Normal
+level = DoubleMetaphone.Match("catherine", "kathryn");                  // Strong
+
+// Compare codes computed earlier, such as codes stored with each name
+level = DoubleMetaphone.Match(DoubleMetaphone.Encode("michael"), DoubleMetaphone.Encode("mitchell")); // Normal
+
+// Write the codes to spans, without allocating
+Span<char> p = stackalloc char[4], a = stackalloc char[4];
+DoubleMetaphone.Encode("schneider".AsSpan(), p, a, out int pLength, out int aLength); // XNTR, SNTR
+```
+
 ## Transform
 
 Static and extension methods on `Transform` prepare and simplify strings and words for fuzzy matching without requiring instance state.
@@ -283,7 +318,7 @@ if (Transform.TrySimplifiedWord("jacqueline".AsSpan(), buffer, out int written))
 
 Years ago, I developed a complete person-matching algorithm for lookup and record linkage in a large system. It stored each person's name in two fields, givenNames and familyNames, each of which could hold multiple name words. I found that normalizing and standardizing names made name matching much more successful. The matching itself used a combination of simplified names (an improved version of that function is included here as `SimplifiedWord`), Damerau-Levenshtein distance, ordered bigrams, and a more traditional phonetic algorithm (not Soundex). Simplified names were also paired with a weighted grouping mechanism that connected buckets: spelling variants of the same canonical name that were spread across more than one bucket, nicknames, and non-English names translated to English (Guillermo → William). For instance, this grouping made it easy to link all variants of Bill (bill, bil, billy, etc.) to all variants of William, which worked much better than a simple nickname lookup table. This focus on name variants was needed because it seems common for people to give their children extremely creative spellings of common given names. For example, our database held over 100 legal name spellings of Jacqueline, and many of them did not match well at all using distance functions like Damerau-Levenshtein or phonetic algorithms like Double Metaphone.
 
-This library includes the normalization, standardization, and word simplification transforms. The ordered bigrams, phonetic algorithm, and bucket grouping mechanism (including nickname and translated-name linking) are not part of it, though I may add some of those parts in the future.
+This library includes the normalization, standardization, and word simplification transforms, Damerau-Levenshtein distance, and bigram similarity (the `sortPairs` option of `BigramDice` ignores letter order within each bigram, as that system did), and Double Metaphone. The bucket grouping mechanism (including nickname and translated-name linking) is not part of it, though I may add it in the future.
 
 ### Comparing text that keeps accents
 
@@ -329,6 +364,7 @@ dotnet run --project SoftWx.Match.Benchmark -c Release
 **v4.1.0**
 - Added `JaroWinkler` (`ISimilarity`) and `Similarity.JaroWinkler` (Winkler's comparator, `strcmp95`) with configurable prefix scale, `ReadOnlySpan<char>` and `minSimilarity` overloads, and zero steady-state heap allocations (on `.NET 10`, about 2.2–2.8× as fast as a direct C# port of Winkler's `strcmp95` C code on person names, and 1.8–10× as fast on longer strings)
 - Added `BigramDice` (`ISimilarity`) and `Similarity.BigramDice`, bigram similarity (Sørensen-Dice coefficient), with an option that is more forgiving of swapped letters, `ReadOnlySpan<char>` and `minSimilarity` overloads, and zero steady-state heap allocations (on `.NET 10`, about 8–10× as fast on person names, and 6–18× as fast on longer strings, as a straightforward C# implementation that collects the bigrams as strings in a list or dictionary, whichever is faster)
+- Added `DoubleMetaphone`, Lawrence Philips' Double Metaphone phonetic codes (the same codes as his original C++ code and most other implementations), with configurable code length, `Match` at Philips' strong, normal, and minimal levels, `ReadOnlySpan<char>` overloads, and no allocations beyond the returned strings (on `.NET 10`, about 2.2× as fast as a direct C# port of Philips' C++ code on person names, and 3.4× as fast on longer names)
 
 **v4.0.0**
 - **Breaking:** Dropped the `netstandard2.0` target (including .NET Framework support); the library now targets `.NET 8` and `.NET 10`. Use v3.3.0 for older targets

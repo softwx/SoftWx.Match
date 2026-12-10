@@ -169,6 +169,27 @@ jobs:
           '@ | Set-Content (Join-Path $tDir 'Program.cs')
             dotnet run --project (Join-Path $tDir 'copytest.csproj') -c Release
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+            # Verify DoubleMetaphone.cs compiles and runs standalone on .NET 8 (no Helpers.cs)
+            $mDir = Join-Path $root 'DoubleMetaphone'
+            New-Item -ItemType Directory -Path $mDir -Force | Out-Null
+            Copy-Item "SoftWx.Match/DoubleMetaphone.cs" $mDir
+            Copy-Item (Join-Path $tDir 'copytest.csproj') $mDir
+            @'
+          using System;
+          using SoftWx.Match;
+          Span<char> primary = stackalloc char[4], alternate = stackalloc char[4];
+          DoubleMetaphone.Encode("schneider".AsSpan(), primary, alternate, out int nPrimary, out int nAlternate);
+          if (DoubleMetaphone.Encode("smith") != ("SM0", "XMT")
+              || !primary.Slice(0, nPrimary).SequenceEqual("XNTR".AsSpan())
+              || !alternate.Slice(0, nAlternate).SequenceEqual("SNTR".AsSpan())
+              || DoubleMetaphone.Match("smith", "schmidt") != DoubleMetaphoneMatch.Normal) {
+              throw new InvalidOperationException("DoubleMetaphone standalone copy check failed.");
+          }
+          Console.WriteLine("DoubleMetaphone standalone copy check passed.");
+          '@ | Set-Content (Join-Path $mDir 'Program.cs')
+            dotnet run --project (Join-Path $mDir 'copytest.csproj') -c Release
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } finally {
             Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
           }
