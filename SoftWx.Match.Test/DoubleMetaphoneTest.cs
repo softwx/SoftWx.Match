@@ -132,6 +132,11 @@ namespace SoftWx.Match.Test {
         [DataRow("yvonne", "AFN", "AFN")]
         [DataRow("", "", "")]
         [DataRow("hh", "", "")]
+        [DataRow("c", "K", "K")]
+        [DataRow("g", "K", "K")]
+        [DataRow("s", "S", "S")]
+        [DataRow("w", "", "")]
+        [DataRow("j", "J", "A")]
         public void DoubleMetaphoneShouldMatchKnownValues(string word, string primary, string alternate) {
             Assert.AreEqual((primary, alternate), DoubleMetaphone.Encode(word));
             Check(word);
@@ -147,6 +152,13 @@ namespace SoftWx.Match.Test {
         [DataRow("sean", "shawn", DoubleMetaphoneMatch.None)]
         [DataRow("", "", DoubleMetaphoneMatch.None)]
         [DataRow("hh", "", DoubleMetaphoneMatch.None)]
+        [DataRow("rogier", "raja", DoubleMetaphoneMatch.Strong)]
+        [DataRow("rogier", "rojer", DoubleMetaphoneMatch.Normal)]
+        [DataRow("rogier", "roger", DoubleMetaphoneMatch.Minimal)]
+        [DataRow("rogier", "smith", DoubleMetaphoneMatch.None)]
+        [DataRow("resnais", "reason", DoubleMetaphoneMatch.Strong)]
+        [DataRow("resnais", "reasons", DoubleMetaphoneMatch.Normal)]
+        [DataRow("resnais", "rosenwald", DoubleMetaphoneMatch.None)]
         public void DoubleMetaphoneMatchShouldMatchKnownValues(string word1, string word2, DoubleMetaphoneMatch expected) {
             Assert.AreEqual(expected, DoubleMetaphone.Match(word1, word2));
             Assert.AreEqual(expected, DoubleMetaphone.Match(word2, word1));
@@ -193,6 +205,10 @@ namespace SoftWx.Match.Test {
             Assert.AreEqual(DoubleMetaphone.Encode("FRANÇOIS"), DoubleMetaphone.Encode("françois"));
             Assert.AreEqual(("PN", "PN"), DoubleMetaphone.Encode("peña"));
             Assert.AreEqual(DoubleMetaphone.Encode("PEÑA"), DoubleMetaphone.Encode("peña"));
+            foreach (string w in new[] { "tagliacZ", "tagliaCz", "tagliak", "tagliaw" }) {
+                Assert.AreEqual(DoubleMetaphone.Encode(w.ToUpperInvariant()), DoubleMetaphone.Encode(w), w);
+                Check(w);
+            }
         }
 
         [TestMethod]
@@ -210,6 +226,8 @@ namespace SoftWx.Match.Test {
             Assert.AreEqual(DoubleMetaphoneMatch.None, DoubleMetaphone.Match("smith", null));
             Assert.AreEqual(DoubleMetaphoneMatch.None, DoubleMetaphone.Match((null, null), (null, null)));
             Assert.AreEqual(DoubleMetaphoneMatch.None, DoubleMetaphone.Match(("", ""), ("", "")));
+            Assert.AreEqual(DoubleMetaphoneMatch.Strong, DoubleMetaphone.Match(("SM0", null), ("SM0", "")));
+            Assert.AreEqual(DoubleMetaphoneMatch.Minimal, DoubleMetaphone.Match((null, "XMT"), ("", "XMT")));
         }
 
         [TestMethod]
@@ -217,6 +235,9 @@ namespace SoftWx.Match.Test {
             var (primary, alternate) = DoubleMetaphone.Encode("thomas");
             Assert.AreEqual("TMS", primary);
             Assert.AreSame(primary, alternate);
+            var (truncatedPrimary, truncatedAlternate) = DoubleMetaphone.Encode("arnow", 3);
+            Assert.AreEqual("ARN", truncatedPrimary);
+            Assert.AreSame(truncatedPrimary, truncatedAlternate, "truncation makes distinct codes equal");
         }
 
         [TestMethod]
@@ -233,7 +254,7 @@ namespace SoftWx.Match.Test {
 
         [TestMethod]
         public void DoubleMetaphoneLongWordsShouldMatchReferenceImplementation() {
-            // Words and codes past the stack buffer size use rented arrays.
+            // Codes past the stack buffer size use rented arrays; words of any length are read in place.
             var rng = new Random(7);
             foreach (int length in new[] { 63, 64, 65, 127, 128, 129, 300 }) {
                 foreach (var piece in RandomWords(200, length)) {
@@ -271,13 +292,50 @@ namespace SoftWx.Match.Test {
             Span<char> primary = stackalloc char[4], alternate = stackalloc char[4];
             DoubleMetaphone.Encode("schneider", primary, alternate, out _, out _);
             DoubleMetaphone.Match("schneider", "snider");
+            DoubleMetaphone.Match(("SM0", "XMT"), ("XMT", "SMT"));
             long before = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < 100; i++) {
                 DoubleMetaphone.Encode("schneider", primary, alternate, out _, out _);
                 DoubleMetaphone.Match("schneider", "snider");
                 DoubleMetaphone.Match("schneider".AsSpan(), "snider".AsSpan(), 200);
+                DoubleMetaphone.Match(("SM0", "XMT"), ("XMT", "SMT"));
             }
             Assert.AreEqual(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+
+        [TestMethod]
+        public void DoubleMetaphoneExhaustiveShortStringsShouldMatchReferenceImplementation() {
+            const string upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZÇÑ ";
+            const string lower = "abcdefghijklmnopqrstuvwxyzçñ ";
+            static void CheckAlphabet(string alphabet, bool checkMixed) {
+                Check("");
+                Span<char> buf = stackalloc char[3];
+                foreach (char c0 in alphabet) {
+                    buf[0] = c0;
+                    Check(new string(buf[..1]));
+                    foreach (char c1 in alphabet) {
+                        buf[0] = c0;
+                        buf[1] = c1;
+                        Check(new string(buf[..2]));
+                        if (checkMixed) {
+                            buf[1] = char.ToLowerInvariant(c1);
+                            Check(new string(buf[..2]));
+                        }
+                        foreach (char c2 in alphabet) {
+                            buf[0] = c0;
+                            buf[1] = c1;
+                            buf[2] = c2;
+                            Check(new string(buf));
+                            if (checkMixed) {
+                                buf[1] = char.ToLowerInvariant(c1);
+                                Check(new string(buf));
+                            }
+                        }
+                    }
+                }
+            }
+            CheckAlphabet(upper, checkMixed: true);
+            CheckAlphabet(lower, checkMixed: false);
         }
 
         [TestMethod]

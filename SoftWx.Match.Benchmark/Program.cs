@@ -757,6 +757,52 @@ namespace SoftWx.Match.Benchmark {
             return sum;
         }
     }
+
+    /// <summary>Benchmarks <see cref="DoubleMetaphone"/> across 256 shuffled person-name pairs mixing in-order, transposed, and dissimilar inputs.</summary>
+    [MemoryDiagnoser]
+    public class DoubleMetaphoneShuffledNameBenchmarks {
+        private string[] left = null!;
+        private string[] right = null!;
+
+        /// <summary>Initializes 256 shuffled mixed person-name pairs.</summary>
+        [GlobalSetup]
+        public void Setup() {
+            (this.left, this.right) = JaroWinklerShuffledNameBenchmarks.BuildShuffledNamePairs();
+        }
+
+        /// <summary>Benchmarks encoding shuffled names to code strings.</summary>
+        [Benchmark(OperationsPerInvoke = JaroWinklerShuffledNameBenchmarks.PairCount)]
+        public int Encode() {
+            int sum = 0;
+            for (int i = 0; i < JaroWinklerShuffledNameBenchmarks.PairCount; i++) {
+                sum += DoubleMetaphone.Encode(this.left[i]).Alternate.Length;
+            }
+            return sum;
+        }
+
+        /// <summary>Benchmarks encoding shuffled names to character spans, without allocating.</summary>
+        [Benchmark(OperationsPerInvoke = JaroWinklerShuffledNameBenchmarks.PairCount)]
+        public int EncodeSpan() {
+            Span<char> primary = stackalloc char[DoubleMetaphone.DefaultMaxLength];
+            Span<char> alternate = stackalloc char[DoubleMetaphone.DefaultMaxLength];
+            int sum = 0;
+            for (int i = 0; i < JaroWinklerShuffledNameBenchmarks.PairCount; i++) {
+                DoubleMetaphone.Encode(this.left[i], primary, alternate, out _, out int alternateLength);
+                sum += alternateLength;
+            }
+            return sum;
+        }
+
+        /// <summary>Benchmarks comparing shuffled name pairs, which encodes both.</summary>
+        [Benchmark(OperationsPerInvoke = JaroWinklerShuffledNameBenchmarks.PairCount)]
+        public int Match() {
+            int sum = 0;
+            for (int i = 0; i < JaroWinklerShuffledNameBenchmarks.PairCount; i++) {
+                sum += (int)DoubleMetaphone.Match(this.left[i], this.right[i]);
+            }
+            return sum;
+        }
+    }
 }
 /*
 Permission is hereby granted, free of charge, to any person obtaining a copy

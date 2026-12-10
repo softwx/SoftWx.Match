@@ -98,7 +98,7 @@ namespace SoftWx.Match.AotTest {
             string dice601b = "z" + new string('a', 599) + "w";
             AssertEqual(598.0 / 600.0, Similarity.BigramDice(dice601a, dice601b), "Static BigramDice ArrayPool 601-char");
 
-            // DoubleMetaphone (string, span, maxLength, Match levels, ArrayPool beyond the 128-char stack buffers)
+            // DoubleMetaphone (string, span, maxLength, Match levels, ArrayPool beyond the 128-char shared stack buffer: 64 per code in Encode, 32 in Match)
             var (smithPrimary, smithAlternate) = DoubleMetaphone.Encode("smith");
             AssertEqualString("SM0", smithPrimary, "DoubleMetaphone primary");
             AssertEqualString("XMT", smithAlternate, "DoubleMetaphone alternate");
