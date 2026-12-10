@@ -27,7 +27,7 @@ dotnet add package SoftWx.Match
 
 SoftWx.Match has no external dependencies, and minimal internal dependencies. Each source file carries its MIT license so you can copy only the files you need directly into your project:
 
-- **Single algorithm (instance + static `Distance`/`Similarity` methods):** copy `Levenshtein.cs`, `DamerauOSA.cs`, `JaroWinkler.cs`, or `BigramDice.cs` along with `Helpers.cs`. If you don't need the interfaces, remove `: IDistance, ISimilarity` (or `: ISimilarity`) from the class declaration; otherwise also copy `IDistance.cs` and/or `ISimilarity.cs`.
+- **Single algorithm (instance + static `Distance`/`Similarity` methods):** copy `Levenshtein.cs`, `DamerauOSA.cs`, `Editex.cs`, `JaroWinkler.cs`, or `BigramDice.cs` along with `Helpers.cs`. If you don't need the interfaces, remove `: IDistance, ISimilarity` (or `: ISimilarity`) from the class declaration; otherwise also copy `IDistance.cs` and/or `ISimilarity.cs`.
 - **`Transform` (`NormalizeString`, `StandardizeName`, `SimplifiedWord`):** copy `Transform.cs` alone (zero internal dependencies).
 - **`DoubleMetaphone`:** copy `DoubleMetaphone.cs` alone (zero internal dependencies).
 
@@ -40,13 +40,13 @@ This project started as a place to publish code from a series of blog posts on o
 
 A primary goal of the library is to provide string distance and similarity methods optimized for speed and memory efficiency. Functionality is exposed both as instantiable classes (implementing `IDistance` / `ISimilarity`) and as static methods; both are thread-safe, and instances hold no mutable state, so a single instance can be shared across threads.
 
-SoftWx.Match is a 100% safe managed C# implementation of Wagner-Fischer Levenshtein, Damerau-Levenshtein OSA, Jaro-Winkler similarity, bigram (Sørensen-Dice) similarity, and Double Metaphone phonetic codes — ideal for short strings (person names, words, identifiers), with zero steady-state allocations. The edit distances also exit early for bounded `maxDistance` / `minSimilarity` filtering, and bigram similarity with `minSimilarity` skips pairs whose lengths alone rule out a match. For unbounded edit distance on long strings (or bulk 1-to-many ASCII searches against a fixed query), bit-parallel algorithms such as Myers/Hyyrö are asymptotically faster.
+SoftWx.Match is a 100% safe managed C# implementation of Wagner-Fischer Levenshtein, Damerau-Levenshtein OSA, Editex phonetic edit distance, Jaro-Winkler similarity, bigram (Sørensen-Dice) similarity, and Double Metaphone phonetic codes — ideal for short strings (person names, words, identifiers), with zero steady-state allocations. The edit distances also exit early for bounded `maxDistance` / `minSimilarity` filtering, and bigram similarity with `minSimilarity` skips pairs whose lengths alone rule out a match. For unbounded edit distance on long strings (or bulk 1-to-many ASCII searches against a fixed query), bit-parallel algorithms such as Myers/Hyyrö are asymptotically faster.
 
 ## Distance
 
 Classes implementing `IDistance` compute the edit distance between two strings (`0` for equivalent strings, positive values as difference increases, or `-1` when exceeding `maxDistance`).
 
-Comparisons operate ordinally on UTF-16 code units (case-sensitive, without Unicode normalization — e.g. `"Fred"` vs. `"fred"` has distance `1`). If your use case calls for case-insensitive matching, folding diacritics, or canonical Unicode equivalence (such as NFC), normalize your strings as a preprocessing step before comparing them.
+Comparisons operate ordinally on UTF-16 code units (case-sensitive, without Unicode normalization — e.g. `"Fred"` vs. `"fred"` has distance `1`), except that `Editex` ignores the case of `A`–`Z`. If your use case calls for case-insensitive matching, folding diacritics, or canonical Unicode equivalence (such as NFC), normalize your strings as a preprocessing step before comparing them.
 
 ### Levenshtein
 
@@ -93,9 +93,35 @@ staticDist = "flintstone".DamerauOSA("flintsotne");                 // 1
 staticDist = "fred flintstone".AsSpan(5).DamerauOSA("flintsotne".AsSpan()); // 1
 ```
 
+### Editex
+
+Computes Justin Zobel and Philip Dart's Editex distance (["Phonetic String Matching: Lessons from Information Retrieval"](https://doi.org/10.1145/243199.243258), SIGIR 1996), an edit distance that knows which letters can sound alike. Unlike a phonetic code such as Double Metaphone, which puts words in buckets that either match or don't, it gives a graded score, so a close sound-alike scores better than a distant one.
+
+Letters are placed in these groups, which may overlap: `aeiouy`, `bp`, `ckq`, `dt`, `lr`, `mn`, `gj`, `fpv`, `sxz`, and `csz`. Replacing a letter costs `0` if the letters are the same, `1` if they share a group, and `2` otherwise. Inserting or deleting a letter costs the same as replacing the letter before it (in its own string) with it, except that it costs `1` after a different `h` or `w`, which are often silent. So a doubled letter is free to insert or delete. The paper leaves the cost of the first letter undefined; as in other implementations, it costs `2`. The distance is at most twice the length of the longer string.
+
+- Letters are compared without regard to case. Other characters are equal only to themselves and are in no group, so run `NormalizeString` first.
+- Because doubled letters are free, strings that differ only in doubled letters, such as `"allan"` and `"alan"`, have distance `0`.
+- The distances agree with other implementations, such as the `textdistance` Python package, and with the published examples (zantac/xanax `5`, zantac/contac `2`, xanax/contac `7`).
+
+```csharp
+using SoftWx.Match;
+
+// Instantiated class version (thread-safe; instances hold no state)
+var editex = new Editex();
+double dist = editex.Distance("smith", "smyth");         // 1 (i and y share a group)
+dist = editex.Distance("zantac", "xanax");                // 5
+dist = editex.Distance("Allan", "alan");                  // 0 (case and doubled letters are free)
+// Specify a maxDistance to stop early
+dist = editex.Distance("zantac", "xanax", 4);             // -1
+
+// Thread-safe static (and string / ReadOnlySpan<char> extension) methods
+int staticDist = Distance.Editex("catherine", "kathryn"); // 5
+staticDist = "stephen".Editex("steven", 2);               // -1 (distance 3)
+```
+
 ## Similarity
 
-Classes implementing `ISimilarity` compute a normalized measure of similarity between two strings from `0.0` (no similarity) to `1.0` (equivalent strings), or `-1` when below `minSimilarity`. For `Levenshtein` and `DamerauOSA`, similarity is `1 - (edit distance / length of longer string)`.
+Classes implementing `ISimilarity` compute a normalized measure of similarity between two strings from `0.0` (no similarity) to `1.0` (equivalent strings), or `-1` when below `minSimilarity`. For `Levenshtein` and `DamerauOSA`, similarity is `1 - (edit distance / length of longer string)`; for `Editex`, whose costs go up to `2` per letter, it is `1 - (distance / (2 × length of longer string))`, where the lengths count each run of the same letter once.
 
 ### Levenshtein
 
@@ -132,6 +158,21 @@ sim = Similarity.DamerauOSA("flintstone", "flintsotne");  // 0.9
 sim = Similarity.DamerauOSA("flintstone", "hanson", 0.75); // -1
 sim = Similarity.DamerauOSA("fred flintstone".AsSpan(5), "flintsotne".AsSpan(), 0.75); // 0.9
 ```
+
+### Editex
+
+```csharp
+using SoftWx.Match;
+
+var editex = new Editex();
+double sim = editex.Similarity("smith", "smyth");         // 0.9 (1 - 1/10)
+sim = editex.Similarity("zantac", "xanax", 0.5);          // 0.5833 (1 - 5/12)
+sim = Similarity.Editex("smith", "samatha");              // 0.7143 (1 - 4/14)
+sim = Similarity.Editex("smith", "schmidt", 0.75);        // -1 (0.5714)
+sim = Similarity.Editex("bama", "llamma");                // 0.75 (1 - 2/8: llamma counts as 4 letters)
+```
+
+Because repeated letters are free to insert or delete, the lengths used for `Editex` similarity count each run of the same letter once (`"llamma"` counts as 4, `"hannah"` as 5). Otherwise repeats would raise the similarity of words that have nothing in common, such as `"dddddddddddd"` and `"sim"` (0.75 rather than 0). Other implementations, such as `textdistance`, count every letter, so they give higher similarities for words with repeated letters; the distances are the same.
 
 ### Jaro-Winkler
 
@@ -364,6 +405,7 @@ dotnet run --project SoftWx.Match.Benchmark -c Release
 **v4.1.0**
 - Added `JaroWinkler` (`ISimilarity`) and `Similarity.JaroWinkler` (Winkler's comparator, `strcmp95`) with configurable prefix scale, `ReadOnlySpan<char>` and `minSimilarity` overloads, and zero steady-state heap allocations (on `.NET 10`, about 2.2–2.8× as fast as a direct C# port of Winkler's `strcmp95` C code on person names, and 1.8–10× as fast on longer strings)
 - Added `BigramDice` (`ISimilarity`) and `Similarity.BigramDice`, bigram similarity (Sørensen-Dice coefficient), with an option that is more forgiving of swapped letters, `ReadOnlySpan<char>` and `minSimilarity` overloads, and zero steady-state heap allocations (on `.NET 10`, about 8–10× as fast on person names, and 6–18× as fast on longer strings, as a straightforward C# implementation that collects the bigrams as strings in a list or dictionary, whichever is faster)
+- Added `Editex` (`IDistance`, `ISimilarity`), `Distance.Editex`, and `Similarity.Editex`, Zobel and Dart's phonetic edit distance, which scores letters that can sound alike as closer, with `ReadOnlySpan<char>`, `maxDistance`, and `minSimilarity` overloads, similarity that repeated letters can't inflate, and zero steady-state heap allocations (on `.NET 10`, about 35–40× as fast on person names, and about 65× as fast on longer strings, as a direct C# port of the `textdistance` Python implementation)
 - Added `DoubleMetaphone`, Lawrence Philips' Double Metaphone phonetic codes (the same codes as his original C++ code and most other implementations), with configurable code length, `Match` at Philips' strong, normal, and minimal levels, `ReadOnlySpan<char>` overloads, and no allocations beyond the returned strings (on `.NET 10`, about 2.2–2.7× as fast as a direct C# port of Philips' C++ code on person names, and 2.3–4.4× as fast on longer names)
 
 **v4.0.0**

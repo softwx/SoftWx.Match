@@ -17,6 +17,8 @@ namespace SoftWx.Match.AotTest {
             VerifySimilarity(new JaroWinkler(0.25), "martha", "marhta", 71.0 / 72.0, 0.95, 71.0 / 72.0, "ISimilarity JaroWinkler(0.25)");
             VerifySimilarity(new BigramDice(), "martha", "marhta", 0.4, 0.75, -1.0, "ISimilarity BigramDice");
             VerifySimilarity(new BigramDice(sortPairs: true), "martha", "marhta", 2.0 / 3.0, 0.5, 2.0 / 3.0, "ISimilarity BigramDice(sortPairs)");
+            VerifyDistance(new Editex(), "zantac", "xanax", 5.0, 4, -1.0, "IDistance Editex");
+            VerifySimilarity(new Editex(), "zantac", "xanax", 7.0 / 12.0, 0.5, 7.0 / 12.0, "ISimilarity Editex");
 
             // Concrete + ReadOnlySpan<char> overloads
             var lev = new Levenshtein();
@@ -97,6 +99,16 @@ namespace SoftWx.Match.AotTest {
             string dice601a = "x" + new string('a', 599) + "y";
             string dice601b = "z" + new string('a', 599) + "w";
             AssertEqual(598.0 / 600.0, Similarity.BigramDice(dice601a, dice601b), "Static BigramDice ArrayPool 601-char");
+
+            // Editex static methods (spans, maxDistance, minSimilarity, ArrayPool beyond the 4096-int per-thread buffers); instances are covered above
+            AssertEqual(1, Distance.Editex("smith", "smyth"), "Static Editex");
+            AssertEqual(0, "Allan".AsSpan().Editex("alan".AsSpan(), 0), "Static Editex span doubled letter");
+            AssertEqual(-1, Distance.Editex("zantac", "xanax", 4), "Static Editex bounded fail");
+            AssertEqual(0.9, Similarity.Editex("smith".AsSpan(), "smyth".AsSpan(), 0.9), "Static Editex similarity bounded pass");
+            AssertEqual(1.0, Similarity.Editex(null, null), "Null Editex");
+            string editex4101a = new string('a', 4100) + "b";
+            string editex4101b = new string('a', 4100) + "c";
+            AssertEqual(2, Distance.Editex(editex4101a, editex4101b), "Static Editex ArrayPool 4101-char");
 
             // DoubleMetaphone (string, span, maxLength, Match levels, ArrayPool beyond the 128-char shared stack buffer: 64 per code in Encode, 32 in Match)
             var (smithPrimary, smithAlternate) = DoubleMetaphone.Encode("smith");

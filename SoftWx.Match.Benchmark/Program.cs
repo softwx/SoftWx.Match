@@ -707,6 +707,103 @@ namespace SoftWx.Match.Benchmark {
         }
     }
 
+    /// <summary>Benchmarks <see cref="Editex"/> on realistic person-name pairs.</summary>
+    [MemoryDiagnoser]
+    public class EditexNameBenchmarks {
+        private const int PairCount = 16;
+        private string[] left = null!;
+        private string[] right = null!;
+
+        /// <summary>Kind of person-name pairs to benchmark.</summary>
+        [Params(PairKind.Similar, PairKind.Dissimilar, PairKind.Identical)]
+        public PairKind Kind { get; set; }
+
+        /// <summary>Initializes the person-name pairs for the selected <see cref="Kind"/>.</summary>
+        [GlobalSetup]
+        public void Setup() {
+            this.left = new string[PairCount];
+            this.right = new string[PairCount];
+            for (int i = 0; i < PairCount; i++) {
+                switch (this.Kind) {
+                    case PairKind.Similar:
+                        (this.left[i], this.right[i]) = JaroWinklerNameBenchmarks.SimilarPairs[i];
+                        break;
+                    case PairKind.Dissimilar:
+                        (this.left[i], this.right[i]) = JaroWinklerNameBenchmarks.DissimilarPairs[i];
+                        break;
+                    case PairKind.Identical:
+                        this.left[i] = JaroWinklerNameBenchmarks.SimilarPairs[i].Left;
+                        // Allocate a distinct string instance so character comparison runs rather than reference equality.
+                        this.right[i] = new string(JaroWinklerNameBenchmarks.SimilarPairs[i].Left.ToCharArray());
+                        break;
+                }
+            }
+        }
+
+        /// <summary>Benchmarks unbounded Editex distance.</summary>
+        [Benchmark(OperationsPerInvoke = PairCount)]
+        public int Distance() {
+            int sum = 0;
+            for (int i = 0; i < PairCount; i++) {
+                sum += Match.Distance.Editex(this.left[i], this.right[i]);
+            }
+            return sum;
+        }
+
+        /// <summary>Benchmarks unbounded Editex similarity.</summary>
+        [Benchmark(OperationsPerInvoke = PairCount)]
+        public double Unbounded() {
+            double sum = 0;
+            for (int i = 0; i < PairCount; i++) {
+                sum += Similarity.Editex(this.left[i], this.right[i]);
+            }
+            return sum;
+        }
+
+        /// <summary>Benchmarks Editex similarity with a 0.85 minimum threshold.</summary>
+        [Benchmark(OperationsPerInvoke = PairCount)]
+        public double Min085() {
+            double sum = 0;
+            for (int i = 0; i < PairCount; i++) {
+                sum += Similarity.Editex(this.left[i], this.right[i], 0.85);
+            }
+            return sum;
+        }
+    }
+
+    /// <summary>Benchmarks <see cref="Editex"/> across 256 shuffled person-name pairs mixing in-order, transposed, and dissimilar inputs.</summary>
+    [MemoryDiagnoser]
+    public class EditexShuffledNameBenchmarks {
+        private string[] left = null!;
+        private string[] right = null!;
+
+        /// <summary>Initializes 256 shuffled mixed person-name pairs.</summary>
+        [GlobalSetup]
+        public void Setup() {
+            (this.left, this.right) = JaroWinklerShuffledNameBenchmarks.BuildShuffledNamePairs();
+        }
+
+        /// <summary>Benchmarks unbounded Editex similarity on 256 shuffled person-name pairs.</summary>
+        [Benchmark(OperationsPerInvoke = JaroWinklerShuffledNameBenchmarks.PairCount)]
+        public double Unbounded() {
+            double sum = 0;
+            for (int i = 0; i < JaroWinklerShuffledNameBenchmarks.PairCount; i++) {
+                sum += Similarity.Editex(this.left[i], this.right[i]);
+            }
+            return sum;
+        }
+
+        /// <summary>Benchmarks Editex similarity on 256 shuffled person-name pairs with a 0.85 minimum threshold.</summary>
+        [Benchmark(OperationsPerInvoke = JaroWinklerShuffledNameBenchmarks.PairCount)]
+        public double Min085() {
+            double sum = 0;
+            for (int i = 0; i < JaroWinklerShuffledNameBenchmarks.PairCount; i++) {
+                sum += Similarity.Editex(this.left[i], this.right[i], 0.85);
+            }
+            return sum;
+        }
+    }
+
     /// <summary>Benchmarks <see cref="DoubleMetaphone"/> on person names.</summary>
     [MemoryDiagnoser]
     public class DoubleMetaphoneBenchmarks {
