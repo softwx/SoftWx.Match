@@ -1,0 +1,20 @@
+// Default files for the Simplified Name Grouper and the Word Match Visualizer.
+//
+// The apps read this file at startup and on File > Reload, so edits take effect without rebuilding.
+// They find it in their own folder or the nearest folder above it (this one, for every build under it).
+//
+// Each path is relative to this file's folder, or absolute. Leave a path out, or make it "", to use
+// the built-in default: the file of that name in the nearest Data folder.
+//
+// A file you open in an app (File > Open...) is remembered and used instead of the default, until you
+// choose the default again (File > Use Default Word Counts, or open the default file itself).
+{
+  // Word counts (word,given,family): the words the apps show and search.
+  "WordCounts": "../Data/NCnamewordcounts.csv",
+
+  // Name groupings, edited by the Simplified Name Grouper.
+  "Groupings": "../Data/namegroups.csv",
+
+  // The Word Match Visualizer's strength adjustments (created when you first save, if missing).
+  "Adjustments": "../Data/matchadjustments.csv"
+}

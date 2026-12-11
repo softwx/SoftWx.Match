@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>WordCountsBuilder</AssemblyName>
+    <Description>Builds a word counts file (word,given,family) from a CSV of person names.</Description>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NameTools.Core\NameTools.Core.csproj" />
+  </ItemGroup>
+
+</Project>

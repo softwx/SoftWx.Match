@@ -1,0 +1,466 @@
+// Copyright © 2026 Steve Hatchett
+// SPDX-License-Identifier: MIT
+
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace SoftWx.Match {
+    [TestClass]
+    public sealed class NameGroupIndexTests {
+        private static GroupingRow Row(string main, string member, decimal strength) =>
+            new(main, member, strength, GroupingReason.Nickname, "", "", "");
+
+        private static readonly NameGroupIndex Index = new([
+            Row("wiliam", "bil", 0.90m), Row("wiliam", "wilaim", 0.95m), Row("wiliam", "wm", 0.75m),
+            Row("robert", "bil", 0.50m),
+        ]);
+
+        [TestMethod]
+        public void MainToMemberIsTheMembersStrength() {
+            Assert.AreEqual(0.90, Index.Link("wiliam", "bil")!.Strength, 1e-9);
+            Assert.AreEqual(0.90, Index.Link("bil", "wiliam")!.Strength, 1e-9);
+        }
+
+        [TestMethod]
+        public void TwoMembersScoreTheProductOfTheirStrengths() {
+            var link = Index.Link("bil", "wilaim")!;
+            Assert.AreEqual(0.855, link.Strength, 1e-9);
+            Assert.AreEqual("wilaim ↔ bil = 0.855 (0.95 × 0.90), both in wiliam", link.Description);
+            Assert.AreEqual(0.7125, Index.Link("wm", "wilaim")!.Strength, 1e-9);
+            Assert.AreEqual(0.675, Index.Link("wm", "bil")!.Strength, 1e-9);
+        }
+
+        [TestMethod]
+        public void LinksAreNotChainedAndTheKeyItselfIsExcluded() {
+            // bil is in robert's group too, but wiliam and robert are not linked through it.
+            Assert.IsNull(Index.Link("wiliam", "robert"));
+            Assert.IsNull(Index.Link("bil", "bil"));
+            Assert.IsFalse(Index.LinksFrom("bil").ContainsKey("bil"));
+        }
+
+        [TestMethod]
+        public void TheStrongestOfSeveralLinksWins() {
+            var index = new NameGroupIndex([Row("a", "b", 0.60m), Row("a", "c", 0.90m), Row("c", "b", 0.80m)]);
+            // b–c: product in a's group is 0.54; c heads a group with b at 0.80.
+            Assert.AreEqual(0.80, index.Link("b", "c")!.Strength, 1e-9);
+        }
+    }
+
+    [TestClass]
+    public sealed class MatchAdjustmentsTests {
+        [TestMethod]
+        public void DefaultsMatchTheSpec() {
+            var adjustments = new MatchAdjustments();
+            Assert.AreEqual(0.04, adjustments[MatchMethod.SimplifiedName]);
+            Assert.AreEqual(0.05, adjustments[MatchMethod.NameGroup]);
+            Assert.AreEqual(0.15, adjustments[MatchMethod.Bigram]);
+            Assert.AreEqual(0.20, adjustments[MatchMethod.Damerau]);
+            Assert.AreEqual(0.10, adjustments[MatchMethod.DoubleMetaphone]);
+            Assert.AreEqual(0.15, adjustments[MatchMethod.SortedBigram]);
+            Assert.AreEqual(0.15, adjustments[MatchMethod.Editex]);
+            Assert.AreEqual(0.30, adjustments[MatchMethod.JaroWinkler]);
+            CollectionAssert.AreEqual(new[] { MatchMethod.SimplifiedName, MatchMethod.NameGroup, MatchMethod.Bigram,
+                MatchMethod.SortedBigram, MatchMethod.JaroWinkler, MatchMethod.Damerau, MatchMethod.Editex,
+                MatchMethod.DoubleMetaphone },
+                MatchAdjustments.Methods.ToArray());
+        }
+
+        [TestMethod]
+        public void SaveThenLoadRoundTrips() {
+            string path = Path.GetTempFileName();
+            try {
+                var adjustments = new MatchAdjustments { [MatchMethod.Bigram] = 0.7 };
+                adjustments.Save(path);
+                Assert.AreEqual("method,penalty", File.ReadLines(path).First().TrimStart('\uFEFF'));
+                var loaded = MatchAdjustments.Load(path);
+                Assert.AreEqual(0.7, loaded[MatchMethod.Bigram]);
+                Assert.AreEqual(0.2, loaded[MatchMethod.Damerau]);
+                Assert.IsFalse(loaded.ConvertedFromMultipliers);
+            } finally {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void ShortKeyPenaltiesHaveDefaultsAndRoundTrip() {
+            var adjustments = new MatchAdjustments();
+            Assert.AreEqual(0.20, adjustments.ShortKey(1));
+            Assert.AreEqual(0.10, adjustments.ShortKey(2));
+            Assert.AreEqual(0.05, adjustments.ShortKey(3));
+            Assert.AreEqual(0, adjustments.ShortKey(4));
+            Assert.AreEqual(0, adjustments.ShortKey(0));
+            Assert.AreEqual(0.10, adjustments.ShortKey("al"));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => adjustments.SetShortKey(4, 0.1));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => adjustments.SetShortKey(2, 1.5));
+            string path = Path.GetTempFileName();
+            try {
+                adjustments.SetShortKey(2, 0.12);
+                adjustments.Save(path);
+                CollectionAssert.IsSubsetOf(new[] { "ShortKey1,0.20", "ShortKey2,0.12", "ShortKey3,0.05" }, File.ReadAllLines(path));
+                Assert.AreEqual(0.12, MatchAdjustments.Load(path).ShortKey(2));
+                File.WriteAllText(path, "method,penalty\r\nshortkey1,0.3\r\n");
+                var loaded = MatchAdjustments.Load(path);
+                Assert.AreEqual(0.3, loaded.ShortKey(1));
+                Assert.AreEqual(0.10, loaded.ShortKey(2), "a missing row gets the default");
+                File.WriteAllText(path, "method,penalty\r\nShortKey4,0.3\r\n");
+                StringAssert.Contains(Assert.ThrowsExactly<InvalidDataException>(() => MatchAdjustments.Load(path)).Message, "ShortKey3");
+            } finally {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void AnOldMultiplierFileIsConvertedToPenalties() {
+            string path = Path.GetTempFileName();
+            try {
+                File.WriteAllText(path, "method,adjustment\r\nNameGroup,1.00\r\nBigram,0.88\r\nDoubleMetaphone,0.75\r\n");
+                var loaded = MatchAdjustments.Load(path);
+                Assert.IsTrue(loaded.ConvertedFromMultipliers);
+                Assert.AreEqual(0, loaded[MatchMethod.NameGroup]);
+                Assert.AreEqual(0.12, loaded[MatchMethod.Bigram]);
+                Assert.AreEqual(0.25, loaded[MatchMethod.DoubleMetaphone]);
+                Assert.AreEqual(0.15, loaded[MatchMethod.Editex], "missing methods get the default penalty");
+            } finally {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void APenaltyIsSubtractedAndNeverGoesBelowZero() {
+            Assert.AreEqual(0.75, MatchAdjustments.Apply(0.9, 0.15), 1e-12);
+            Assert.AreEqual(0.55, MatchAdjustments.Apply(0.7, 0.15), 1e-12);
+            Assert.AreEqual(0, MatchAdjustments.Apply(0.1, 0.15));
+            Assert.AreEqual(MatchAdjustments.Apply(1.0, 0.10), MatchAdjustments.Apply(0.95, 0.05), "no floating-point near-miss");
+            Assert.AreEqual(0.85, new MethodScore(MatchMethod.Bigram, 1.0, 0.15, "").Score, 1e-12);
+        }
+
+        [TestMethod]
+        public void LoadReportsTheBadLine() {
+            string path = Path.GetTempFileName();
+            try {
+                File.WriteAllText(path, "method,adjustment\r\nBigram,0.8\r\nDamerau,1.5\r\n");
+                var ex = Assert.ThrowsExactly<InvalidDataException>(() => MatchAdjustments.Load(path));
+                StringAssert.StartsWith(ex.Message, "Line 3:");
+                File.WriteAllText(path, "method,adjustment\r\nSoundex,0.8\r\n");
+                StringAssert.StartsWith(Assert.ThrowsExactly<InvalidDataException>(() => MatchAdjustments.Load(path)).Message, "Line 2:");
+            } finally {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void OutOfRangeValuesAreRejected() {
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MatchAdjustments()[MatchMethod.Bigram] = 1.01);
+        }
+    }
+
+    [TestClass]
+    public sealed class WordMatcherTests {
+        private static readonly Lazy<WordCounts> Counts = new(() => WordCounts.Load(TestData.CensusPath));
+
+        private static string Key(string word) => Transform.SimplifiedWord(word)!;
+
+        private static WordMatcher Matcher(MatchAdjustments? adjustments = null) => new(Counts.Value,
+            new NameGroupIndex([
+                new GroupingRow(Key("william"), Key("bill"), 0.90m, GroupingReason.Nickname, "william", "bill", ""),
+                new GroupingRow(Key("william"), Key("wm"), 0.75m, GroupingReason.Abbreviation, "william", "wm", ""),
+            ]),
+            adjustments ?? new MatchAdjustments());
+
+        [TestMethod]
+        public void ResultsAreRankedByScoreThenPopularityAndExcludeTheInput() {
+            var result = Matcher().Search(" William ", 100);
+            Assert.AreEqual("william", result.Input);
+            Assert.AreEqual(100, result.Matches.Count);
+            Assert.IsFalse(result.Matches.Any(m => m.Word.Word == "william"));
+            for (int i = 1; i < result.Matches.Count; i++) {
+                var (a, b) = (result.Matches[i - 1], result.Matches[i]);
+                Assert.IsTrue(a.Score > b.Score || (a.Score == b.Score && a.Word.Popularity >= b.Word.Popularity));
+            }
+            // Over 100 words outscore bill's 0.80, so look further down.
+            var bill = Matcher().Search("william", 1000).Matches.Single(m => m.Word.Word == "bill");
+            Assert.AreEqual(MatchMethod.NameGroup, bill.Method);
+            Assert.AreEqual(0.80, bill.Score, 1e-9, "0.90 − the default penalty of 0.05 − 0.05 for bill's 3-letter key bil");
+        }
+
+        [TestMethod]
+        public void SameKeyScoresPointNineSix() {
+            var result = Matcher().Search("michael", 50);
+            var michel = result.Matches.Single(m => m.Word.Word == "michel");
+            Assert.AreEqual(MatchMethod.SimplifiedName, michel.Method);
+            Assert.AreEqual(0.96, michel.Score, 1e-9);
+        }
+
+        [TestMethod]
+        public void AShortKeyAddsItsPenaltyToASameKeyMatch() {
+            Assert.AreEqual(2, Key("ann").Length);
+            Assert.AreEqual(Key("ann"), Key("an"));
+            // Only the simplified name method, so nothing else (Double Metaphone's 0.90) outscores it.
+            var matcher = new WordMatcher(Counts.Value, NameGroupIndex.Empty, new MatchAdjustments(),
+                excluded: MatchAdjustments.Methods.Where(m => m != MatchMethod.SimplifiedName));
+            var ana = matcher.Search("ann", 1000).Matches.Single(m => m.Word.Word == "an");
+            Assert.AreEqual(MatchMethod.SimplifiedName, ana.Method);
+            Assert.AreEqual(1.0 - 0.04 - 0.10, ana.Score, 1e-9);
+            var detail = matcher.Explain("ann", ana.Word).Methods[(int)MatchMethod.SimplifiedName];
+            Assert.AreEqual(ana.Score, detail.Score, 1e-12);
+            StringAssert.Contains(detail.Explanation, $"Penalty 0.04 + {MatchAdjustments.Format(MatchAdjustments.DefaultShortKey(Key("ann").Length))} for the {Key("ann").Length}-letter key {Key("ann")}");
+        }
+
+        [TestMethod]
+        public void ANameGroupLinkAddsThePenaltyOfEachShortKey() {
+            var matcher = new WordMatcher(Counts.Value,
+                new NameGroupIndex([new GroupingRow(Key("al"), Key("ed"), 0.80m, GroupingReason.Nickname, "al", "ed", "")]),
+                new MatchAdjustments(), excluded: [MatchMethod.Bigram, MatchMethod.SortedBigram, MatchMethod.JaroWinkler,
+                    MatchMethod.Damerau, MatchMethod.Editex, MatchMethod.DoubleMetaphone]);
+            var ed = matcher.Search("al", 10_000).Matches.Single(m => m.Word.Word == "ed");
+            Assert.AreEqual(MatchMethod.NameGroup, ed.Method);
+            Assert.AreEqual(0.80 - 0.05 - 0.10 - 0.10, ed.Score, 1e-9, "two 2-letter keys each add 0.10");
+            var group = matcher.Explain("al", ed.Word).Methods[(int)MatchMethod.NameGroup];
+            Assert.AreEqual(0.25, group.Penalty, 1e-12);
+            StringAssert.EndsWith(group.Explanation, "Penalty 0.05 + 0.10 for the 2-letter key al + 0.10 for the 2-letter key ed = 0.25.");
+            // A key of 4 or more letters adds nothing.
+            var william = Matcher().Explain("william", Counts.Value.Words.First(w => w.Word == "willem")).Methods[0];
+            Assert.AreEqual(0.04, william.Penalty);
+            Assert.IsFalse(william.Explanation.Contains("Penalty", StringComparison.Ordinal));
+        }
+
+        [TestMethod]
+        public void SearchMatchesABruteForceScoreForAShortWord() {
+            var matcher = Matcher();
+            var result = matcher.Search("al", 60);
+            var expected = Counts.Value.Words.Where(w => w.Word != "al")
+                .Select(w => (Word: w, Score: matcher.Explain("al", w).Best!.Score))
+                .OrderByDescending(x => x.Score).ThenByDescending(x => x.Word.Popularity)
+                .Take(60).ToList();
+            CollectionAssert.AreEqual(expected.Select(x => Math.Round(x.Score, 9)).ToArray(),
+                result.Matches.Select(m => Math.Round(m.Score, 9)).ToArray());
+        }
+
+        [TestMethod]
+        public void SearchMatchesABruteForceScoreOfEveryWord() {
+            var adjustments = new MatchAdjustments { [MatchMethod.SimplifiedName] = 0.5, [MatchMethod.Bigram] = 0.95 };
+            var matcher = Matcher(adjustments);
+            var result = matcher.Search("katherine", 40);
+            var expected = Counts.Value.Words.Where(w => w.Word != "katherine")
+                .Select(w => (Word: w, Score: matcher.Explain("katherine", w).Best!.Score))
+                .OrderByDescending(x => x.Score).ThenByDescending(x => x.Word.Popularity)
+                .Take(40).ToList();
+            CollectionAssert.AreEqual(expected.Select(x => Math.Round(x.Score, 9)).ToArray(),
+                result.Matches.Select(m => Math.Round(m.Score, 9)).ToArray());
+        }
+
+        [TestMethod]
+        public void ExplainDescribesEveryMethod() {
+            var detail = Matcher().Explain("Wilaim", Counts.Value.Words.First(w => w.Word == "bill"));
+            Assert.AreEqual(8, detail.Methods.Count);
+            var group = detail.Methods.Single(m => m.Method == MatchMethod.NameGroup);
+            Assert.AreEqual(0, group.Raw);
+            var bigram = detail.Methods.Single(m => m.Method == MatchMethod.Bigram);
+            Assert.AreEqual(Similarity.BigramDice("wilaim", "bill"), bigram.Raw, 1e-9);
+            StringAssert.Contains(bigram.Explanation, "(il)");
+            var damerau = detail.Methods.Single(m => m.Method == MatchMethod.Damerau);
+            StringAssert.StartsWith(damerau.Explanation, $"{"wilaim".DamerauOSA("bill")} edits over 6 letters");
+            var phonetic = detail.Methods.Single(m => m.Method == MatchMethod.DoubleMetaphone);
+            Assert.AreEqual(0, phonetic.Raw);
+            Assert.AreEqual("wilaim: ALM, alternate FLM; bill: PL. No codes are equal. Codes are up to 6 long.", phonetic.Explanation);
+            var jaro = detail.Methods.Single(m => m.Method == MatchMethod.JaroWinkler);
+            Assert.AreEqual(Similarity.JaroWinkler("wilaim", "bill"), jaro.Raw, 1e-9);
+            Assert.AreEqual(0.30, jaro.Penalty);
+        }
+
+        [TestMethod]
+        public void DoubleMetaphoneScoresEachLevelAndShowsTheCodes() {
+            var matcher = Matcher();
+            var schmidt = Counts.Value.Words.First(w => w.Word == "schmidt");
+            var normal = matcher.Explain("smith", schmidt).Methods.Single(m => m.Method == MatchMethod.DoubleMetaphone);
+            Assert.AreEqual(0.9, normal.Raw);
+            Assert.AreEqual(0.10, normal.Penalty);
+            Assert.AreEqual("smith: SM0, alternate XMT; schmidt: XMT, alternate SMT. A primary code equals the other's alternate: normal = 0.9. Codes are up to 6 long.",
+                normal.Explanation);
+            var kathryn = Counts.Value.Words.First(w => w.Word == "kathryn");
+            var strong = matcher.Explain("catherine", kathryn).Methods.Single(m => m.Method == MatchMethod.DoubleMetaphone);
+            Assert.AreEqual(1.0, strong.Raw);
+            StringAssert.Contains(strong.Explanation, "strong = 1.0");
+            Assert.AreEqual(0.8, PhoneticCodes.Score(DoubleMetaphoneMatch.Minimal));
+            Assert.AreEqual(0, PhoneticCodes.Score(DoubleMetaphoneMatch.None));
+        }
+
+        [TestMethod]
+        public void EditexScoresSoundAlikesAndExplainsTheCost() {
+            var smyth = Counts.Value.Words.First(w => w.Word == "smyth");
+            var detail = Matcher().Explain("smith", smyth);
+            var editex = detail.Methods.Single(m => m.Method == MatchMethod.Editex);
+            Assert.AreEqual(Similarity.Editex("smith", "smyth"), editex.Raw, 1e-12);
+            Assert.AreEqual(0.9, editex.Raw, 1e-12);
+            Assert.AreEqual(0.15, editex.Penalty);
+            StringAssert.StartsWith(editex.Explanation, "Cost 1 ");
+            StringAssert.EndsWith(editex.Explanation, "over 5 letters: 1 − 1/(2 × 5) = 0.9.");
+            // The library counts a run of the same letter once in the length it divides by.
+            var allen = Matcher().Explain("allan", Counts.Value.Words.First(w => w.Word == "allen"))
+                .Methods.Single(m => m.Method == MatchMethod.Editex);
+            int cost = "allan".Editex("allen");
+            Assert.AreEqual(1 - cost / 8.0, allen.Raw, 1e-12);
+            StringAssert.Contains(allen.Explanation, $"over 4 letters (a repeated letter counted once): 1 − {cost}/(2 × 4) = ");
+            // Ranked by Editex alone, words differing only in doubled letters score 1 − the penalty.
+            var adjustments = new MatchAdjustments();
+            foreach (var m in MatchAdjustments.Methods) adjustments[m] = m == MatchMethod.Editex ? 0.15 : 1;
+            var matches = Matcher(adjustments).Search("allan", 50).Matches;
+            Assert.IsTrue(matches.All(m => m.Method == MatchMethod.Editex));
+            Assert.AreEqual(0.85, matches.Single(m => m.Word.Word == "alan").Score, 1e-12);
+        }
+
+        [TestMethod]
+        public void PackedCodesMatchTheLibraryAtEveryLength() {
+            var words = Counts.Value.Words;
+            var sample = Enumerable.Range(0, words.Count).Where(i => i % 997 == 0 || i < 150).ToList();
+            foreach (int length in new[] { 1, 4, 6, PhoneticCodes.MaxCodeLength }) {
+                var codes = PhoneticCodes.Create(Counts.Value, length);
+                Assert.AreEqual(length, codes.CodeLength);
+                foreach (int a in sample) {
+                    var (p1, a1) = PhoneticCodes.Encode(words[a].Word, length);
+                    foreach (int b in sample) {
+                        var (p2, a2) = codes[b];
+                        Assert.AreEqual(DoubleMetaphone.Match(words[a].Word, words[b].Word, length), PhoneticCodes.Match(p1, a1, p2, a2),
+                            $"{words[a].Word} / {words[b].Word} at length {length}");
+                    }
+                }
+            }
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PhoneticCodes.Create(Counts.Value, 0));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PhoneticCodes.Create(Counts.Value, PhoneticCodes.MaxCodeLength + 1));
+        }
+
+        [TestMethod]
+        public void DoubleMetaphoneRanksSoundAlikesAndLosesTies() {
+            // With every other method off, only sound-alikes are listed, strong first.
+            var adjustments = new MatchAdjustments();
+            foreach (var m in MatchAdjustments.Methods) adjustments[m] = m == MatchMethod.DoubleMetaphone ? 0.3 : 1;
+            var result = Matcher(adjustments).Search("smith", 5000);
+            Assert.IsTrue(result.Matches.Count > 0);
+            Assert.IsTrue(result.Matches.All(m => m.Method == MatchMethod.DoubleMetaphone));
+            Assert.AreEqual(0.7, result.Matches.Single(m => m.Word.Word == "smyth").Score, 1e-9);
+            Assert.AreEqual(0.6, result.Matches.Single(m => m.Word.Word == "schmidt").Score, 1e-9);
+            // An earlier method with the same score keeps the match (0.96 − 0.26 is exactly 1.0 − 0.3).
+            adjustments[MatchMethod.SimplifiedName] = 0.26;
+            var smyth = Matcher(adjustments).Search("smith", 5000).Matches.Single(m => m.Word.Word == "smyth");
+            Assert.AreEqual(MatchMethod.SimplifiedName, smyth.Method);
+        }
+
+        [TestMethod]
+        public void AMethodWithAFullPenaltyIsNotUsed() {
+            foreach (var only in MatchAdjustments.Methods) {
+                var adjustments = new MatchAdjustments();
+                foreach (var m in MatchAdjustments.Methods) adjustments[m] = m == only ? 0.1 : 1;
+                var matches = Matcher(adjustments).Search("william", 200).Matches;
+                Assert.IsTrue(matches.Count > 0, only.ToString());
+                Assert.IsTrue(matches.All(m => m.Method == only), only.ToString());
+            }
+            var none = new MatchAdjustments();
+            foreach (var m in MatchAdjustments.Methods) none[m] = 1;
+            Assert.AreEqual(0, Matcher(none).Search("william", 200).Matches.Count);
+        }
+
+        [TestMethod]
+        public void AnExcludedMethodIsLeftOutOfSearchesButStillExplained() {
+            var adjustments = new MatchAdjustments();
+            var excluded = new[] { MatchMethod.SimplifiedName, MatchMethod.DoubleMetaphone };
+            var matcher = new WordMatcher(Counts.Value, NameGroupIndex.Empty, adjustments, null, excluded);
+            Assert.IsFalse(matcher.IsIncluded(MatchMethod.DoubleMetaphone));
+            Assert.IsTrue(matcher.IsIncluded(MatchMethod.Bigram));
+            var matches = matcher.Search("smith", 500).Matches;
+            Assert.IsTrue(matches.Count > 0);
+            Assert.IsFalse(matches.Any(m => excluded.Contains(m.Method)));
+            // smyth has smith's simplified key and Double Metaphone code, but both are excluded.
+            var smyth = Counts.Value.Words.First(w => w.Word == "smyth");
+            var detail = matcher.Explain("smith", smyth);
+            var same = detail.Methods.Single(m => m.Method == MatchMethod.SimplifiedName);
+            Assert.IsFalse(same.Included);
+            Assert.AreEqual(0.96, same.Score, 1e-12, "an excluded method still shows its score");
+            Assert.IsTrue(detail.Best!.Included);
+            Assert.AreNotEqual(MatchMethod.SimplifiedName, detail.Best.Method);
+            Assert.AreEqual(matches.Single(m => m.Word.Word == "smyth").Score, detail.Best.Score, 1e-12);
+
+            var none = new WordMatcher(Counts.Value, NameGroupIndex.Empty, adjustments, null, MatchAdjustments.Methods);
+            Assert.AreEqual(0, none.Search("smith", 100).Matches.Count);
+            Assert.IsNull(none.Explain("smith", smyth).Best);
+        }
+
+        [TestMethod]
+        public void CodesMustBeForTheSameWords() {
+            var other = PhoneticCodes.Create(WordCounts.Empty);
+            Assert.ThrowsExactly<ArgumentException>(() =>
+                _ = new WordMatcher(Counts.Value, NameGroupIndex.Empty, new MatchAdjustments(), other));
+        }
+
+        [TestMethod]
+        public void SharedBigramsCountRepeatsOnce() {
+            var (shared, n1, n2) = WordMatcher.SharedBigrams("anna", "annann");
+            CollectionAssert.AreEqual(new[] { "an", "nn", "na" }, shared);
+            Assert.AreEqual((3, 5), (n1, n2));
+        }
+
+        [TestMethod]
+        public void SortedBigramsForgiveSwappedLettersAndHaveTheirOwnPenalty() {
+            var adjustments = new MatchAdjustments { [MatchMethod.Bigram] = 0.05, [MatchMethod.SortedBigram] = 0.1 };
+            Assert.AreEqual(0.05, adjustments[MatchMethod.Bigram]);
+            var john = Counts.Value.Words.First(w => w.Word == "john");
+            var detail = Matcher(adjustments).Explain("jhon", john);
+            var sorted = detail.Methods.Single(m => m.Method == MatchMethod.SortedBigram);
+            Assert.AreEqual(new BigramDice(sortPairs: true).Similarity("jhon", "john"), sorted.Raw, 1e-9);
+            Assert.IsTrue(sorted.Raw > detail.Methods.Single(m => m.Method == MatchMethod.Bigram).Raw);
+            Assert.AreEqual(0.1, sorted.Penalty);
+            StringAssert.StartsWith(sorted.Explanation, "2 shared of 4 + 4 (^j ho)");
+        }
+
+        [TestMethod]
+        public void JaroWinklerExplanationMatchesTheLibrary() {
+            string[] words = ["martha", "marhta", "dwayne", "duane", "dixon", "dicksonx", "jon", "john", "ab", "ba",
+                "katherine", "cathrine", "william", "bill", "a", "a", "abc", "xyz", "michael", "michelle"];
+            for (int i = 0; i < words.Length; i += 2) {
+                string text = WordMatcher.ExplainJaroWinkler(words[i], words[i + 1]);
+                double expected = Similarity.JaroWinkler(words[i], words[i + 1]);
+                if (expected == 0) {
+                    StringAssert.StartsWith(text, "No letters match", words[i]);
+                    continue;
+                }
+                // The explanation's last number is the final score.
+                string last = System.Text.RegularExpressions.Regex.Matches(text, @"\d+\.\d+")[^1].Value;
+                Assert.AreEqual(Math.Round(expected, 4), double.Parse(last, System.Globalization.CultureInfo.InvariantCulture), 1e-9, text);
+            }
+            StringAssert.StartsWith(WordMatcher.ExplainJaroWinkler("martha", "marhta"),
+                "6 matching letters (within 2 places), 1 transposition: Jaro = (6/6 + 6/6 + 5/6) / 3 = 0.9444. Prefix of 3:");
+        }
+
+        [TestMethod]
+        public void LoadReadsASortedBigramRowAndDefaultsAMissingOne() {
+            string path = Path.GetTempFileName();
+            try {
+                File.WriteAllText(path, "method,penalty\r\nBigram,0.1\r\n");
+                Assert.AreEqual(0.15, MatchAdjustments.Load(path)[MatchMethod.SortedBigram]);
+                File.WriteAllText(path, "method,penalty\r\nSortedBigram,0.2\r\n");
+                Assert.AreEqual(0.2, MatchAdjustments.Load(path)[MatchMethod.SortedBigram]);
+                Assert.AreEqual(0.15, MatchAdjustments.Load(path)[MatchMethod.Bigram]);
+            } finally {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void SearchHonorsCancellation() {
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+            Assert.ThrowsExactly<OperationCanceledException>(() => Matcher().Search("john", 10, cts.Token));
+        }
+
+        [TestMethod]
+        public void SearchIsFastEnoughToRunPerKeystroke() {
+            var matcher = Matcher();
+            matcher.Search("warm up", 100);
+            var result = matcher.Search("christopher", 100);
+            Console.WriteLine($"{result.WordsSearched} words in {result.Elapsed.TotalMilliseconds:0} ms");
+            Assert.IsTrue(result.Elapsed < TimeSpan.FromSeconds(2), result.Elapsed.ToString());
+        }
+    }
+}

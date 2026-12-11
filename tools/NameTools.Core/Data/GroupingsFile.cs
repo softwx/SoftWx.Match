@@ -1,0 +1,140 @@
+// Copyright © 2026 Steve Hatchett
+// SPDX-License-Identifier: MIT
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+namespace SoftWx.Match {
+    /// <summary>A groupings file row that could not be read.</summary>
+    /// <param name="LineNumber">The 1-based line where the row starts (the header is line 1).</param>
+    /// <param name="Error">What is wrong with the row.</param>
+    /// <param name="RawText">The row's text exactly as it appears in the file.</param>
+    public sealed record GroupingRowError(int LineNumber, string Error, string RawText);
+
+    /// <summary>Thrown when a groupings file has invalid rows or lacks a required column.</summary>
+    public sealed class GroupingsFileException : Exception {
+        /// <summary>Creates the exception.</summary>
+        public GroupingsFileException() : this("The groupings file is invalid.") { }
+
+        /// <summary>Creates the exception for a problem with the whole file.</summary>
+        /// <param name="message">What is wrong with the file.</param>
+        public GroupingsFileException(string message) : this(message, []) { }
+
+        /// <summary>Creates the exception.</summary>
+        /// <param name="message">What is wrong with the file.</param>
+        /// <param name="innerException">The exception that caused this one.</param>
+        public GroupingsFileException(string message, Exception innerException) : base(message, innerException) {
+            RowErrors = [];
+        }
+
+        /// <summary>Creates the exception for invalid rows.</summary>
+        /// <param name="message">What is wrong with the file.</param>
+        /// <param name="rowErrors">The invalid rows.</param>
+        public GroupingsFileException(string message, IReadOnlyList<GroupingRowError> rowErrors) : base(message) {
+            RowErrors = rowErrors;
+        }
+
+        /// <summary>The invalid rows, in file order. Empty when the problem is with the whole file.</summary>
+        public IReadOnlyList<GroupingRowError> RowErrors { get; }
+    }
+
+    /// <summary>Reads, validates and writes groupings files.</summary>
+    /// <remarks>Files are UTF-8 with a BOM and CRLF line endings, with a header row and RFC 4180 quoting.
+    /// Columns are found by name. The <c>reviewed</c> column (a <c>yyyy-MM-dd</c> date, or empty) is optional.
+    /// Unknown columns (such as the old <c>bucket_people</c> and <c>bucket_words</c>) are ignored on reading
+    /// and left out on writing.</remarks>
+    public static class GroupingsFile {
+        /// <summary>The file name of the groupings copy the apps work on.</summary>
+        public const string DefaultFileName = "namegroups.csv";
+
+        /// <summary>The columns written, in order.</summary>
+        public static IReadOnlyList<string> Header { get; } =
+            ["main", "simplified", "strength", "reason", "main_example", "example", "note", "reviewed"];
+
+        private static readonly string[] RequiredColumns = ["main", "simplified", "strength", "reason"];
+
+        /// <summary>Reads and validates a groupings file.</summary>
+        /// <param name="path">The file to read.</param>
+        /// <returns>The rows in file order. A file that is empty or has only a header has no rows.</returns>
+        /// <exception cref="FileNotFoundException">The file does not exist.</exception>
+        /// <exception cref="GroupingsFileException">A required column is missing or a row is invalid.</exception>
+        public static List<GroupingRow> Read(string path) => Parse(CsvCodec.ReadFile(path));
+
+        /// <summary>Validates parsed CSV records as groupings.</summary>
+        /// <param name="records">The records, the header first.</param>
+        /// <returns>The rows in order.</returns>
+        /// <exception cref="GroupingsFileException">A required column is missing or a row is invalid.</exception>
+        public static List<GroupingRow> Parse(IReadOnlyList<CsvRecord> records) {
+            var rows = new List<GroupingRow>();
+            if (records.Count == 0) return rows;
+
+            var header = records[0].Fields;
+            var missing = RequiredColumns.Where(c => WordCounts.FindColumn(header, c) < 0).ToList();
+            if (missing.Count > 0) {
+                throw new GroupingsFileException(
+                    $"The groupings file has no {string.Join(", ", missing.Select(c => $"'{c}'"))} column "
+                    + "in its header (line 1).");
+            }
+            int[] cols = Header.Select(c => WordCounts.FindColumn(header, c)).ToArray();
+
+            var errors = new List<GroupingRowError>();
+            var lineByKeys = new Dictionary<(string, string), int>();
+            foreach (var record in records.Skip(1)) {
+                if (string.IsNullOrWhiteSpace(record.RawText)) continue;
+                string Field(int index) => cols[index] >= 0 && cols[index] < record.Fields.Count
+                    ? record.Fields[cols[index]].Trim() : "";
+
+                var problems = new List<string>();
+                string main = Field(0), simplified = Field(1), strengthText = Field(2), reasonText = Field(3);
+                if (main.Length == 0) problems.Add("The main key is empty.");
+                if (simplified.Length == 0) problems.Add("The simplified key is empty.");
+                if (main.Length > 0 && main == simplified) problems.Add("The main and simplified keys are the same.");
+                if (!GroupingRow.TryParseStrength(strengthText, out decimal strength)) {
+                    problems.Add($"The strength '{strengthText}' is not a number above 0 and up to 1 with at most two decimals.");
+                }
+                if (!GroupingRow.TryParseReason(reasonText, out var reason)) {
+                    problems.Add($"The reason '{reasonText}' is not one of {string.Join(", ", GroupingRow.Reasons)}.");
+                }
+                string reviewedText = Field(7);
+                if (!GroupingRow.TryParseReviewed(reviewedText, out var reviewed)) {
+                    problems.Add($"The reviewed date '{reviewedText}' is not a date written as {GroupingRow.ReviewedFormat}, such as 2026-12-10.");
+                }
+                if (main.Length > 0 && simplified.Length > 0 && !lineByKeys.TryAdd((main, simplified), record.LineNumber)) {
+                    problems.Add($"Line {lineByKeys[(main, simplified)]} already groups {simplified} to {main}.");
+                }
+
+                if (problems.Count > 0) {
+                    errors.Add(new GroupingRowError(record.LineNumber, string.Join(" ", problems), record.RawText));
+                } else {
+                    rows.Add(new GroupingRow(main, simplified, strength, reason, Field(4), Field(5), Field(6), reviewed));
+                }
+            }
+
+            if (errors.Count > 0) {
+                string count = errors.Count == 1 ? "an invalid row" : $"{errors.Count} invalid rows";
+                throw new GroupingsFileException($"The groupings file has {count}.", errors);
+            }
+            return rows;
+        }
+
+        /// <summary>Writes rows to a groupings file, first copying any existing file to
+        /// <c>&lt;file&gt;.bak</c>. The rows are written to a temporary file that then replaces the
+        /// file, so a failed write leaves the file unchanged.</summary>
+        /// <param name="path">The file to create or overwrite.</param>
+        /// <param name="rows">The rows, in the order to write them.</param>
+        public static void Write(string path, IEnumerable<GroupingRow> rows) {
+            string? dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+            string tempPath = path + ".tmp";
+            CsvCodec.WriteFile(tempPath, rows.Select(r => (IReadOnlyList<string>)[r.Main, r.Simplified,
+                GroupingRow.FormatStrength(r.Strength), r.Reason.ToString(), r.MainExample, r.Example, r.Note,
+                GroupingRow.FormatReviewed(r.Reviewed)])
+                .Prepend(Header));
+            if (File.Exists(path)) File.Copy(path, path + ".bak", overwrite: true);
+            File.Move(tempPath, path, overwrite: true);
+        }
+    }
+}

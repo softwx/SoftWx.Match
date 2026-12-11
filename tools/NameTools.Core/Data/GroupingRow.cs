@@ -1,0 +1,111 @@
+// Copyright © 2026 Steve Hatchett
+// SPDX-License-Identifier: MIT
+
+using System;
+using System.Globalization;
+
+namespace SoftWx.Match {
+    /// <summary>Why one simplified key is grouped to another.</summary>
+    public enum GroupingReason {
+        /// <summary>A spelling variant, such as Catherine and Kathryn.</summary>
+        Spelling,
+        /// <summary>A nickname, such as Bill for William.</summary>
+        Nickname,
+        /// <summary>The same name in another language, such as Miguel for Michael.</summary>
+        Cultural,
+        /// <summary>An abbreviation, such as Wm for William.</summary>
+        Abbreviation,
+    }
+
+    /// <summary>One row of a groupings file: links the <see cref="Simplified"/> key to the
+    /// <see cref="Main"/> key, the key of the name's canonical spelling.</summary>
+    /// <param name="Main">The main (canonical) simplified key.</param>
+    /// <param name="Simplified">The member simplified key.</param>
+    /// <param name="Strength">How strongly the two are linked: above 0 and up to 1, with two decimals.</param>
+    /// <param name="Reason">Why the two are linked.</param>
+    /// <param name="MainExample">A common word with the main key, such as <c>michael</c> for <c>michel</c>.</param>
+    /// <param name="Example">A common word with the member key.</param>
+    /// <param name="Note">An optional note.</param>
+    /// <param name="Reviewed">The day a person last reviewed the row (saving it in the Grouper counts), or
+    /// <see langword="null"/> if it has not been reviewed since it was added or last changed by ingesting.</param>
+    public sealed record GroupingRow(string Main, string Simplified, decimal Strength, GroupingReason Reason,
+            string MainExample, string Example, string Note, DateOnly? Reviewed = null) {
+
+        /// <summary>The format of a review date in the file, such as <c>2026-12-10</c>.</summary>
+        public const string ReviewedFormat = "yyyy-MM-dd";
+
+        /// <summary>The reasons, in the order the apps list them.</summary>
+        public static GroupingReason[] Reasons { get; } = Enum.GetValues<GroupingReason>();
+
+        /// <summary>Gets the default strength for a reason: Spelling 0.95, Nickname 0.90, Cultural 0.85,
+        /// Abbreviation 0.85.</summary>
+        /// <param name="reason">The reason.</param>
+        /// <returns>The reason's default strength.</returns>
+        public static decimal DefaultStrength(GroupingReason reason) => reason switch {
+            GroupingReason.Spelling => 0.95m,
+            GroupingReason.Nickname => 0.90m,
+            _ => 0.85m,
+        };
+
+        /// <summary>Parses a reason name, ignoring case and surrounding spaces.</summary>
+        /// <param name="text">The reason name.</param>
+        /// <param name="reason">The parsed reason.</param>
+        /// <returns><see langword="true"/> if <paramref name="text"/> names a reason.</returns>
+        public static bool TryParseReason(string? text, out GroupingReason reason) {
+            string trimmed = text?.Trim() ?? "";
+            return Enum.TryParse(trimmed, ignoreCase: true, out reason)
+                && !char.IsDigit(trimmed[0]) && Enum.IsDefined(reason);
+        }
+
+        /// <summary>Parses a strength written with <c>.</c> as the decimal point: above 0 and up to 1,
+        /// with at most two decimals.</summary>
+        /// <param name="text">The strength text, such as <c>0.85</c>.</param>
+        /// <param name="strength">The parsed strength.</param>
+        /// <returns><see langword="true"/> if <paramref name="text"/> is a valid strength.</returns>
+        public static bool TryParseStrength(string? text, out decimal strength) {
+            if (decimal.TryParse(text?.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out strength)
+                && strength > 0m && strength <= 1m && strength == Math.Round(strength, 2)) {
+                return true;
+            }
+            strength = 0m;
+            return false;
+        }
+
+        /// <summary>Formats a strength as written in the file: two decimals with <c>.</c>.</summary>
+        /// <param name="strength">The strength.</param>
+        /// <returns>The strength text, such as <c>0.85</c>.</returns>
+        public static string FormatStrength(decimal strength) => strength.ToString("0.00", CultureInfo.InvariantCulture);
+
+        /// <summary>Formats a review date as written in the file: <c>yyyy-MM-dd</c>, or empty if none.</summary>
+        /// <param name="reviewed">The date, or <see langword="null"/>.</param>
+        /// <returns>The text, such as <c>2026-12-10</c>.</returns>
+        public static string FormatReviewed(DateOnly? reviewed) =>
+            reviewed?.ToString(ReviewedFormat, CultureInfo.InvariantCulture) ?? "";
+
+        /// <summary>Parses a review date written as <c>yyyy-MM-dd</c>. Empty text means not reviewed.</summary>
+        /// <param name="text">The text.</param>
+        /// <param name="reviewed">The date, or <see langword="null"/> if the text is empty.</param>
+        /// <returns><see langword="true"/> if the text is empty or a valid date.</returns>
+        public static bool TryParseReviewed(string? text, out DateOnly? reviewed) {
+            reviewed = null;
+            string trimmed = text?.Trim() ?? "";
+            if (trimmed.Length == 0) return true;
+            if (!DateOnly.TryParseExact(trimmed, ReviewedFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) return false;
+            reviewed = date;
+            return true;
+        }
+
+        /// <summary>Whether another row says the same thing as this one: the same keys, strength, reason,
+        /// examples and note. The review date is not compared.</summary>
+        /// <param name="other">The other row.</param>
+        /// <returns><see langword="true"/> if only the review dates (if anything) differ.</returns>
+        public bool SameContent(GroupingRow other) => this with { Reviewed = null } == other with { Reviewed = null };
+
+        /// <summary>Whether this row links the given keys.</summary>
+        /// <param name="main">The main key.</param>
+        /// <param name="simplified">The member key.</param>
+        /// <returns><see langword="true"/> if both keys match.</returns>
+        public bool HasKeys(string main, string simplified) =>
+            string.Equals(Main, main, StringComparison.Ordinal) && string.Equals(Simplified, simplified, StringComparison.Ordinal);
+    }
+}

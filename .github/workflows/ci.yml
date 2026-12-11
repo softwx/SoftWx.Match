@@ -212,3 +212,28 @@ jobs:
       - name: Pack
         run: dotnet pack SoftWx.Match/SoftWx.Match.csproj --configuration Release --no-build --output ./artifacts
 
+
+  tools:
+    # The companion apps (tools/) and their shared code, built separately so the library build never
+    # needs Avalonia. Not part of the NuGet package.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, windows-latest ]
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build tools
+        run: dotnet build tools/SoftWx.Match.Tools.sln --configuration Release
+
+      - name: Test tools
+        run: dotnet test tools/NameTools.Core.Test/NameTools.Core.Test.csproj --configuration Release --no-build --verbosity normal

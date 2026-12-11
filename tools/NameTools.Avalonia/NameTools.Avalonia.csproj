@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>SoftWx.Match.NameTools.Avalonia</AssemblyName>
+    <Description>Avalonia pieces shared by the SoftWx.Match companion apps: dialogs, converters, styles and theme colors.</Description>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NameTools.Core\NameTools.Core.csproj" />
+  </ItemGroup>
+
+</Project>

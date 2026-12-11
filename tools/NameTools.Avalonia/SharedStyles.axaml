@@ -1,0 +1,59 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Styles and theme colors shared by the companion apps. Include after FluentTheme:
+       <StyleInclude Source="avares://SoftWx.Match.NameTools.Avalonia/SharedStyles.axaml" /> -->
+
+  <Styles.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="StatusSuccessBrush" Color="#1B7A2E" />
+          <SolidColorBrush x:Key="StatusWarningBrush" Color="#B45309" />
+          <SolidColorBrush x:Key="StatusErrorBrush" Color="#B91C1C" />
+          <SolidColorBrush x:Key="DerivedLineBrush" Color="#1D5FA8" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="StatusSuccessBrush" Color="#6CCB7E" />
+          <SolidColorBrush x:Key="StatusWarningBrush" Color="#F5A54A" />
+          <SolidColorBrush x:Key="StatusErrorBrush" Color="#FF7B7B" />
+          <SolidColorBrush x:Key="DerivedLineBrush" Color="#7DB7F0" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Styles.Resources>
+
+  <!-- Status message colors, chosen by StatusKind. -->
+  <Style Selector="TextBlock.success">
+    <Setter Property="Foreground" Value="{DynamicResource StatusSuccessBrush}" />
+  </Style>
+  <Style Selector="TextBlock.warning">
+    <Setter Property="Foreground" Value="{DynamicResource StatusWarningBrush}" />
+  </Style>
+  <Style Selector="TextBlock.error">
+    <Setter Property="Foreground" Value="{DynamicResource StatusErrorBrush}" />
+  </Style>
+
+  <!-- List lines worked out from other rows, such as the strength between two group members. -->
+  <Style Selector="TextBlock.derived">
+    <Setter Property="Foreground" Value="{DynamicResource DerivedLineBrush}" />
+    <Setter Property="FontStyle" Value="Italic" />
+  </Style>
+
+  <!-- Dense lists, like the WinForms list boxes. -->
+  <Style Selector="ListBox.dense ListBoxItem">
+    <Setter Property="Padding" Value="6,1" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+  <Style Selector="ListBox.dense">
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+  </Style>
+
+  <Style Selector="Button">
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="GridSplitter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+</Styles>

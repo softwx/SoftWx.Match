@@ -392,6 +392,19 @@ string b = NormalizeForComparison("JOSÉ O'BRIEN MUÑOZ");        // "josé obri
 double similarity = Similarity.DamerauOSA(a, b);                 // 1
 ```
 
+## Companion Tools
+
+The [`tools/`](tools/) folder holds two desktop apps for working with name words (Avalonia UI, .NET 10,
+Windows and Linux). They have their own solution and are not part of the NuGet package.
+
+- **Simplified Name Grouper** edits name groups: links between `SimplifiedWord` keys that are spellings,
+  nicknames, cultural forms or abbreviations of the same name, each with a strength.
+- **Word Match Visualizer** shows the words that best match a typed name word, and how each method scores them.
+
+Their data is in the shared [`Data/`](Data/) folder, also used by the library tests: name word counts from
+US Census and North Carolina voter names (word, given-name and family-name counts), and the name groups.
+See [tools/README.md](tools/README.md) for details.
+
 ## Benchmarks
 
 Benchmarks use [BenchmarkDotNet](https://benchmarkdotnet.org/) and can be run with:

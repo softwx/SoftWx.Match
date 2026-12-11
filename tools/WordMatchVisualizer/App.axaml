@@ -1,0 +1,11 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SoftWx.Match.App"
+             RequestedThemeVariant="Default">
+  <!-- RequestedThemeVariant="Default" follows the system's light or dark setting. -->
+
+  <Application.Styles>
+    <FluentTheme DensityStyle="Compact" />
+    <StyleInclude Source="avares://SoftWx.Match.NameTools.Avalonia/SharedStyles.axaml" />
+  </Application.Styles>
+</Application>

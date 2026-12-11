@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>SoftWx.Match.NameTools.Core</AssemblyName>
+    <Description>Shared UI-free code for the SoftWx.Match companion apps: word counts, name groupings, and the app view models.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(SoftWxMatchProject)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SoftWx.Match.NameTools.Core.Test" />
+  </ItemGroup>
+
+</Project>

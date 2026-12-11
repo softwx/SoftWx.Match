@@ -1,0 +1,19 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>SoftWx.Match</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <Deterministic>true</Deterministic>
+    <Company>SoftWx</Company>
+    <Copyright>Copyright © 2026 Steve Hatchett</Copyright>
+    <IsPackable>false</IsPackable>
+
+    <!-- The SoftWx.Match library project, in this repository beside the tools folder. -->
+    <SoftWxMatchProject>$(MSBuildThisFileDirectory)..\SoftWx.Match\SoftWx.Match.csproj</SoftWxMatchProject>
+  </PropertyGroup>
+</Project>

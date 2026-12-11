@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>SoftWx.Match.NameTools.Core.Test</AssemblyName>
+    <IsTestProject>true</IsTestProject>
+    <!-- Inline expected-value arrays read better in tests. -->
+    <NoWarn>$(NoWarn);CA1861</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MSTest" Version="3.8.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NameTools.Core\NameTools.Core.csproj" />
+  </ItemGroup>
+
+
+</Project>

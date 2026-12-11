@@ -220,3 +220,9 @@ SoftWx.Match.Test/FullNameData/
 
 # Saved Transform outputs for TransformOutputHashTest change reports (a regenerable cache)
 SoftWx.Match.Test/TransformOutputs/
+
+# Shared name data (Data/) used by tools/ and the library tests: keep backups and the
+# unreviewed group proposals out of git.
+Data/*.bak
+Data/*.bak.csv
+Data/namegroups.new.csv

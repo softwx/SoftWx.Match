@@ -1,0 +1,252 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:m="using:SoftWx.Match"
+        mc:Ignorable="d" d:DesignWidth="1240" d:DesignHeight="720"
+        x:Class="SoftWx.Match.MainWindow"
+        x:DataType="m:GrouperViewModel"
+        Title="{Binding Title}"
+        Width="1240" Height="720" MinWidth="700" MinHeight="420"
+        WindowStartupLocation="CenterScreen">
+
+  <Window.Resources>
+    <!-- One list line: plain prefix, emphasized part, plain suffix. -->
+    <DataTemplate x:Key="ListLineTemplate" x:DataType="m:ListLine">
+      <TextBlock Classes.derived="{Binding IsDerived}">
+        <Run Text="{Binding Prefix}" /><Run Text="{Binding Emphasized}"
+             FontWeight="{Binding Emphasis, Converter={x:Static m:Converters.EmphasisWeight}}"
+             FontStyle="{Binding Emphasis, Converter={x:Static m:Converters.EmphasisStyle}}" /><Run Text="{Binding Suffix}" />
+      </TextBlock>
+    </DataTemplate>
+    <!-- One mapping in the review list: a check mark if reviewed, the example words, then the keys,
+         reason, strength and review date. -->
+    <DataTemplate x:Key="ReviewItemTemplate" x:DataType="m:ReviewItem">
+      <Grid ColumnDefinitions="18,*">
+        <TextBlock Text="✓" IsVisible="{Binding IsReviewed}" VerticalAlignment="Top" />
+        <StackPanel Grid.Column="1">
+          <TextBlock Text="{Binding Names}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding Details}" FontSize="12" Opacity="0.75" />
+        </StackPanel>
+      </Grid>
+    </DataTemplate>
+  </Window.Resources>
+
+  <Window.Styles>
+    <!-- The strength's up/down arrows: half the box's height each, never focused. -->
+    <Style Selector="RepeatButton.spin">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Margin" Value="0,0,0,1" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="IsTabStop" Value="False" />
+      <Setter Property="Delay" Value="400" />
+      <Setter Property="Interval" Value="120" />
+    </Style>
+    <Style Selector="RepeatButton.spin Path">
+      <Setter Property="Stroke" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+      <Setter Property="StrokeThickness" Value="1.5" />
+    </Style>
+  </Window.Styles>
+
+  <Window.KeyBindings>
+    <!-- Save, or mark the unchanged row reviewed, from anywhere (such as while typing a strength). -->
+    <KeyBinding Gesture="Ctrl+Enter" Command="{Binding SaveCommand}" />
+    <!-- Here rather than as the menu item's HotKey, which does not fire for a toggle menu item. -->
+    <KeyBinding Gesture="Ctrl+R" Command="{Binding ToggleReviewListCommand}" />
+  </Window.KeyBindings>
+
+  <DockPanel>
+    <Menu DockPanel.Dock="Top">
+      <MenuItem Header="_File" SubmenuOpened="OnFileMenuOpened">
+        <MenuItem Header="_Open Groupings..." Command="{Binding OpenGroupingsCommand}" InputGesture="Ctrl+O" HotKey="Ctrl+O" />
+        <MenuItem Header="_New Groupings..." Command="{Binding NewGroupingsCommand}" />
+        <Separator />
+        <MenuItem Header="Open Word _Counts..." Command="{Binding OpenWordCountsCommand}" />
+        <MenuItem Header="Use _Default Word Counts" Command="{Binding UseDefaultWordCountsCommand}" />
+        <Separator />
+        <MenuItem Header="_Ingest New Mappings" Command="{Binding IngestNewMappingsCommand}" />
+        <Separator />
+        <MenuItem Header="_Reload" Command="{Binding ReloadCommand}" InputGesture="F5" HotKey="F5" />
+        <Separator />
+        <MenuItem Header="E_xit" Click="OnExitClick" />
+      </MenuItem>
+      <MenuItem Header="_View">
+        <MenuItem Header="_Review List" ToggleType="CheckBox" IsChecked="{Binding IsReviewListVisible, Mode=OneWay}"
+                  Command="{Binding ToggleReviewListCommand}" InputGesture="Ctrl+R" />
+        <Separator />
+        <MenuItem Header="_Theme">
+          <MenuItem Header="_System" ToggleType="Radio" GroupName="Theme"
+                    Command="{Binding SetThemeCommand}" CommandParameter="{x:Static m:AppTheme.System}"
+                    IsChecked="{Binding Theme, Mode=OneWay, Converter={x:Static m:Converters.IsSystemTheme}}" />
+          <MenuItem Header="_Light" ToggleType="Radio" GroupName="Theme"
+                    Command="{Binding SetThemeCommand}" CommandParameter="{x:Static m:AppTheme.Light}"
+                    IsChecked="{Binding Theme, Mode=OneWay, Converter={x:Static m:Converters.IsLightTheme}}" />
+          <MenuItem Header="_Dark" ToggleType="Radio" GroupName="Theme"
+                    Command="{Binding SetThemeCommand}" CommandParameter="{x:Static m:AppTheme.Dark}"
+                    IsChecked="{Binding Theme, Mode=OneWay, Converter={x:Static m:Converters.IsDarkTheme}}" />
+        </MenuItem>
+      </MenuItem>
+    </Menu>
+
+    <!-- Status bar: the full window width, so long messages such as file paths fit. -->
+    <Border DockPanel.Dock="Bottom" Padding="10,4" BorderThickness="0,1,0,0"
+            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+      <DockPanel>
+        <ProgressBar DockPanel.Dock="Right" IsIndeterminate="True" IsVisible="{Binding IsBusy}"
+                     Width="160" MinWidth="0" VerticalAlignment="Center" Margin="12,0,0,0" />
+        <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap"
+                   Classes.success="{Binding StatusKind, Converter={x:Static m:Converters.IsSuccess}}"
+                   Classes.warning="{Binding StatusKind, Converter={x:Static m:Converters.IsWarning}}"
+                   Classes.error="{Binding StatusKind, Converter={x:Static m:Converters.IsError}}" />
+      </DockPanel>
+    </Border>
+
+    <Grid Margin="10,6,10,8" RowDefinitions="Auto,*">
+      <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
+        <TextBlock Text="Groupings:" VerticalAlignment="Center" Margin="0,0,8,0" />
+        <Button x:Name="BrowseButton" Grid.Column="2" Content="Browse..." Margin="6,0,0,0" VerticalAlignment="Stretch"
+                Command="{Binding OpenGroupingsCommand}" ToolTip.Tip="Open a groupings CSV file" />
+        <TextBox Grid.Column="1" Text="{Binding GroupingsPath}" IsReadOnly="True" IsTabStop="False" PlaceholderText="(no groupings file open)" />
+      </Grid>
+
+      <DockPanel Grid.Row="1">
+      <!-- Review list (View > Review List): every mapping, or only unreviewed ones, by example words. -->
+      <Grid DockPanel.Dock="Left" Width="300" Margin="0,0,10,0" RowDefinitions="Auto,Auto,Auto,*"
+            IsVisible="{Binding IsReviewListVisible}">
+        <TextBlock Text="Review" FontWeight="SemiBold" FontSize="15" Margin="0,0,0,4" />
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12">
+          <RadioButton x:Name="UnreviewedOnlyButton" GroupName="ReviewFilter" Content="Unreviewed" IsChecked="{Binding ShowUnreviewedOnly}" />
+          <RadioButton GroupName="ReviewFilter" Content="All" IsChecked="{Binding ShowAllMappings}" />
+        </StackPanel>
+        <TextBlock Grid.Row="2" Text="{Binding ReviewSummary}" Opacity="0.75" Margin="0,2,0,4" />
+        <ListBox x:Name="ReviewList" Grid.Row="3" Classes="dense" ItemsSource="{Binding ReviewItems}"
+                 ItemTemplate="{StaticResource ReviewItemTemplate}"
+                 SelectedItem="{Binding CurrentReviewItem, Mode=OneWay}" SelectionChanged="OnReviewSelectionChanged">
+          <ListBox.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="Mark _Unreviewed" Command="{Binding MarkUnreviewedCommand}" />
+            </ContextMenu>
+          </ListBox.ContextMenu>
+        </ListBox>
+      </Grid>
+
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" MinWidth="200" />
+          <ColumnDefinition Width="8" />
+          <ColumnDefinition Width="*" MinWidth="200" />
+          <ColumnDefinition Width="8" />
+          <ColumnDefinition Width="190" MinWidth="150" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Primary name -->
+        <Grid RowDefinitions="Auto,Auto,Auto,*">
+          <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+            <TextBlock Text="Primary Name" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBox x:Name="PrimaryNameBox" Grid.Column="1" Width="170" Text="{Binding PrimaryInput}" />
+            <Button Grid.Column="3" Content="⇄ Switch" Command="{Binding SwitchCommand}" IsVisible="{Binding CanSwitch}"
+                    Margin="8,0,0,0" Padding="8,0" MinHeight="0" VerticalAlignment="Stretch" VerticalContentAlignment="Center"
+                    ToolTip.Tip="Make the name to group the primary: their spelling grouping is reversed and the rest of this group moves to it" />
+          </Grid>
+          <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="4" Margin="0,6" ClipToBounds="True">
+            <TextBlock Text="Simple Name:" />
+            <TextBlock Text="{Binding PrimaryHeader.Key}" Padding="0,0,3,0"
+                       FontWeight="{Binding PrimaryHeader.HasKey, Converter={x:Static m:Converters.BoolWeight}}"
+                       FontStyle="{Binding PrimaryHeader.HasKey, Converter={x:Static m:Converters.BoolStyle}}" />
+            <TextBlock Text="{Binding PrimaryHeader.Counts}" />
+          </StackPanel>
+          <!-- A Spelling member is more popular than the primary: clicking puts it in Name to Group. -->
+          <Border Grid.Row="2" IsVisible="{Binding PopulationNote, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  Background="#FFF1A8" CornerRadius="3" Padding="6,3" Margin="0,0,0,6" Cursor="Hand"
+                  Tapped="OnPopulationNoteTapped" ToolTip.Tip="Click to put this name in Name to Group">
+            <TextBlock TextWrapping="Wrap" Foreground="#3D3000" DataContext="{Binding PopulationNote}" x:DataType="m:ListLine">
+              <Run Text="{Binding Emphasized}" FontWeight="Bold" /><Run Text="{Binding Suffix}" />
+            </TextBlock>
+          </Border>
+          <Grid Grid.Row="3" RowDefinitions="Auto,3*,8,Auto,*">
+            <TextBlock Text="Bucket words &amp; groups (click to edit)" Margin="0,0,0,3" TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="Click a group or one of its words to edit that grouping" />
+            <ListBox x:Name="PrimaryList" Grid.Row="1" Classes="dense" ItemsSource="{Binding PrimaryLines}"
+                     ItemTemplate="{StaticResource ListLineTemplate}" Tapped="OnListTapped"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+            <GridSplitter Grid.Row="2" ResizeDirection="Rows" />
+            <TextBlock Grid.Row="3" Text="Groups containing simple name" Margin="0,0,0,3" />
+            <ListBox x:Name="PrimaryMemberOfList" Grid.Row="4" Classes="dense" ItemsSource="{Binding PrimaryMemberOf}"
+                     ItemTemplate="{StaticResource ListLineTemplate}" Tapped="OnListTapped"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+          </Grid>
+        </Grid>
+
+        <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+
+        <!-- Name to group -->
+        <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="Name to Group" VerticalAlignment="Center" />
+            <TextBox x:Name="SecondaryNameBox" Width="170" Text="{Binding SecondaryInput}" />
+          </StackPanel>
+          <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="4" Margin="0,6" ClipToBounds="True">
+            <TextBlock Text="Simple Name:" />
+            <TextBlock Text="{Binding SecondaryHeader.Key}" Padding="0,0,3,0"
+                       FontWeight="{Binding SecondaryHeader.HasKey, Converter={x:Static m:Converters.BoolWeight}}"
+                       FontStyle="{Binding SecondaryHeader.HasKey, Converter={x:Static m:Converters.BoolStyle}}" />
+            <TextBlock Text="{Binding SecondaryHeader.Counts}" />
+          </StackPanel>
+          <Grid Grid.Row="2" RowDefinitions="Auto,2*,8,Auto,*">
+            <TextBlock Text="Words sharing simple name" Margin="0,0,0,3" />
+            <ListBox x:Name="SecondaryList" Grid.Row="1" Classes="dense" ItemsSource="{Binding SecondaryLines}"
+                     ItemTemplate="{StaticResource ListLineTemplate}" Tapped="OnListTapped"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+            <GridSplitter Grid.Row="2" ResizeDirection="Rows" />
+            <TextBlock Grid.Row="3" Text="Groups containing simple name" Margin="0,0,0,3" />
+            <ListBox x:Name="SecondaryMemberOfList" Grid.Row="4" Classes="dense" ItemsSource="{Binding SecondaryMemberOf}"
+                     ItemTemplate="{StaticResource ListLineTemplate}" Tapped="OnListTapped"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+          </Grid>
+        </Grid>
+
+        <GridSplitter Grid.Column="3" ResizeDirection="Columns" />
+
+        <!-- Edit area: adds a new grouping, or edits the existing grouping of the two names. -->
+        <Grid Grid.Column="4" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+          <TextBlock Text="{Binding EditHeading}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" />
+          <TextBlock Grid.Row="1" Text="Reason" Margin="0,0,0,3" />
+          <ComboBox x:Name="ReasonBox" Grid.Row="2" HorizontalAlignment="Stretch" ItemsSource="{Binding Reasons}" SelectedItem="{Binding Reason}" />
+          <TextBlock Grid.Row="3" Text="Strength" Margin="0,10,0,3" />
+          <!-- The strength with up/down arrows stacked just to its right; each click (held, it repeats), the
+               Up/Down keys or the mouse wheel over the box change it by 0.05. The box is still typed in freely, and
+               the arrows never take focus from it. -->
+          <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Left" PointerWheelChanged="OnStrengthWheel">
+            <TextBox x:Name="StrengthBox" Width="80" Text="{Binding StrengthText}"
+                     ToolTip.Tip="Above 0 and up to 1, at most two decimals. The arrows (or Up/Down keys) change it by 0.05."
+                     AutomationProperties.Name="Strength" />
+            <Grid RowDefinitions="*,*" Width="20" Margin="2,0,0,0">
+              <RepeatButton x:Name="StrengthUpButton" Classes="spin" Click="OnStrengthUp" ToolTip.Tip="Raise by 0.05" AutomationProperties.Name="Raise strength">
+                <Path Data="M0,5 L4,1 L8,5" />
+              </RepeatButton>
+              <RepeatButton x:Name="StrengthDownButton" Grid.Row="1" Classes="spin" Click="OnStrengthDown" ToolTip.Tip="Lower by 0.05" AutomationProperties.Name="Lower strength">
+                <Path Data="M0,1 L4,5 L8,1" />
+              </RepeatButton>
+            </Grid>
+          </StackPanel>
+          <TextBlock Grid.Row="5" Text="Note (optional)" Margin="0,10,0,3" />
+          <TextBox x:Name="NoteBox" Grid.Row="6" Height="64" AcceptsReturn="False" TextWrapping="Wrap" Text="{Binding Note}" />
+          <StackPanel Grid.Row="7" Orientation="Horizontal" Spacing="8" Margin="0,10,0,10">
+            <Button x:Name="AddButton" Content="Add" MinWidth="80" Command="{Binding AddCommand}" IsVisible="{Binding IsAddMode}" />
+            <Button x:Name="SaveButton" Content="{Binding SaveButtonText}" MinWidth="80" Command="{Binding SaveCommand}" IsVisible="{Binding IsEditMode}"
+                    ToolTip.Tip="Save the changes, or mark the unchanged mapping reviewed. Either way it is stamped reviewed today; with the review list shown, the next unreviewed mapping follows. (Ctrl+Enter)" />
+            <Button x:Name="DeleteButton" Content="Delete" MinWidth="80" Command="{Binding DeleteCommand}" IsVisible="{Binding IsEditMode}" />
+          </StackPanel>
+          <TextBlock Grid.Row="8" Text="{Binding ReviewedText}" Opacity="0.75" />
+        </Grid>
+      </Grid>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</Window>

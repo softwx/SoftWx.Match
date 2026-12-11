@@ -132,6 +132,13 @@ namespace SoftWx.Match.Test {
             }
             throw new DirectoryNotFoundException("SoftWx.Match.Test project folder not found above " + AppContext.BaseDirectory);
         }
+
+        // The repository's shared Data folder (name word counts and name groups), also used by the tools.
+        public static string FindDataFolder() {
+            string folder = Path.Combine(FindTestProjectFolder(), "..", "Data");
+            if (!Directory.Exists(folder)) throw new DirectoryNotFoundException("Shared Data folder not found at " + Path.GetFullPath(folder));
+            return Path.GetFullPath(folder);
+        }
     }
 }
 /*
