@@ -355,12 +355,6 @@ if (Transform.TrySimplifiedWord("jacqueline".AsSpan(), buffer, out int written))
 }
 ```
 
-### Background
-
-Years ago, I developed a complete person-matching algorithm for lookup and record linkage in a large system. It stored each person's name in two fields, givenNames and familyNames, each of which could hold multiple name words. I found that normalizing and standardizing names made name matching much more successful. The matching itself used a combination of simplified names (an improved version of that function is included here as `SimplifiedWord`), Damerau-Levenshtein distance, ordered bigrams, and a more traditional phonetic algorithm (not Soundex). Simplified names were also paired with a weighted grouping mechanism that connected buckets: spelling variants of the same canonical name that were spread across more than one bucket, nicknames, and non-English names translated to English (Guillermo → William). For instance, this grouping made it easy to link all variants of Bill (bill, bil, billy, etc.) to all variants of William, which worked much better than a simple nickname lookup table. This focus on name variants was needed because it seems common for people to give their children extremely creative spellings of common given names. For example, our database held over 100 legal name spellings of Jacqueline, and many of them did not match well at all using distance functions like Damerau-Levenshtein or phonetic algorithms like Double Metaphone.
-
-This library includes the normalization, standardization, and word simplification transforms, Damerau-Levenshtein distance, and bigram similarity (the `sortPairs` option of `BigramDice` ignores letter order within each bigram, as that system did), and Double Metaphone. The bucket grouping mechanism (including nickname and translated-name linking) is not part of it, though I may add it in the future.
-
 ### Comparing text that keeps accents
 
 Before v4.0.0, `NormalizeString` took a `foldToEnglishChars` parameter. Passing `false` kept every letter as it was, lowercased and in Unicode Form C. `NormalizeString` now always keeps the letters of non-Latin scripts, so for most text the default does what `false` did. The difference is accents: Latin letters are always folded to ASCII (`"é"` → `"e"`), and combining marks (such as accents and optional vowel marks) are stripped from Greek, Cyrillic, Armenian, Hebrew, and Arabic letters.
@@ -392,6 +386,14 @@ string b = NormalizeForComparison("JOSÉ O'BRIEN MUÑOZ");        // "josé obri
 double similarity = Similarity.DamerauOSA(a, b);                 // 1
 ```
 
+## Benchmarks
+
+Benchmarks use [BenchmarkDotNet](https://benchmarkdotnet.org/) and can be run with:
+
+```bash
+dotnet run --project SoftWx.Match.Benchmark -c Release
+```
+
 ## Companion Tools
 
 The [`tools/`](tools/) folder holds two desktop apps for working with name words (Avalonia UI, .NET 10,
@@ -405,13 +407,19 @@ Their data is in the shared [`Data/`](Data/) folder, also used by the library te
 US Census and North Carolina voter names (word, given-name and family-name counts), and the name groups.
 See [tools/README.md](tools/README.md) for details.
 
-## Benchmarks
+To run the apps without building them, download both apps and their data for your system from the
+[latest release](https://github.com/softwx/SoftWx.Match/releases/latest), then unpack it and run either app.
+No .NET install is needed.
 
-Benchmarks use [BenchmarkDotNet](https://benchmarkdotnet.org/) and can be run with:
+- Windows: [SoftWx.Match.Tools-win-x64.zip](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-win-x64.zip)
+- Linux: [SoftWx.Match.Tools-linux-x64.tar.gz](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-linux-x64.tar.gz)
+  (unpack with `tar -xzf SoftWx.Match.Tools-linux-x64.tar.gz`)
 
-```bash
-dotnet run --project SoftWx.Match.Benchmark -c Release
-```
+## Background
+
+Years ago, I developed a complete person-matching algorithm for lookup and record linkage in a large system. It stored each person's name in two fields, givenNames and familyNames, each of which could hold multiple name words. I found that normalizing and standardizing names made name matching much more successful. The matching itself used a combination of simplified names (an improved version of that function is included here as `SimplifiedWord`), Damerau-Levenshtein distance, ordered bigrams, and a more traditional phonetic algorithm (not Soundex). Simplified names were also paired with a weighted grouping mechanism that connected buckets: spelling variants of the same canonical name that were spread across more than one bucket, nicknames, and non-English names translated to English (Guillermo → William). For instance, this grouping made it easy to link all variants of Bill (bill, bil, billy, etc.) to all variants of William, which worked much better than a simple nickname lookup table. This focus on name variants was needed because it seems common for people to give their children extremely creative spellings of common given names. For example, our database held over 100 legal name spellings of Jacqueline, and many of them did not match well at all using distance functions like Damerau-Levenshtein or phonetic algorithms like Double Metaphone.
+
+This library includes the normalization, standardization, and word simplification transforms, Damerau-Levenshtein distance, and bigram similarity (the `sortPairs` option of `BigramDice` ignores letter order within each bigram, as that system did), and Double Metaphone. The bucket grouping mechanism (including nickname and translated-name linking) is not in the library itself, but the [companion tools](#companion-tools) include a growing set of name groups (`Data/namegroups.csv`), the Simplified Name Grouper for editing them, and the Word Match Visualizer, which shows how groups and the library's methods score name words. I may add grouping to the library in the future.
 
 ## Release Notes
 

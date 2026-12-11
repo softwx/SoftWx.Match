@@ -10,7 +10,70 @@ permissions:
   id-token: write
 
 jobs:
+  tools:
+    # Builds, tests and packages the companion apps for the GitHub Release: one archive per OS holding
+    # both apps (self-contained single files), the shared Data folder and the defaults file. Each OS
+    # builds on its own runner so ReadyToRun compiles natively and the Linux archive keeps execute bits.
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: ubuntu-latest
+            rid: linux-x64
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build tools
+        run: dotnet build tools/SoftWx.Match.Tools.sln --configuration Release
+
+      - name: Test tools
+        run: dotnet test tools/NameTools.Core.Test/NameTools.Core.Test.csproj --configuration Release --no-build --verbosity normal
+
+      - name: Publish apps
+        shell: bash
+        run: |
+          stage="stage/SoftWx.Match.Tools-${{ matrix.rid }}"
+          for app in SimplifiedNameGrouper WordMatchVisualizer; do
+            dotnet publish "tools/$app/$app.csproj" -p:PublishProfile=${{ matrix.rid }} -p:PublishDir="$PWD/$stage/"
+          done
+          mkdir -p "$stage/Data"
+          cp Data/USCENSUSnamewordcounts.csv Data/NCnamewordcounts.csv Data/namegroups.csv Data/matchadjustments.csv "$stage/Data/"
+          # The repo's defaults file points at ../Data from tools/; in the package Data sits beside it.
+          sed 's#\.\./Data/#Data/#g' tools/NameTools.defaults.json > "$stage/NameTools.defaults.json"
+          cp tools/README.md "$stage/README.md"
+          cp LICENSE "$stage/LICENSE"
+
+      - name: Package (Windows zip)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path stage/SoftWx.Match.Tools-${{ matrix.rid }} -DestinationPath SoftWx.Match.Tools-${{ matrix.rid }}.zip
+
+      - name: Package (Linux tar.gz)
+        if: runner.os == 'Linux'
+        run: |
+          chmod +x stage/SoftWx.Match.Tools-${{ matrix.rid }}/SimplifiedNameGrouper stage/SoftWx.Match.Tools-${{ matrix.rid }}/WordMatchVisualizer
+          tar -czf SoftWx.Match.Tools-${{ matrix.rid }}.tar.gz -C stage SoftWx.Match.Tools-${{ matrix.rid }}
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: tools-${{ matrix.rid }}
+          path: SoftWx.Match.Tools-${{ matrix.rid }}.*
+          if-no-files-found: error
+
   release:
+    needs: tools
     runs-on: ubuntu-latest
     environment: publish
 
@@ -59,6 +122,13 @@ jobs:
       - name: Publish to NuGet
         run: dotnet nuget push ./artifacts/*.nupkg --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
+      - name: Download tools packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: tools-*
+          path: ./artifacts/tools
+          merge-multiple: true
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -66,4 +136,6 @@ jobs:
           files: |
             ./artifacts/*.nupkg
             ./artifacts/*.snupkg
+            ./artifacts/tools/SoftWx.Match.Tools-win-x64.zip
+            ./artifacts/tools/SoftWx.Match.Tools-linux-x64.tar.gz
 
