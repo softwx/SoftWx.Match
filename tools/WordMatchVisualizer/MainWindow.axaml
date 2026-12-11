@@ -172,7 +172,8 @@
 
         <!-- Details and adjustments -->
         <Grid Grid.Column="2" RowDefinitions="*,8,Auto">
-          <Border BorderThickness="1" Padding="10,8" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+          <Border BorderThickness="1" Padding="10,8" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                  Background="{DynamicResource InfoPanelBackgroundBrush}">
             <ScrollViewer HorizontalScrollBarVisibility="Disabled">
               <Panel Margin="0,0,14,0">
                 <TextBlock Text="Select a match to see how each method scored it." Classes="dim" TextWrapping="Wrap"

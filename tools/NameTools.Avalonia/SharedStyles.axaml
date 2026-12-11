@@ -11,12 +11,29 @@
           <SolidColorBrush x:Key="StatusWarningBrush" Color="#B45309" />
           <SolidColorBrush x:Key="StatusErrorBrush" Color="#B91C1C" />
           <SolidColorBrush x:Key="DerivedLineBrush" Color="#1D5FA8" />
+          <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#F3F3F3" />
+          <SolidColorBrush x:Key="ListBackgroundBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="InfoPanelBackgroundBrush" Color="#F9F9F9" />
+          <!-- Menus and drop-down lists: white, to stand out from the grey window (FluentTheme's #F2F2F2
+               would not). FluentTheme's border already shows. -->
+          <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFFFFF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="StatusSuccessBrush" Color="#6CCB7E" />
           <SolidColorBrush x:Key="StatusWarningBrush" Color="#F5A54A" />
           <SolidColorBrush x:Key="StatusErrorBrush" Color="#FF7B7B" />
           <SolidColorBrush x:Key="DerivedLineBrush" Color="#7DB7F0" />
+          <!-- FluentTheme's own dark colors, unchanged. -->
+          <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#000000" />
+          <SolidColorBrush x:Key="ListBackgroundBrush" Color="#2B2B2B" />
+          <SolidColorBrush x:Key="InfoPanelBackgroundBrush" Color="Transparent" />
+          <!-- Menus and drop-down lists: lighter than the lists, with a border that shows against the black
+               window (FluentTheme's is the lists' color with a near-black border). -->
+          <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#383838" />
+          <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#5A5A5A" />
+          <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#383838" />
+          <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#5A5A5A" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
@@ -37,6 +54,15 @@
   <Style Selector="TextBlock.derived">
     <Setter Property="Foreground" Value="{DynamicResource DerivedLineBrush}" />
     <Setter Property="FontStyle" Value="Italic" />
+  </Style>
+
+  <!-- In the light theme, a light grey window with white lists (FluentTheme's are the other way round), and
+       panels that only show information (Background="{DynamicResource InfoPanelBackgroundBrush}") between the two. -->
+  <Style Selector="Window">
+    <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}" />
+  </Style>
+  <Style Selector="ListBox">
+    <Setter Property="Background" Value="{DynamicResource ListBackgroundBrush}" />
   </Style>
 
   <!-- Dense lists, like the WinForms list boxes. -->

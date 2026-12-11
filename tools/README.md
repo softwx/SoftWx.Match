@@ -5,7 +5,7 @@ on Windows and Linux (Avalonia UI, .NET 10). All code is in the `SoftWx.Match` n
 
 | Folder | What it is |
 |---|---|
-| `../Data/` | The repository's `Data` folder, beside `tools/`: the one copy of the data both apps use, found from any build folder below it. The library's tests also read `namegroups.csv`, so keep its header row and column layout: `NCnamewordcounts.csv` (read only; word counts built from North Carolina voter names, the default for both apps), `namegroups.csv` (the groupings copy the apps work on) and `matchadjustments.csv` (the Visualizer's confidence penalties). Also `USCENSUSnamewordcounts.csv`, word counts from US Census names, which the apps open with **File > Open Word Counts** (the tests use it) |
+| `../Data/` | The repository's `Data` folder, beside `tools/`: the one copy of the data both apps use, found from any build folder below it. The library's tests also read `namegroups.csv`, so keep its header row and column layout: `NCnamewordcounts.csv` (read only; word counts built from North Carolina voter names, the default for both apps), `namegroups.csv` (the groupings copy the apps work on) and `matchadjustments.csv` (the Visualizer's confidence penalties). Also `USCENSUSnamewordcounts.csv`, word counts from US Census names, which the apps open with **File > Open Word Counts** |
 | `NameTools.defaults.json` | The default data files both apps open; edit it to change them without rebuilding |
 | `NameTools.Core/` | Shared code with no UI: word counts, groupings files, matching, settings, and the apps' view models |
 | `NameTools.Core.Test/` | MSTest unit tests for the core |
@@ -18,6 +18,8 @@ The library is referenced by project (`../SoftWx.Match/SoftWx.Match.csproj`), so
 against the library's current source. Its path is set once, as `SoftWxMatchProject` in `Directory.Build.props`.
 
 ## Build, test and run
+
+From the `tools` folder:
 
 ```
 dotnet build SoftWx.Match.Tools.sln
@@ -64,7 +66,9 @@ dotnet publish WordMatchVisualizer -p:PublishProfile=linux-x64     # publish/lin
 Both apps publish to the same folder. No data is copied into it: like a debug build, a published app
 finds the `Data` folder above it (see **Files** below).
 
-To give the apps to someone, put the published app files and a `Data` folder side by side in one
+Each GitHub Release already does this for you: `SoftWx.Match.Tools-win-x64.zip` and `SoftWx.Match.Tools-linux-x64.tar.gz` hold both apps, the `Data` folder and a `NameTools.defaults.json` (built by the `tools` job in `.github/workflows/release.yml`).
+
+To give the apps to someone yourself, put the published app files and a `Data` folder side by side in one
 folder they can write to (the Grouper saves `namegroups.csv` there). The `Data` folder holds
 `NCnamewordcounts.csv` and `namegroups.csv`, and optionally `USCENSUSnamewordcounts.csv` and
 `matchadjustments.csv` (created on the first Save; defaults until then). No `NameTools.defaults.json`
@@ -88,9 +92,10 @@ A minimal Linux needs only `libx11-6 libice6 libsm6 libfontconfig1 libicu74 font
 ## Simplified Name Grouper
 
 Edits a groupings file, which links `SimplifiedWord` keys: nicknames, spelling variants, names from
-other languages, and abbreviations. A port of the WinForms `PersonMatch.NameGrouper2`, with the same
-layout plus resizable panes and a **View > Theme** menu (System, Light or Dark; System follows the
-operating system's setting, and is light under WSL, which has none). **Browse...** next to the
+other languages, and abbreviations. Its panes are resizable, and the **View > Theme** menu picks
+System, Light or Dark (System follows the operating system's setting, and is light under WSL, which
+has none). In both apps, the light theme has a light grey window with white lists and menus, and the dark
+theme's menus are lighter than its lists, with a visible border. **Browse...** next to the
 groupings path opens another groupings file, like **File > Open Groupings**.
 
 - Type a **Primary Name** and a **Name to Group**. Each shows its simplified key and its bucket's
@@ -210,7 +215,7 @@ best-matching words (the typed word itself is left out), each with its score, th
 it, its simplified key and its popularity. **Show up to** under the list sets how many: pick a
 number or type any from 1 to 10,000 (default 100, remembered between sessions; an invalid entry is
 outlined in red and the last valid number stays in use). The search runs on every keystroke over
-every word in the counts file (about 0.3 s for ~195,000 words in a debug build); a new keystroke
+every word in the counts file (about 0.3 s for the ~195,000 words of the Census file in a debug build); a new keystroke
 cancels the search in progress.
 
 Every word is scored by each method, and that method's **confidence penalty** is subtracted from its
