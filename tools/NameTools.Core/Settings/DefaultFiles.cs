@@ -94,6 +94,7 @@ namespace SoftWx.Match {
         /// <returns>The value to store in the settings.</returns>
         public static string Remembered(string path, string? defaultPath) => SamePath(path, defaultPath) ? "" : path;
 
+        // Walks up from startFolder until it finds NameTools.defaults.json, or returns null.
         private static string? Find(string startFolder) {
             for (var dir = new DirectoryInfo(startFolder); dir != null; dir = dir.Parent) {
                 string candidate = Path.Combine(dir.FullName, FileName);

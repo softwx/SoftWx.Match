@@ -10,6 +10,7 @@ namespace SoftWx.Match {
     /// <summary>Command line: <c>transform "full name" ...</c> or <c>transform -g"given" -f"family" ...</c>;
     /// with no names, reads one line at a time from the keyboard or a pipe.</summary>
     internal static class Program {
+        // Exit codes: 0 = success, 2 = invalid arguments.
         private static int Main(string[] args) {
             Console.OutputEncoding = new UTF8Encoding(false);
             if (Console.IsInputRedirected) {

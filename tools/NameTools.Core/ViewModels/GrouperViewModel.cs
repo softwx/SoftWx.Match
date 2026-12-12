@@ -300,6 +300,7 @@ namespace SoftWx.Match {
             decimal current = decimal.TryParse(StrengthText?.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal typed)
                 && typed > 0m && typed <= 1m ? Math.Round(typed, 2, MidpointRounding.AwayFromZero)
                 : GroupingRow.DefaultStrength(Reason);
+            // Floor at StrengthStep when stepping down from above it; leave values already below StrengthStep unchanged.
             decimal next = up ? Math.Min(1m, current + StrengthStep)
                 : current > StrengthStep ? Math.Max(StrengthStep, current - StrengthStep) : current;
             StrengthText = GroupingRow.FormatStrength(next);
@@ -365,7 +366,8 @@ namespace SoftWx.Match {
         /// <summary>Adds a grouping of the name to group's key to the primary key (add mode).</summary>
         public RelayCommand AddCommand { get; }
 
-        /// <summary>Saves the changes to the row being edited. Enabled only when there are changes.</summary>
+        /// <summary>Saves the changes to the row being edited, or marks an unreviewed row reviewed today.
+        /// Enabled when there are unsaved changes or the row is unreviewed.</summary>
         public RelayCommand SaveCommand { get; }
 
         /// <summary>Asks for confirmation and deletes the row being edited.</summary>
@@ -457,13 +459,13 @@ namespace SoftWx.Match {
                 SetStatus(JoinLines(JoinLines(DataNotes.Loaded($"{_groupings.Rows.Count:N0} groupings", _counts), countsNote), ingest?.Text),
                     Worst(countsNote == null ? StatusKind.Success : StatusKind.Warning, ingest?.Kind ?? StatusKind.Success));
             } catch (Exception ex) when (ex is IOException or GroupingsFileException or UnauthorizedAccessException) {
-                if (_groupings != null && PathsEqual(_groupings.FilePath, path)) _groupings = null;
+                if (_groupings != null && DefaultFiles.SamePath(_groupings.FilePath, path)) _groupings = null;
                 string message = ex is FileNotFoundException ? $"The groupings file {path} does not exist."
                     : $"Could not open {Path.GetFileName(path)}. {ex.Message}";
                 SetStatus(JoinLines(message, countsNote), StatusKind.Error);
                 if (ex is GroupingsFileException { RowErrors.Count: > 0 } rowsEx) {
                     await _dialogs.ShowRowErrorsAsync("Invalid Groupings File",
-                        $"{path} was not opened because it has {(rowsEx.RowErrors.Count == 1 ? "an invalid row" : $"{rowsEx.RowErrors.Count} invalid rows")}. "
+                        $"{path} was not opened because it has {GroupingsFile.InvalidRows(rowsEx.RowErrors.Count)}. "
                         + "Fix the file in a text editor, then open it again.", rowsEx.RowErrors);
                 } else if (ex is not FileNotFoundException) {
                     await _dialogs.ShowErrorAsync("Error Opening Groupings File", message);
@@ -501,7 +503,7 @@ namespace SoftWx.Match {
                 string message = $"{name} was not ingested. {ex.Message}";
                 if (ex.RowErrors.Count > 0) {
                     await _dialogs.ShowRowErrorsAsync("Invalid New Mappings File",
-                        $"{path} was not ingested because it has {(ex.RowErrors.Count == 1 ? "an invalid row" : $"{ex.RowErrors.Count} invalid rows")}. "
+                        $"{path} was not ingested because it has {GroupingsFile.InvalidRows(ex.RowErrors.Count)}. "
                         + "Fix the file in a text editor, then use File > Ingest New Mappings.", ex.RowErrors);
                 } else {
                     await _dialogs.ShowErrorAsync("Invalid New Mappings File", message);
@@ -529,13 +531,7 @@ namespace SoftWx.Match {
                 return (message, StatusKind.Error);
             }
 
-            var parts = new List<string>();
-            if (plan.Added.Count > 0) parts.Add($"{plan.Added.Count:N0} added");
-            if (replacements.Count > 0) parts.Add($"{replacements.Count:N0} replaced");
-            if (plan.Unchanged.Count > 0) parts.Add($"{plan.Unchanged.Count:N0} already present");
-            if (kept > 0) parts.Add($"{kept:N0} not applied (existing kept)");
-            string text = $"Ingested {name}: {string.Join(", ", parts)}"
-                + (plan.Added.Count + replacements.Count > 0 ? " (.bak saved)." : ".");
+            string text = FormatIngestSummary(name, plan, replacements.Count, kept);
             try {
                 NewMappingsFile.MarkIngested(path);
             } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
@@ -545,6 +541,18 @@ namespace SoftWx.Match {
             return (text + $" It is kept as {name}.bak.", StatusKind.Success);
         }
 
+        // Formats the status summary after an ingest merge succeeds.
+        private static string FormatIngestSummary(string fileName, IngestPlan plan, int replaced, int kept) {
+            var parts = new List<string>();
+            if (plan.Added.Count > 0) parts.Add($"{plan.Added.Count:N0} added");
+            if (replaced > 0) parts.Add($"{replaced:N0} replaced");
+            if (plan.Unchanged.Count > 0) parts.Add($"{plan.Unchanged.Count:N0} already present");
+            if (kept > 0) parts.Add($"{kept:N0} not applied (existing kept)");
+            return $"Ingested {fileName}: {string.Join(", ", parts)}"
+                + (plan.Added.Count + replaced > 0 ? " (.bak saved)." : ".");
+        }
+
+        // Formats the confirmation prompt comparing an existing mapping with an incoming replacement.
         private static string ConflictQuestion(string fileName, IngestConflict conflict) {
             static string Describe(GroupingRow r) =>
                 $"{r.Reason}, {GroupingRow.FormatStrength(r.Strength)}, examples {Show(r.MainExample)} → {Show(r.Example)}"
@@ -609,6 +617,7 @@ namespace SoftWx.Match {
             RefreshAll();
         }
 
+        // Validates the two names and adds a new grouping row, then refreshes the view.
         private async Task AddAsync() {
             if (_groupings == null) {
                 SetStatus("Open a groupings file first (File > Open Groupings).", StatusKind.Error);
@@ -679,7 +688,8 @@ namespace SoftWx.Match {
             var all = SortedForReview(_groupings?.Rows ?? []);
             int start = all.FindIndex(r => r.HasKeys(after.Main, after.Simplified));
             for (int i = 1; i <= all.Count; i++) {
-                var row = all[(start + i + all.Count) % all.Count];
+                // start >= -1 and i >= 1, so start + i >= 0.
+                var row = all[(start + i) % all.Count];
                 if (row.Reviewed == null && !row.HasKeys(after.Main, after.Simplified)) return row;
             }
             return null;
@@ -696,10 +706,14 @@ namespace SoftWx.Match {
         }
 
         // Puts a row's names in the name boxes, so the edit area edits it.
-        private void SelectRow(GroupingRow row) {
-            SetProperty(ref _primaryInput, NameFor(row.Main, row.MainExample), nameof(PrimaryInput));
-            SetProperty(ref _secondaryInput, NameFor(row.Simplified, row.Example), nameof(SecondaryInput));
-            RefreshAll(reloadFields: true);
+        private void SelectRow(GroupingRow row) =>
+            SetInputs(NameFor(row.Main, row.MainExample), NameFor(row.Simplified, row.Example));
+
+        // Sets both name boxes programmatically and refreshes the panes, edit fields, and warnings.
+        private void SetInputs(string primary, string secondary, bool reloadFields = true) {
+            SetProperty(ref _primaryInput, primary, nameof(PrimaryInput));
+            SetProperty(ref _secondaryInput, secondary, nameof(SecondaryInput));
+            RefreshAll(reloadFields);
             UpdateWarnings();
         }
 
@@ -740,10 +754,7 @@ namespace SoftWx.Match {
             } else if (next != null) {
                 SelectRow(next);
             } else {
-                SetProperty(ref _primaryInput, "", nameof(PrimaryInput));
-                SetProperty(ref _secondaryInput, "", nameof(SecondaryInput));
-                RefreshAll(reloadFields: true);
-                UpdateWarnings();
+                SetInputs("", "");
                 text += " Every mapping has been reviewed.";
             }
             SetStatus(text, StatusKind.Success);
@@ -766,10 +777,7 @@ namespace SoftWx.Match {
             if (!await TrySaveAsync(() => moved = _groupings.SwitchMain(oldMain, newMain, Today()), "switched")) return;
             var switched = _groupings.Find(newMain, oldMain)!;
             RefreshReviewList();
-            SetProperty(ref _primaryInput, NameFor(newMain, switched.MainExample), nameof(PrimaryInput));
-            SetProperty(ref _secondaryInput, NameFor(oldMain, switched.Example), nameof(SecondaryInput));
-            RefreshAll(reloadFields: true);
-            UpdateWarnings();
+            SetInputs(NameFor(newMain, switched.MainExample), NameFor(oldMain, switched.Example));
             SetStatus($"{newMain} now heads the group: {moved} mapping{(moved == 1 ? "" : "s")} changed, "
                 + $"including {newMain} → {oldMain} (.bak saved).", StatusKind.Success);
         }
@@ -782,8 +790,7 @@ namespace SoftWx.Match {
                 + (others == 0 ? "." : $", and {others} other mapping{(others == 1 ? "" : "s")} will move from {oldMain} to {newMain}.");
             if (!_counts.IsLoaded) return text;
             // The group's names after the switch: the old head and its Spelling members.
-            var candidates = new[] { oldMain }.Concat(_groupings.WithMain(oldMain)
-                .Where(r => r.Reason == GroupingReason.Spelling).Select(r => r.Simplified));
+            var candidates = new[] { oldMain }.Concat(SpellingMembers(oldMain));
             var leader = candidates.Select(k => (Key: k, Word: Canonical(k)))
                 .Where(c => c.Word != null).OrderByDescending(c => c.Word!.Popularity).FirstOrDefault();
             var target = Canonical(newMain);
@@ -803,13 +810,15 @@ namespace SoftWx.Match {
         private static string Population(NameWord? word) =>
             word == null ? "no count" : word.Popularity.ToString("N0", CultureInfo.CurrentCulture);
 
+        // Member keys grouped to mainKey as Spelling variants.
+        private IEnumerable<string> SpellingMembers(string mainKey) =>
+            _groupings!.WithMain(mainKey).Where(r => r.Reason == GroupingReason.Spelling).Select(r => r.Simplified);
+
         // The note shown when a Spelling member of the key's group has a more popular canonical word than the key.
         private ListLine? CreatePopulationNote(string key) {
             if (!_counts.IsLoaded || _groupings == null) return null;
             var primary = Canonical(key);
-            var leader = _groupings.WithMain(key).Where(r => r.Reason == GroupingReason.Spelling)
-                .Select(r => Canonical(r.Simplified)).Where(w => w != null)
-                .MaxBy(w => w!.Popularity);
+            var leader = SpellingMembers(key).Select(Canonical).Where(w => w != null).MaxBy(w => w!.Popularity);
             if (leader == null || leader.Popularity <= (primary?.Popularity ?? 0)) return null;
             return new ListLine("", leader.Word, $" has the highest population in the group: {Population(leader)}, vs "
                 + $"{Population(primary)} for {primary?.Word ?? key}.", TextEmphasis.Bold, new NamePick(null, leader.Word));
@@ -837,10 +846,7 @@ namespace SoftWx.Match {
                     && !await ConfirmDiscardEditsAsync()) {
                 return;
             }
-            SetProperty(ref _primaryInput, primary, nameof(PrimaryInput));
-            SetProperty(ref _secondaryInput, pick.Secondary, nameof(SecondaryInput));
-            RefreshAll();
-            UpdateWarnings();
+            SetInputs(primary, pick.Secondary, reloadFields: false);
         }
 
         // After a name is typed: updates the lists and the edit area. If that leaves a row with unsaved
@@ -856,6 +862,7 @@ namespace SoftWx.Match {
             }
         }
 
+        // Asks whether to discard unsaved edits after typing moved away from a row; restores typing and edits on cancel.
         private async Task ConfirmOrRestoreAsync(GroupingRow leftRow, (GroupingReason Reason, string Strength, string Note) edits,
                 Action undoTyping) {
             if (await _dialogs.ConfirmAsync("Discard Changes", $"Discard your unsaved changes to {leftRow.Main} → {leftRow.Simplified}?")) {
@@ -863,9 +870,9 @@ namespace SoftWx.Match {
             }
             undoTyping();
             RefreshAll(reloadFields: true);
-            Reason = edits.Reason;
-            StrengthText = edits.Strength;
-            Note = edits.Note;
+            SetEditFields(edits.Reason, edits.Strength, edits.Note);
+            OnEditFieldChanged();
+            UpdateWarnings();
         }
 
         // Rebuilds both panes and sets the edit area's mode from the two names. The edit fields are
@@ -929,9 +936,10 @@ namespace SoftWx.Match {
             return bucket.Count > 0 ? bucket[0].Word : key;
         }
 
+        // Rebuilds the primary name's key header, population note, bucket/group lines, and membership list.
         private void RefreshPrimary() {
             string key = _counts.GetKey(PrimaryInput);
-            PrimaryHeader = CreateHeader(key);
+            PrimaryHeader = NameHeader.ForKey(_counts, key);
             PopulationNote = key.Length == 0 ? null : CreatePopulationNote(key);
             if (key.Length == 0) {
                 PrimaryLines = [];
@@ -960,9 +968,10 @@ namespace SoftWx.Match {
             PrimaryMemberOf = MemberOfLines(key);
         }
 
+        // Rebuilds the secondary name's key header, bucket lines, and membership list.
         private void RefreshSecondary() {
             string key = _counts.GetKey(SecondaryInput);
-            SecondaryHeader = CreateHeader(key);
+            SecondaryHeader = NameHeader.ForKey(_counts, key);
             if (key.Length == 0) {
                 SecondaryLines = [];
                 SecondaryMemberOf = [];
@@ -972,15 +981,6 @@ namespace SoftWx.Match {
             AddBucketWords(lines, key, WordCounts.NormalizeInput(SecondaryInput), pickable: false);
             SecondaryLines = lines;
             SecondaryMemberOf = MemberOfLines(key);
-        }
-
-        private NameHeader CreateHeader(string key) {
-            if (key.Length == 0) return NameHeader.None;
-            var totals = _counts.GetTotals(key);
-            string counts = !_counts.IsLoaded ? ""
-                : totals.Total == 0 ? "(no count)"
-                : $"({totals.Total:N0}: {totals.Given:N0}g / {totals.Family:N0}f)";
-            return new NameHeader(key, true, counts);
         }
 
         private ListLine BucketTitleLine(string key) {
@@ -1040,7 +1040,7 @@ namespace SoftWx.Match {
         // main key. The listed member comes first, then the name to group's member, such as
         // "bil ↔ wilaim = 0.855  (0.90 × 0.95)".
         private static ListLine SharedGroupLine(GroupingRow from, GroupingRow to) {
-            static string Format(decimal value) => value.ToString("0.00##", System.Globalization.CultureInfo.InvariantCulture);
+            static string Format(decimal value) => value.ToString("0.00##", CultureInfo.InvariantCulture);
             return new ListLine($"  {to.Simplified} ↔ {from.Simplified} = {Format(to.Strength * from.Strength)}"
                 + $"  ({Format(to.Strength)} × {Format(from.Strength)})", "", "", IsDerived: true);
         }
@@ -1126,19 +1126,6 @@ namespace SoftWx.Match {
         // Joins two optional notes; null if there are none.
         private static string? JoinNotes(string? first, string? second) =>
             string.IsNullOrEmpty(first) ? second : JoinLines(first, second);
-
-        private static bool PathsEqual(string a, string b) =>
-            string.Equals(Path.GetFullPath(a), Path.GetFullPath(b),
-                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
-    }
-
-    /// <summary>The simplified key shown under a name, with its bucket's counts.</summary>
-    /// <param name="Key">The key, or <c>{none}</c>.</param>
-    /// <param name="HasKey">Whether there is a key (the view emphasizes it).</param>
-    /// <param name="Counts">The bucket's counts, such as <c>(1,234: 1,000g / 234f)</c>, or empty.</param>
-    public sealed record NameHeader(string Key, bool HasKey, string Counts) {
-        /// <summary>No key.</summary>
-        public static NameHeader None { get; } = new("{none}", false, "");
     }
 
     /// <summary>One mapping in the Grouper's review list.</summary>

@@ -289,6 +289,37 @@ namespace SoftWx.Match {
             Assert.IsNull(vm.Detail);
             Assert.AreEqual(NameHeader.None, vm.InputHeader);
         }
+
+        [TestMethod]
+        public async Task FailedPenaltiesLoadKeepsPathAndConfirmsBeforeOverwriting() {
+            const string broken = "not,a,valid,penalties,file\r\n";
+            File.WriteAllText(_adjustmentsPath, broken);
+            using var vm = await CreateAsync();
+            Assert.AreEqual(_adjustmentsPath, vm.AdjustmentsPath);
+            Assert.AreEqual(1, _dialogs.Errors.Count);
+
+            vm.Adjustments.Single(a => a.Method == MatchMethod.Bigram).Text = "0.25";
+            _dialogs.ConfirmResult = false;
+            await vm.SaveAdjustmentsCommand.ExecuteAsync();
+            Assert.AreEqual(1, _dialogs.ConfirmCount);
+            Assert.AreEqual("Replace Penalties File?", _dialogs.Questions[0].Title);
+            Assert.AreEqual(broken, File.ReadAllText(_adjustmentsPath), "canceling preserves the broken file");
+            Assert.IsFalse(File.Exists(_adjustmentsPath + ".bak"));
+            Assert.IsTrue(vm.HasUnsavedAdjustments);
+
+            _dialogs.ConfirmResult = true;
+            await vm.SaveAdjustmentsCommand.ExecuteAsync();
+            Assert.AreEqual(2, _dialogs.ConfirmCount);
+            Assert.IsFalse(vm.HasUnsavedAdjustments);
+            Assert.AreEqual(0.25, MatchAdjustments.Load(_adjustmentsPath)[MatchMethod.Bigram]);
+            Assert.AreEqual(broken, File.ReadAllText(_adjustmentsPath + ".bak"));
+
+            // Once saved cleanly, a subsequent save does not re-prompt.
+            vm.Adjustments.Single(a => a.Method == MatchMethod.Bigram).Text = "0.30";
+            await vm.SaveAdjustmentsCommand.ExecuteAsync();
+            Assert.AreEqual(2, _dialogs.ConfirmCount);
+            Assert.AreEqual(0.30, MatchAdjustments.Load(_adjustmentsPath)[MatchMethod.Bigram]);
+        }
     }
 }
 /*

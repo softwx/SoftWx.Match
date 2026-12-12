@@ -622,9 +622,16 @@ namespace SoftWx.Match {
             Assert.AreEqual("0.70", vm.StrengthText, "and keeps the edits");
             Assert.IsTrue(vm.HasUnsavedEdits);
 
+            // Typing a name that triggers a warning and canceling discard clears the stale warning.
+            vm.PrimaryInput = "zebulon";
+            Assert.AreEqual(2, _dialogs.ConfirmCount);
+            Assert.AreEqual("michael", vm.PrimaryInput);
+            Assert.AreEqual(StatusKind.None, vm.StatusKind);
+            Assert.AreEqual("", vm.StatusText);
+
             _dialogs.ConfirmResult = true;
             vm.PrimaryInput = "john";
-            Assert.AreEqual(2, _dialogs.ConfirmCount);
+            Assert.AreEqual(3, _dialogs.ConfirmCount);
             Assert.AreEqual("john", vm.PrimaryInput);
             Assert.IsTrue(vm.IsAddMode);
             Assert.AreEqual("0.95", vm.StrengthText);
@@ -691,6 +698,22 @@ namespace SoftWx.Match {
             Assert.AreEqual(1, _dialogs.RowErrorDialogs.Count);
             Assert.AreEqual("", vm.GroupingsPath);
             Assert.IsNull(vm.Groupings);
+        }
+    }
+
+    [TestClass]
+    public sealed class NameHeaderTests {
+        private static readonly Lazy<WordCounts> Counts = new(() => WordCounts.Load(TestData.CensusPath));
+
+        [TestMethod]
+        public void ForKeyFormatsEmptyUnloadedMissingAndPresentBuckets() {
+            Assert.AreEqual(NameHeader.None, NameHeader.ForKey(Counts.Value, ""));
+            Assert.AreEqual(new NameHeader("michel", true, ""), NameHeader.ForKey(WordCounts.Empty, "michel"));
+            Assert.AreEqual(new NameHeader("zzqxmissing", true, "(no count)"), NameHeader.ForKey(Counts.Value, "zzqxmissing"));
+            var michel = NameHeader.ForKey(Counts.Value, "michel");
+            Assert.AreEqual("michel", michel.Key);
+            Assert.IsTrue(michel.HasKey);
+            Assert.AreEqual("(3,669,884: 3,603,672g / 66,212f)", michel.Counts);
         }
     }
 }

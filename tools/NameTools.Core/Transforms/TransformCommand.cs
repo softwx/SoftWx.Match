@@ -98,6 +98,7 @@ namespace SoftWx.Match {
             ArgumentNullException.ThrowIfNull(line);
             List<string> args = [];
             var current = new StringBuilder();
+            // Track whether any character or quote was seen so empty quotes ("") still produce an argument.
             bool inQuotes = false, any = false;
             foreach (char c in line) {
                 if (c == '"') {

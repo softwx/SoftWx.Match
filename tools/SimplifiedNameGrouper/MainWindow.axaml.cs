@@ -16,6 +16,7 @@ namespace SoftWx.Match {
     public partial class MainWindow : Window {
         private readonly Control[] _tabOrder;
         private bool _closeConfirmed;
+        private bool _confirmingClose;
 
         /// <summary>Creates the window.</summary>
         public MainWindow() {
@@ -55,8 +56,10 @@ namespace SoftWx.Match {
             int current = Array.FindIndex(_tabOrder, c => c == focused || c.IsVisualAncestorOf(focused));
             if (current < 0) return;
             int step = e.KeyModifiers == KeyModifiers.Shift ? -1 : 1;
-            for (int i = 1; i <= _tabOrder.Length; i++) {
-                var next = _tabOrder[(current + step * i + _tabOrder.Length * 2) % _tabOrder.Length];
+            int index = current;
+            for (int i = 0; i < _tabOrder.Length; i++) {
+                index = (index + step + _tabOrder.Length) % _tabOrder.Length;
+                var next = _tabOrder[index];
                 if (next.IsEffectivelyVisible && next.IsEffectivelyEnabled && TryFocus(next)) {
                     e.Handled = true;
                     return;
@@ -131,11 +134,22 @@ namespace SoftWx.Match {
         // Asks before closing over unsaved edits. Closing is canceled while the question is asked,
         // then done again if the user chooses to discard.
         private async void OnClosing(object? sender, WindowClosingEventArgs e) {
-            if (_closeConfirmed || DataContext is not GrouperViewModel { HasUnsavedEdits: true } vm) return;
+            if (_closeConfirmed) return;
+            // Defensive reentrancy guard: prevent duplicate modals if Close/Alt+F4 fires while awaiting confirmation.
+            if (_confirmingClose) {
+                e.Cancel = true;
+                return;
+            }
+            if (DataContext is not GrouperViewModel { HasUnsavedEdits: true } vm) return;
             e.Cancel = true;
-            if (await vm.ConfirmDiscardEditsAsync()) {
-                _closeConfirmed = true;
-                Close();
+            _confirmingClose = true;
+            try {
+                if (await vm.ConfirmDiscardEditsAsync()) {
+                    _closeConfirmed = true;
+                    Close();
+                }
+            } finally {
+                _confirmingClose = false;
             }
         }
     }

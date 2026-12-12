@@ -265,9 +265,10 @@ don't belong together (`an`: Ann, Anh, Ahn). So a key of 1, 2 or 3 letters adds 
   just above Double Metaphone. The short-key penalties (**1 letter**, **2 letters** and
   **3 letters**) share one row below the methods, under *Simple Name short word penalties*, with no checkbox; the detail panel shows how they add up,
   such as `Penalty 0.04 + 0.10 for the 2-letter key an = 0.14.` A changed value is marked *changed*, and an invalid one is outlined in
-  red. **Save** writes them to the penalties file, **Revert** puts back the saved values, and **Defaults** puts in the defaults
-  (not saved until Save). Reloading, opening another penalties file or closing with unsaved
-  changes asks first.
+  red. **Save** copies the previous penalties file to `<file>.bak` first and writes the current values,
+  **Revert** puts back the saved values, and **Defaults** puts in the defaults (not saved until Save).
+  If a penalties file failed to load, its path stays shown and **Save** asks before replacing it.
+  Reloading, opening another penalties file or closing with unsaved changes asks first.
 - **DM Code length** (beside the Double Metaphone penalty) sets the Double Metaphone code length: pick or type 1 to 16 (default 6).
   It takes effect at once and is remembered between sessions, not saved in the penalties file.
   Philips' original length is 4; longer codes tell long words apart (at 4, christopher shares KRST

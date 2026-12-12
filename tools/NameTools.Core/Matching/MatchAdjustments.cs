@@ -60,8 +60,9 @@ namespace SoftWx.Match {
     /// penalty for each short key the link joins (see <see cref="ShortKey(int)"/>).
     /// <para>Stored as a CSV file with columns <c>method,penalty</c> (UTF-8, header row); the short-key penalties
     /// are the rows <c>ShortKey1</c>, <c>ShortKey2</c> and <c>ShortKey3</c>. Values missing from the file get
-    /// their default.</para> An older file with an <c>adjustment</c> column holds multipliers
-    /// instead; it is read as penalties of 1 − the multiplier.</remarks>
+    /// their default.</para>
+    /// <para>An older file with an <c>adjustment</c> column holds multipliers instead; it is read as penalties of
+    /// 1 − the multiplier.</para></remarks>
     public sealed class MatchAdjustments {
         /// <summary>The file name of the adjustments the apps use.</summary>
         public const string DefaultFileName = "matchadjustments.csv";
@@ -108,13 +109,11 @@ namespace SoftWx.Match {
             _ => 0,
         };
 
-        /// <summary>Gets or sets the short-key penalty for a simplified key length: an amount added to the simplified
+        /// <summary>Gets the short-key penalty for a simplified key length: an amount added to the simplified
         /// name penalty when the key is that long, and to the name group penalty for each key of that length the
         /// link joins. Keys longer than <see cref="MaxShortKeyLength"/> (or empty) have none.</summary>
         /// <param name="length">The key length.</param>
         /// <returns>The penalty, 0 for a length with none.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">Setting: the length is not from 1 to
-        /// <see cref="MaxShortKeyLength"/>, or the value is not from 0 up to 1.</exception>
         public double ShortKey(int length) => length is >= 1 and <= MaxShortKeyLength ? _shortKey[length] : 0;
 
         /// <summary>Sets the short-key penalty for a simplified key length.</summary>
@@ -137,7 +136,7 @@ namespace SoftWx.Match {
         /// <summary>Gets the short-key penalty for a key: the one for its length.</summary>
         /// <param name="key">The simplified key.</param>
         /// <returns>The penalty, 0 for a key longer than <see cref="MaxShortKeyLength"/>.</returns>
-        public double ShortKey(string key) => ShortKey(key?.Length ?? 0);
+        public double ShortKey(string? key) => ShortKey(key?.Length ?? 0);
 
         /// <summary>The name of a short-key penalty's row in the file, such as <c>ShortKey2</c>.</summary>
         /// <param name="length">The key length.</param>
@@ -192,10 +191,9 @@ namespace SoftWx.Match {
             foreach (var record in records.Skip(1)) {
                 string name = methodCol < record.Fields.Count ? record.Fields[methodCol].Trim() : "";
                 string text = valueCol < record.Fields.Count ? record.Fields[valueCol].Trim() : "";
-                int shortLength = Enumerable.Range(1, MaxShortKeyLength)
-                    .FirstOrDefault(n => string.Equals(name, ShortKeyName(n), StringComparison.OrdinalIgnoreCase));
+                int shortLength;
                 MatchMethod method = default;
-                if (shortLength == 0 && (!Enum.TryParse(name, ignoreCase: true, out method) || !Methods.Contains(method) || name.Length == 0 || char.IsDigit(name[0]))) {
+                if (!TryParseShortKeyLength(name, out shortLength) && !TryParseMethod(name, out method)) {
                     throw new InvalidDataException($"Line {record.LineNumber}: '{name}' is not one of {string.Join(", ", Names)}.");
                 }
                 if (!double.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double value) || !IsValid(value)) {
@@ -208,14 +206,48 @@ namespace SoftWx.Match {
             return result;
         }
 
-        /// <summary>Saves the penalties to a CSV file, one row per method, then the short-key penalties.</summary>
+        // Matches ShortKey1..ShortKeyN case-insensitively and returns N.
+        private static bool TryParseShortKeyLength(string name, out int length) {
+            for (int n = 1; n <= MaxShortKeyLength; n++) {
+                if (string.Equals(name, ShortKeyName(n), StringComparison.OrdinalIgnoreCase)) {
+                    length = n;
+                    return true;
+                }
+            }
+            length = 0;
+            return false;
+        }
+
+        // Matches an exact MatchMethod enum name case-insensitively.
+        private static bool TryParseMethod(string name, out MatchMethod method) {
+            foreach (var candidate in Methods) {
+                if (string.Equals(name, candidate.ToString(), StringComparison.OrdinalIgnoreCase)) {
+                    method = candidate;
+                    return true;
+                }
+            }
+            method = default;
+            return false;
+        }
+
+        /// <summary>Saves the penalties to a CSV file, one row per method, then the short-key penalties,
+        /// first copying any existing file to <c>&lt;file&gt;.bak</c>. The rows are written to a temporary
+        /// file that then replaces the file, so a failed write leaves the file itself unchanged.</summary>
         /// <param name="path">The file to create or overwrite.</param>
         public void Save(string path) {
             string? dir = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            CsvCodec.WriteFile(path, Methods.Select(m => (IReadOnlyList<string>)[m.ToString(), Format(_values[m])])
-                .Concat(Enumerable.Range(1, MaxShortKeyLength).Select(n => (IReadOnlyList<string>)[ShortKeyName(n), Format(_shortKey[n])]))
-                .Prepend(["method", "penalty"]));
+            string tempPath = path + ".tmp";
+            try {
+                CsvCodec.WriteFile(tempPath, Methods.Select(m => (IReadOnlyList<string>)[m.ToString(), Format(_values[m])])
+                    .Concat(Enumerable.Range(1, MaxShortKeyLength).Select(n => (IReadOnlyList<string>)[ShortKeyName(n), Format(_shortKey[n])]))
+                    .Prepend(["method", "penalty"]));
+                if (File.Exists(path)) File.Copy(path, path + ".bak", overwrite: true);
+                File.Move(tempPath, path, overwrite: true);
+            } catch {
+                try { File.Delete(tempPath); } catch { /* Best-effort cleanup of temp file. */ }
+                throw;
+            }
         }
 
         // The row names a file may hold.

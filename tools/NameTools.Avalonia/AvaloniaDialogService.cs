@@ -55,6 +55,7 @@ namespace SoftWx.Match {
             await new MessageWindow(title, message, withCancel: true, okText: confirmText, cancelText: cancelText)
                 .ShowDialog<bool?>(owner) == true;
 
+        // Resolves the initial folder for a file picker from an existing file path, if its directory exists.
         private async Task<IStorageFolder?> StartFolderAsync(string currentPath) {
             string? dir = string.IsNullOrWhiteSpace(currentPath) ? null : Path.GetDirectoryName(currentPath);
             return dir != null && Directory.Exists(dir) ? await owner.StorageProvider.TryGetFolderFromPathAsync(dir) : null;

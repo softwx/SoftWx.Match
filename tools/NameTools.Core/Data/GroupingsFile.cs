@@ -57,6 +57,19 @@ namespace SoftWx.Match {
 
         private static readonly string[] RequiredColumns = ["main", "simplified", "strength", "reason"];
 
+        // Column indexes aligned with Header.
+        private const int MainCol = 0;
+        private const int SimplifiedCol = 1;
+        private const int StrengthCol = 2;
+        private const int ReasonCol = 3;
+        private const int MainExampleCol = 4;
+        private const int ExampleCol = 5;
+        private const int NoteCol = 6;
+        private const int ReviewedCol = 7;
+
+        // Formats a count of invalid rows for file errors and dialog messages.
+        internal static string InvalidRows(int count) => count == 1 ? "an invalid row" : $"{count} invalid rows";
+
         /// <summary>Reads and validates a groupings file.</summary>
         /// <param name="path">The file to read.</param>
         /// <returns>The rows in file order. A file that is empty or has only a header has no rows.</returns>
@@ -89,7 +102,10 @@ namespace SoftWx.Match {
                     ? record.Fields[cols[index]].Trim() : "";
 
                 var problems = new List<string>();
-                string main = Field(0), simplified = Field(1), strengthText = Field(2), reasonText = Field(3);
+                string main = Field(MainCol);
+                string simplified = Field(SimplifiedCol);
+                string strengthText = Field(StrengthCol);
+                string reasonText = Field(ReasonCol);
                 if (main.Length == 0) problems.Add("The main key is empty.");
                 if (simplified.Length == 0) problems.Add("The simplified key is empty.");
                 if (main.Length > 0 && main == simplified) problems.Add("The main and simplified keys are the same.");
@@ -99,7 +115,7 @@ namespace SoftWx.Match {
                 if (!GroupingRow.TryParseReason(reasonText, out var reason)) {
                     problems.Add($"The reason '{reasonText}' is not one of {string.Join(", ", GroupingRow.Reasons)}.");
                 }
-                string reviewedText = Field(7);
+                string reviewedText = Field(ReviewedCol);
                 if (!GroupingRow.TryParseReviewed(reviewedText, out var reviewed)) {
                     problems.Add($"The reviewed date '{reviewedText}' is not a date written as {GroupingRow.ReviewedFormat}, such as 2026-12-10.");
                 }
@@ -110,13 +126,12 @@ namespace SoftWx.Match {
                 if (problems.Count > 0) {
                     errors.Add(new GroupingRowError(record.LineNumber, string.Join(" ", problems), record.RawText));
                 } else {
-                    rows.Add(new GroupingRow(main, simplified, strength, reason, Field(4), Field(5), Field(6), reviewed));
+                    rows.Add(new GroupingRow(main, simplified, strength, reason, Field(MainExampleCol), Field(ExampleCol), Field(NoteCol), reviewed));
                 }
             }
 
             if (errors.Count > 0) {
-                string count = errors.Count == 1 ? "an invalid row" : $"{errors.Count} invalid rows";
-                throw new GroupingsFileException($"The groupings file has {count}.", errors);
+                throw new GroupingsFileException($"The groupings file has {InvalidRows(errors.Count)}.", errors);
             }
             return rows;
         }
@@ -131,12 +146,17 @@ namespace SoftWx.Match {
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
             string tempPath = path + ".tmp";
-            CsvCodec.WriteFile(tempPath, rows.Select(r => (IReadOnlyList<string>)[r.Main, r.Simplified,
-                GroupingRow.FormatStrength(r.Strength), r.Reason.ToString(), r.MainExample, r.Example, r.Note,
-                GroupingRow.FormatReviewed(r.Reviewed)])
-                .Prepend(Header));
-            if (File.Exists(path)) File.Copy(path, path + ".bak", overwrite: true);
-            File.Move(tempPath, path, overwrite: true);
+            try {
+                CsvCodec.WriteFile(tempPath, rows.Select(r => (IReadOnlyList<string>)[r.Main, r.Simplified,
+                    GroupingRow.FormatStrength(r.Strength), r.Reason.ToString(), r.MainExample, r.Example, r.Note,
+                    GroupingRow.FormatReviewed(r.Reviewed)])
+                    .Prepend(Header));
+                if (File.Exists(path)) File.Copy(path, path + ".bak", overwrite: true);
+                File.Move(tempPath, path, overwrite: true);
+            } catch {
+                try { File.Delete(tempPath); } catch { /* Best-effort cleanup of temp file. */ }
+                throw;
+            }
         }
     }
 }

@@ -98,7 +98,8 @@ namespace SoftWx.Match {
         /// <summary>Saves the settings, creating the folder if needed.</summary>
         /// <param name="path">The settings file.</param>
         public void Save(string path) {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            string? dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             File.WriteAllText(path, JsonSerializer.Serialize(this, JsonOptions));
         }
 

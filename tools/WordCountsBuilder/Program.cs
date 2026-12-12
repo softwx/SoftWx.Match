@@ -26,6 +26,7 @@ namespace SoftWx.Match {
             per field. The placeholders NMN and NMI are skipped; suffixes such as JR are kept.
             """;
 
+        // Exit codes: 0 = success, 1 = runtime or file error, 2 = invalid usage or arguments.
         private static int Main(string[] args) {
             if (args.Length is not (2 or 4) || (args.Length == 4 && args[2] != "--min-total")
                     || args[0] is "-h" or "--help" or "/?") {
@@ -37,12 +38,20 @@ namespace SoftWx.Match {
                 Console.Error.WriteLine($"--min-total must be a whole number of 1 or more, not {args[3]}.");
                 return 2;
             }
-            string input = Path.GetFullPath(args[0]), output = Path.GetFullPath(args[1]);
+            string input;
+            string output;
+            try {
+                input = Path.GetFullPath(args[0]);
+                output = Path.GetFullPath(args[1]);
+            } catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) {
+                Console.Error.WriteLine($"The path is not valid: {ex.Message}");
+                return 2;
+            }
             if (!File.Exists(input)) {
                 Console.Error.WriteLine($"The names file {input} does not exist.");
                 return 1;
             }
-            if (string.Equals(input, output, StringComparison.OrdinalIgnoreCase)) {
+            if (DefaultFiles.SamePath(input, output)) {
                 Console.Error.WriteLine("The output file must not be the names file.");
                 return 2;
             }

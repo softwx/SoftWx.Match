@@ -203,6 +203,10 @@ namespace SoftWx.Match {
                 [new GroupingRow("ann", "any", 0.85m, GroupingReason.Nickname, "", "", "")], []));
             Assert.ThrowsException<ArgumentException>(() => groupings.Merge(
                 [], [new GroupingRow("zed", "zee", 0.85m, GroupingReason.Nickname, "", "", "")]));
+            var dupEx = Assert.ThrowsException<ArgumentException>(() => groupings.Merge(
+                [new GroupingRow("jon", "jony2", 0.85m, GroupingReason.Nickname, "", "", ""),
+                 new GroupingRow("jon", "jony2", 0.80m, GroupingReason.Spelling, "", "", "")], []));
+            StringAssert.StartsWith(dupEx.Message, "jony2 → jon is listed twice.");
             Assert.AreEqual(before, File.ReadAllText(_path));
             Assert.AreEqual(5, groupings.Rows.Count);
         }
@@ -240,6 +244,17 @@ namespace SoftWx.Match {
             Assert.ThrowsException<ArgumentException>(() =>
                 groupings.Add(new GroupingRow("jon", "jo", 0m, GroupingReason.Nickname, "", "", "")));
             Assert.AreEqual(3, groupings.Rows.Count);
+        }
+
+        [TestMethod]
+        public void TryParseReasonRejectsNumericAndCompoundNames() {
+            Assert.IsTrue(GroupingRow.TryParseReason("spelling", out var spelling));
+            Assert.AreEqual(GroupingReason.Spelling, spelling);
+            Assert.IsTrue(GroupingRow.TryParseReason(" Nickname ", out var nickname));
+            Assert.AreEqual(GroupingReason.Nickname, nickname);
+            foreach (string bad in new[] { "", "0", "+0", "-0", "Spelling,Spelling", "1" }) {
+                Assert.IsFalse(GroupingRow.TryParseReason(bad, out _), bad);
+            }
         }
     }
 

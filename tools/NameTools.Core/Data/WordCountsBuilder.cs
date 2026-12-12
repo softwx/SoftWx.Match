@@ -144,6 +144,7 @@ namespace SoftWx.Match {
             return _seen.Count;
         }
 
+        // Finds a required header column index by name (case-insensitive) or throws if missing.
         private static int FindColumn(IReadOnlyList<string> columns, string name) {
             for (int i = 0; i < columns.Count; i++) {
                 if (string.Equals(columns[i].Trim(), name, StringComparison.OrdinalIgnoreCase)) return i;

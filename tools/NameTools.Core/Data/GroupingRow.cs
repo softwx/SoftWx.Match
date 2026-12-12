@@ -55,9 +55,21 @@ namespace SoftWx.Match {
         /// <returns><see langword="true"/> if <paramref name="text"/> names a reason.</returns>
         public static bool TryParseReason(string? text, out GroupingReason reason) {
             string trimmed = text?.Trim() ?? "";
-            return Enum.TryParse(trimmed, ignoreCase: true, out reason)
-                && !char.IsDigit(trimmed[0]) && Enum.IsDefined(reason);
+            foreach (var candidate in Reasons) {
+                if (string.Equals(trimmed, candidate.ToString(), StringComparison.OrdinalIgnoreCase)) {
+                    reason = candidate;
+                    return true;
+                }
+            }
+            reason = default;
+            return false;
         }
+
+        /// <summary>Whether a strength is valid: above 0 and up to 1, with at most two decimals.</summary>
+        /// <param name="strength">The strength.</param>
+        /// <returns><see langword="true"/> if valid.</returns>
+        public static bool IsValidStrength(decimal strength) =>
+            strength > 0m && strength <= 1m && strength == Math.Round(strength, 2);
 
         /// <summary>Parses a strength written with <c>.</c> as the decimal point: above 0 and up to 1,
         /// with at most two decimals.</summary>
@@ -66,7 +78,7 @@ namespace SoftWx.Match {
         /// <returns><see langword="true"/> if <paramref name="text"/> is a valid strength.</returns>
         public static bool TryParseStrength(string? text, out decimal strength) {
             if (decimal.TryParse(text?.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out strength)
-                && strength > 0m && strength <= 1m && strength == Math.Round(strength, 2)) {
+                && IsValidStrength(strength)) {
                 return true;
             }
             strength = 0m;

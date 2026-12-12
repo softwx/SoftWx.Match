@@ -85,8 +85,7 @@ namespace SoftWx.Match {
             if (Exists(row.Main, row.Simplified)) {
                 throw new ArgumentException($"{row.Simplified} is already grouped to {row.Main}.", nameof(row));
             }
-            int index = _rows.FindLastIndex(r => string.Equals(r.Main, row.Main, StringComparison.Ordinal)) + 1;
-            if (index == 0) index = _rows.Count;
+            int index = InsertIndexFor(row.Main);
             _rows.Insert(index, row);
             SaveOrUndo(() => _rows.RemoveAt(index));
         }
@@ -152,10 +151,7 @@ namespace SoftWx.Match {
                     : row with { Main = newMain, MainExample = newExample };
                 changed++;
             }
-            SaveOrUndo(() => {
-                _rows.Clear();
-                _rows.AddRange(snapshot);
-            });
+            SaveOrUndo(() => Restore(snapshot));
             return changed;
         }
 
@@ -184,30 +180,37 @@ namespace SoftWx.Match {
         /// <exception cref="ArgumentException">A row is invalid, an added row already exists, or a
         /// replaced row does not.</exception>
         public void Merge(IReadOnlyCollection<GroupingRow> added, IReadOnlyCollection<GroupingRow> replacements) {
+            if (added.Count == 0 && replacements.Count == 0) return;
             foreach (var row in added.Concat(replacements)) Validate(row);
             foreach (var row in added) {
                 if (Exists(row.Main, row.Simplified)) {
                     throw new ArgumentException($"{row.Simplified} is already grouped to {row.Main}.", nameof(added));
                 }
             }
+            var seenAdded = new HashSet<(string, string)>(added.Count);
+            foreach (var row in added) {
+                if (!seenAdded.Add((row.Main, row.Simplified))) {
+                    throw new ArgumentException($"{row.Simplified} → {row.Main} is listed twice.", nameof(added));
+                }
+            }
             var indexes = replacements.Select(IndexOf).ToList();
-            if (added.Count == 0 && replacements.Count == 0) return;
             var snapshot = _rows.ToList();
             int i = 0;
             foreach (var row in replacements) _rows[indexes[i++]] = row;
-            foreach (var row in added) {
-                if (Exists(row.Main, row.Simplified)) {
-                    _rows.Clear();
-                    _rows.AddRange(snapshot);
-                    throw new ArgumentException($"{row.Simplified} → {row.Main} is listed twice.", nameof(added));
-                }
-                int index = _rows.FindLastIndex(r => string.Equals(r.Main, row.Main, StringComparison.Ordinal)) + 1;
-                _rows.Insert(index == 0 ? _rows.Count : index, row);
-            }
-            SaveOrUndo(() => {
-                _rows.Clear();
-                _rows.AddRange(snapshot);
-            });
+            foreach (var row in added) _rows.Insert(InsertIndexFor(row.Main), row);
+            SaveOrUndo(() => Restore(snapshot));
+        }
+
+        // Returns the index after the last row for main, or the end of the list if none exist yet.
+        private int InsertIndexFor(string main) {
+            int index = _rows.FindLastIndex(r => string.Equals(r.Main, main, StringComparison.Ordinal)) + 1;
+            return index == 0 ? _rows.Count : index;
+        }
+
+        // Restores _rows from a pre-edit snapshot when a multi-row save fails.
+        private void Restore(List<GroupingRow> snapshot) {
+            _rows.Clear();
+            _rows.AddRange(snapshot);
         }
 
         // Finds the row with the same keys; throws if there is none.
@@ -227,6 +230,7 @@ namespace SoftWx.Match {
             }
         }
 
+        // Ensures required keys, valid strength, and defined reason before writing.
         private static void Validate(GroupingRow row) {
             if (string.IsNullOrWhiteSpace(row.Main) || string.IsNullOrWhiteSpace(row.Simplified)) {
                 throw new ArgumentException("The main and simplified keys are required.", nameof(row));
@@ -234,7 +238,7 @@ namespace SoftWx.Match {
             if (string.Equals(row.Main, row.Simplified, StringComparison.Ordinal)) {
                 throw new ArgumentException("The main and simplified keys must differ.", nameof(row));
             }
-            if (!GroupingRow.TryParseStrength(GroupingRow.FormatStrength(row.Strength), out decimal parsed) || parsed != row.Strength) {
+            if (!GroupingRow.IsValidStrength(row.Strength)) {
                 throw new ArgumentException("The strength must be above 0 and up to 1, with at most two decimals.", nameof(row));
             }
             if (!Enum.IsDefined(row.Reason)) {

@@ -113,10 +113,14 @@ namespace SoftWx.Match {
             string key = Counts.GetKey(word);
             // A method's score is its raw score minus its penalty, so it can be at most 1 − penalty. A method
             // that cannot score above 0 (a penalty of 1, or excluded) is not tried at all.
-            double penSame = SearchPenalty(MatchMethod.SimplifiedName), penGroup = SearchPenalty(MatchMethod.NameGroup);
-            double penDamerau = SearchPenalty(MatchMethod.Damerau), penBigram = SearchPenalty(MatchMethod.Bigram);
-            double penSorted = SearchPenalty(MatchMethod.SortedBigram), penJaro = SearchPenalty(MatchMethod.JaroWinkler);
-            double penEditex = SearchPenalty(MatchMethod.Editex), penPhonetic = SearchPenalty(MatchMethod.DoubleMetaphone);
+            double penSame = SearchPenalty(MatchMethod.SimplifiedName);
+            double penGroup = SearchPenalty(MatchMethod.NameGroup);
+            double penDamerau = SearchPenalty(MatchMethod.Damerau);
+            double penBigram = SearchPenalty(MatchMethod.Bigram);
+            double penSorted = SearchPenalty(MatchMethod.SortedBigram);
+            double penJaro = SearchPenalty(MatchMethod.JaroWinkler);
+            double penEditex = SearchPenalty(MatchMethod.Editex);
+            double penPhonetic = SearchPenalty(MatchMethod.DoubleMetaphone);
             // A short key adds its penalty: once to a same-key match, and to a name group link once for each
             // short key it joins (the search word's here, the candidate's below).
             double keyPen = ShortKey(key);
@@ -140,7 +144,9 @@ namespace SoftWx.Match {
                     if (s > score) { score = s; method = m; }
                 }
                 if (useSame && candidate.Key == key) Offer(MatchMethod.SimplifiedName, sameScore);
-                if (useGroup && links!.TryGetValue(candidate.Key, out var link)) Offer(MatchMethod.NameGroup, MatchAdjustments.Apply(link.Strength, penGroup + keyPen + ShortKey(candidate.Key)));
+                if (useGroup && links!.TryGetValue(candidate.Key, out var link)) {
+                    Offer(MatchMethod.NameGroup, MatchAdjustments.Apply(link.Strength, penGroup + keyPen + ShortKey(candidate.Key)));
+                }
                 // Double Metaphone is last in MatchMethod order but costs almost nothing, so it is scored
                 // now to raise the floor, and offered last so that a tie goes to an earlier method.
                 double phonetic = 0;
@@ -153,26 +159,27 @@ namespace SoftWx.Match {
                 // beat floor + penalty, which lets it stop early. A method whose best possible score
                 // (1 − penalty) cannot beat the floor is skipped; the floor is never below 0, so that
                 // includes a penalty of 1.
-                double floor = Math.Max(Math.Max(cutoff, score), phonetic);
+                double Floor() => Math.Max(Math.Max(cutoff, score), phonetic);
+                double floor = Floor();
                 if (1 - penBigram > floor) {
                     double sim = Similarity.BigramDice(word, candidate.Word, floor + penBigram);
                     if (sim > 0) Offer(MatchMethod.Bigram, MatchAdjustments.Apply(sim, penBigram));
-                    floor = Math.Max(Math.Max(cutoff, score), phonetic);
+                    floor = Floor();
                 }
                 if (1 - penSorted > floor) {
                     double sim = SortedBigrams.Similarity(word, candidate.Word, floor + penSorted);
                     if (sim > 0) Offer(MatchMethod.SortedBigram, MatchAdjustments.Apply(sim, penSorted));
-                    floor = Math.Max(Math.Max(cutoff, score), phonetic);
+                    floor = Floor();
                 }
                 if (1 - penJaro > floor) {
                     double sim = Similarity.JaroWinkler(word, candidate.Word, floor + penJaro);
                     if (sim > 0) Offer(MatchMethod.JaroWinkler, MatchAdjustments.Apply(sim, penJaro));
-                    floor = Math.Max(Math.Max(cutoff, score), phonetic);
+                    floor = Floor();
                 }
                 if (1 - penDamerau > floor) {
                     double sim = Similarity.DamerauOSA(word, candidate.Word, floor + penDamerau);
                     if (sim > 0) Offer(MatchMethod.Damerau, MatchAdjustments.Apply(sim, penDamerau));
-                    floor = Math.Max(Math.Max(cutoff, score), phonetic);
+                    floor = Floor();
                 }
                 if (1 - penEditex > floor) {
                     double sim = Similarity.Editex(word, candidate.Word, floor + penEditex);
@@ -275,8 +282,7 @@ namespace SoftWx.Match {
         // Explains the library's Jaro-Winkler (strcmp95, prefix scale 0.1) step by step.
         internal static string ExplainJaroWinkler(string word1, string word2) {
             if (word1.Length == 0 || word2.Length == 0) return "An empty word matches nothing.";
-            string s1 = word1.Length <= word2.Length ? word1 : word2;
-            string s2 = ReferenceEquals(s1, word1) ? word2 : word1;
+            (string s1, string s2) = word1.Length <= word2.Length ? (word1, word2) : (word2, word1);
             int range = Math.Max(0, s2.Length / 2 - 1);
             var matched1 = new bool[s1.Length];
             var matched2 = new bool[s2.Length];
@@ -310,6 +316,7 @@ namespace SoftWx.Match {
             return text + $" Prefix of {prefix}: {F(jaro)} + {prefix} × 0.1 × (1 − {F(jaro)}) = {F(boosted)}.";
         }
 
+        // Explains Bigram or Sorted Bigram Dice similarity by listing shared bigrams.
         private static string ExplainBigrams(string word1, string word2, bool sortPairs) {
             double similarity = sortPairs ? SortedBigrams.Similarity(word1, word2) : Similarity.BigramDice(word1, word2);
             if (word1.Length == 0 || word2.Length == 0) return "An empty word has no bigrams.";
@@ -335,6 +342,7 @@ namespace SoftWx.Match {
             return (shared, pairs1.Count, pairs2.Count);
         }
 
+        // Returns a word's bigrams in order, sorting each pair and adding ^first when sortPairs is set.
         private static List<string> Bigrams(string word, bool sortPairs) {
             var pairs = new List<string>();
             if (sortPairs && word.Length > 0) pairs.Add("^" + word[0]);

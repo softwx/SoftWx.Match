@@ -151,6 +151,8 @@ namespace SoftWx.Match {
         public string GetKey(string? input) {
             string normalized = NormalizeInput(input);
             if (normalized.Length == 0) return "";
+            // Also try the text as typed (lowercased), in case the counts file holds a word that normalizing or
+            // standardizing would change.
             if (_byWord.TryGetValue(normalized, out var word)
                 || _byWord.TryGetValue(input!.Trim().ToLowerInvariant(), out word)) {
                 return word.Key;

@@ -81,8 +81,15 @@ namespace SoftWx.Match {
                 Assert.AreEqual(0.7, loaded[MatchMethod.Bigram]);
                 Assert.AreEqual(0.2, loaded[MatchMethod.Damerau]);
                 Assert.IsFalse(loaded.ConvertedFromMultipliers);
+
+                adjustments[MatchMethod.Bigram] = 0.25;
+                adjustments.Save(path);
+                Assert.IsTrue(File.Exists(path + ".bak"));
+                Assert.AreEqual(0.7, MatchAdjustments.Load(path + ".bak")[MatchMethod.Bigram]);
+                Assert.AreEqual(0.25, MatchAdjustments.Load(path)[MatchMethod.Bigram]);
             } finally {
                 File.Delete(path);
+                File.Delete(path + ".bak");
             }
         }
 
@@ -148,6 +155,11 @@ namespace SoftWx.Match {
                 StringAssert.StartsWith(ex.Message, "Line 3:");
                 File.WriteAllText(path, "method,adjustment\r\nSoundex,0.8\r\n");
                 StringAssert.StartsWith(Assert.ThrowsExactly<InvalidDataException>(() => MatchAdjustments.Load(path)).Message, "Line 2:");
+                foreach (string bad in new[] { "+0", "-0", "Bigram,Bigram", "Spelling,Spelling" }) {
+                    File.WriteAllText(path, $"method,penalty\r\n\"{bad}\",0.2\r\n");
+                    var badEx = Assert.ThrowsExactly<InvalidDataException>(() => MatchAdjustments.Load(path), bad);
+                    StringAssert.Contains(badEx.Message, "is not one of");
+                }
             } finally {
                 File.Delete(path);
             }
@@ -332,6 +344,8 @@ namespace SoftWx.Match {
             }
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PhoneticCodes.Create(Counts.Value, 0));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PhoneticCodes.Create(Counts.Value, PhoneticCodes.MaxCodeLength + 1));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PhoneticCodes.Encode("smith", 0));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PhoneticCodes.Encode("smith", PhoneticCodes.MaxCodeLength + 1));
         }
 
         [TestMethod]

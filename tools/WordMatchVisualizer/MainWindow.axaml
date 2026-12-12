@@ -23,9 +23,6 @@
       <Setter Property="FontSize" Value="15" />
       <Setter Property="Margin" Value="0,0,0,6" />
     </Style>
-    <Style Selector="TextBlock.dim">
-      <Setter Property="Opacity" Value="0.75" />
-    </Style>
     <!-- An unchecked method: its name and penalty in the editor, its lines in the detail pane. -->
     <Style Selector="TextBlock.excluded, TextBox.excluded">
       <Setter Property="Opacity" Value="0.45" />

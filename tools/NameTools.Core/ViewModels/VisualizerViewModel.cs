@@ -62,6 +62,7 @@ namespace SoftWx.Match {
         private readonly DefaultFiles? _fixedDefaults;
         private readonly AdjustmentRow[] _allAdjustments;
         private DefaultFiles _defaults;
+        private bool _adjustmentsLoadFailed;
 
         /// <summary>Creates the view model. Call <see cref="InitializeAsync"/> once the window is shown.</summary>
         /// <param name="dialogs">Shows dialogs for the view model.</param>
@@ -81,11 +82,12 @@ namespace SoftWx.Match {
             _codeLengthText = _codeLength.ToString(CultureInfo.CurrentCulture);
             _codes = PhoneticCodes.Create(_counts, _codeLength);
             var excluded = _settings.ExcludedMethods ?? [];
-            _matcher = new WordMatcher(_counts, _groups, _savedAdjustments, _codes, ExcludedMethods(excluded));
             Adjustments = [.. MatchAdjustments.Methods.Select(m => new AdjustmentRow(m, OnAdjustmentEdited, OnIncludedChanged,
                 isIncluded: !excluded.Contains(m.ToString(), StringComparer.OrdinalIgnoreCase)))];
             ShortKeyAdjustments = [.. Enumerable.Range(1, MatchAdjustments.MaxShortKeyLength).Select(n => new AdjustmentRow(n, OnAdjustmentEdited))];
             _allAdjustments = [.. Adjustments, .. ShortKeyAdjustments];
+            _matcher = new WordMatcher(_counts, _groups, _savedAdjustments, _codes,
+                Adjustments.Where(a => !a.IsIncluded).Select(a => a.Method));
             OpenGroupingsCommand = new RelayCommand(OpenGroupingsAsync, () => !IsBusy);
             OpenWordCountsCommand = new RelayCommand(OpenWordCountsAsync, () => !IsBusy);
             UseDefaultWordCountsCommand = new RelayCommand(UseDefaultWordCountsAsync, () => !IsBusy);
@@ -309,6 +311,7 @@ namespace SoftWx.Match {
             !HasUnsavedAdjustments || await _dialogs.ConfirmAsync("Discard Changes",
                 "Discard your unsaved changes to the confidence penalties?");
 
+        // Reloads defaults, word counts, groupings, and penalties from disk after confirming unsaved penalty edits.
         private async Task ReloadAsync() {
             if (!await ConfirmDiscardAdjustmentsAsync()) return;
             var notes = new List<string>();
@@ -381,7 +384,7 @@ namespace SoftWx.Match {
                     : $"Could not open {Path.GetFileName(path)}: name groups will not match. {ex.Message}";
                 if (ex is GroupingsFileException { RowErrors.Count: > 0 } rowsEx) {
                     await _dialogs.ShowRowErrorsAsync("Invalid Groupings File",
-                        $"{path} was not opened because it has {(rowsEx.RowErrors.Count == 1 ? "an invalid row" : $"{rowsEx.RowErrors.Count} invalid rows")}. "
+                        $"{path} was not opened because it has {GroupingsFile.InvalidRows(rowsEx.RowErrors.Count)}. "
                         + "Fix it in the Simplified Name Grouper or a text editor, then reload.", rowsEx.RowErrors);
                 } else if (ex is not FileNotFoundException) {
                     await _dialogs.ShowErrorAsync("Error Opening Groupings File", message);
@@ -401,17 +404,21 @@ namespace SoftWx.Match {
             AdjustmentsPath = path;
             string? note = null;
             if (path.Length == 0) {
+                _adjustmentsLoadFailed = false;
                 _savedAdjustments = new MatchAdjustments();
                 note = "No penalties file: using the defaults.";
             } else if (!File.Exists(path)) {
+                _adjustmentsLoadFailed = false;
                 _savedAdjustments = new MatchAdjustments();
             } else {
                 try {
                     _savedAdjustments = MatchAdjustments.Load(path);
+                    _adjustmentsLoadFailed = false;
                     if (_savedAdjustments.ConvertedFromMultipliers) {
                         note = $"{Path.GetFileName(path)} held multipliers, converted to penalties of 1 − the multiplier. Save to write them as penalties.";
                     }
                 } catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) {
+                    _adjustmentsLoadFailed = true;
                     _savedAdjustments = new MatchAdjustments();
                     note = $"Could not load {Path.GetFileName(path)}, so the defaults are in use: {ex.Message}";
                     await _dialogs.ShowErrorAsync("Error Loading Penalties", note);
@@ -468,6 +475,7 @@ namespace SoftWx.Match {
             RebuildMatcher();
         }
 
+        // Saves the current penalties to AdjustmentsPath (asking first if the file failed to load or picking a path if none).
         private async Task SaveAdjustmentsAsync() {
             var adjustments = CurrentAdjustments();
             if (adjustments == null) return;
@@ -476,6 +484,11 @@ namespace SoftWx.Match {
                 string? picked = await _dialogs.PickFileToSaveAsync("Save Penalties", GroupingsPath, MatchAdjustments.DefaultFileName);
                 if (picked == null) return;
                 path = picked;
+            } else if (_adjustmentsLoadFailed && !await _dialogs.ConfirmAsync(
+                    "Replace Penalties File?",
+                    $"{Path.GetFileName(path)} could not be loaded. Replace it with the current penalties?",
+                    "Replace", "Cancel")) {
+                return;
             }
             try {
                 adjustments.Save(path);
@@ -484,6 +497,7 @@ namespace SoftWx.Match {
                 await _dialogs.ShowErrorAsync("Error Saving Penalties", ex.Message);
                 return;
             }
+            _adjustmentsLoadFailed = false;
             _savedAdjustments = adjustments;
             if (path != AdjustmentsPath) {
                 AdjustmentsPath = path;
@@ -516,7 +530,6 @@ namespace SoftWx.Match {
         }
 
         private void OnAdjustmentsChanged() {
-            foreach (var row in _allAdjustments) row.SavedValue = row.ValueIn(_savedAdjustments);
             OnPropertyChanged(nameof(HasUnsavedAdjustments));
             OnPropertyChanged(nameof(AdjustmentsValid));
             SaveAdjustmentsCommand.RaiseCanExecuteChanged();
@@ -539,9 +552,6 @@ namespace SoftWx.Match {
             StartSearch();
         }
 
-        private static IEnumerable<MatchMethod> ExcludedMethods(IEnumerable<string> names) =>
-            MatchAdjustments.Methods.Where(m => names.Contains(m.ToString(), StringComparer.OrdinalIgnoreCase));
-
         // A method was checked or unchecked: remember it per user (not in the penalties file) and search again.
         private void OnIncludedChanged() {
             var excluded = Adjustments.Where(a => !a.IsIncluded).Select(a => a.Method.ToString()).ToList();
@@ -557,12 +567,13 @@ namespace SoftWx.Match {
             _searchCts = null;
         }
 
+        // Cancels any prior search, updates input headers, and starts a background search.
         private void StartSearch() {
             _searchCts?.Cancel();
             _searchCts?.Dispose();
             var cts = _searchCts = new CancellationTokenSource();
             string key = _counts.GetKey(Input);
-            InputHeader = CreateHeader(key);
+            InputHeader = NameHeader.ForKey(_counts, key);
             string word = WordCounts.NormalizeInput(Input);
             InputCounts = word.Length == 0 || !_counts.IsLoaded ? ""
                 : _counts.Find(word) is { } found ? $"{found.Word}: {found.Given:N0} given / {found.Family:N0} family"
@@ -570,6 +581,7 @@ namespace SoftWx.Match {
             SearchCompletion = RunSearchAsync(_matcher, Input, cts);
         }
 
+        // Executes matcher.Search on a background thread and applies results if still current.
         private async Task RunSearchAsync(WordMatcher matcher, string input, CancellationTokenSource cts) {
             WordSearchResult result;
             try {
@@ -589,6 +601,7 @@ namespace SoftWx.Match {
             UpdateDetail();
         }
 
+        // Recomputes the method-by-method explanation for the selected word when it matches the current input.
         private void UpdateDetail() {
             if (_detailWord == null || _detailInput != WordCounts.NormalizeInput(Input)) {
                 _detailWord = null;
@@ -596,15 +609,6 @@ namespace SoftWx.Match {
                 return;
             }
             Detail = new MatchDetailView(_matcher.Explain(Input, _detailWord));
-        }
-
-        private NameHeader CreateHeader(string key) {
-            if (key.Length == 0) return NameHeader.None;
-            var totals = _counts.GetTotals(key);
-            string counts = !_counts.IsLoaded ? ""
-                : totals.Total == 0 ? "(no count)"
-                : $"({totals.Total:N0}: {totals.Given:N0}g / {totals.Family:N0}f)";
-            return new NameHeader(key, true, counts);
         }
 
         private void SetStatus(string text, StatusKind kind) {
@@ -673,7 +677,6 @@ namespace SoftWx.Match {
 
         /// <summary>The winning method and score.</summary>
         public string Best { get; }
-
 
         private static string Show(string key) => key.Length > 0 ? key : "{none}";
     }
@@ -770,7 +773,7 @@ namespace SoftWx.Match {
         public MatchMethod Method { get; }
 
         /// <summary>The method's name, or for a short-key penalty, such as <c>2 letters</c>.</summary>
-        public string Name => ShortKeyLength > 0 ? ShortKeyLength == 1 ? "1 letter" : $"{ShortKeyLength} letters" : Method.DisplayName();
+        public string Name => ShortKeyLength > 0 ? Letters : Method.DisplayName();
 
         /// <summary>The penalty as typed.</summary>
         public string Text {
@@ -803,6 +806,7 @@ namespace SoftWx.Match {
         /// <summary>Whether the value differs from the file.</summary>
         public bool IsChanged => _value != SavedValue;
 
+        // Updates the displayed and saved values together without firing a per-row search.
         internal void SetValue(double value, double saved) {
             SavedValue = saved;
             _suppress = true;

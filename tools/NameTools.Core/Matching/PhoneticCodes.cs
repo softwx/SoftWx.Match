@@ -43,6 +43,13 @@ namespace SoftWx.Match {
         /// <returns><see langword="true"/> if usable.</returns>
         public static bool IsValidLength(int length) => length is >= 1 and <= MaxCodeLength;
 
+        // Throws ArgumentOutOfRangeException if codeLength is outside 1..MaxCodeLength.
+        private static void ValidateCodeLength(int codeLength) {
+            if (!IsValidLength(codeLength)) {
+                throw new ArgumentOutOfRangeException(nameof(codeLength), $"The code length must be from 1 to {MaxCodeLength}.");
+            }
+        }
+
         /// <summary>Works out the codes of every word.</summary>
         /// <param name="counts">The words.</param>
         /// <param name="codeLength">The maximum code length, from 1 to <see cref="MaxCodeLength"/>.</param>
@@ -50,9 +57,7 @@ namespace SoftWx.Match {
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="codeLength"/> is out of range.</exception>
         public static PhoneticCodes Create(WordCounts counts, int codeLength = DefaultCodeLength) {
             ArgumentNullException.ThrowIfNull(counts);
-            if (!IsValidLength(codeLength)) {
-                throw new ArgumentOutOfRangeException(nameof(codeLength), $"The code length must be from 1 to {MaxCodeLength}.");
-            }
+            ValidateCodeLength(codeLength);
             var words = counts.Words;
             var primary = new ulong[words.Count];
             var alternate = new ulong[words.Count];
@@ -65,17 +70,22 @@ namespace SoftWx.Match {
 
         /// <summary>Gets a word's packed primary and alternate codes.</summary>
         /// <param name="word">The word.</param>
-        /// <param name="codeLength">The maximum code length.</param>
+        /// <param name="codeLength">The maximum code length, from 1 to <see cref="MaxCodeLength"/>.</param>
         /// <returns>The packed codes.</returns>
-        public static (ulong Primary, ulong Alternate) Encode(string word, int codeLength) =>
-            Encode(word, codeLength, new char[codeLength * 2]);
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="codeLength"/> is out of range.</exception>
+        public static (ulong Primary, ulong Alternate) Encode(string word, int codeLength) {
+            ValidateCodeLength(codeLength);
+            return Encode(word, codeLength, new char[codeLength * 2]);
+        }
 
+        // Encodes word into the caller's scratch buffer and packs both codes into ulongs.
         private static (ulong, ulong) Encode(string word, int codeLength, char[] buffer) {
             Span<char> primary = buffer.AsSpan(0, codeLength), alternate = buffer.AsSpan(codeLength, codeLength);
             DoubleMetaphone.Encode(word, primary, alternate, out int primaryLength, out int alternateLength);
             return (Pack(primary[..primaryLength]), Pack(alternate[..alternateLength]));
         }
 
+        // Packs up to 16 Double Metaphone characters into 4-bit nibbles, MSB-first.
         private static ulong Pack(ReadOnlySpan<char> code) {
             ulong packed = 0;
             for (int i = 0; i < code.Length; i++) {

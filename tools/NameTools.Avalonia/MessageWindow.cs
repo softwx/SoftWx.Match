@@ -13,6 +13,9 @@ namespace SoftWx.Match {
     /// <summary>A simple message box (Avalonia has none built in): a message, optional invalid-row
     /// details, and OK or OK/Cancel buttons. Closes with <see langword="true"/> for OK.</summary>
     public sealed class MessageWindow : Window {
+        private static readonly FontFamily MonospaceFont =
+            new("Cascadia Mono, Consolas, DejaVu Sans Mono, Liberation Mono, monospace");
+
         /// <summary>Creates the message box.</summary>
         public MessageWindow() : this("", "") { }
 
@@ -78,7 +81,7 @@ namespace SoftWx.Match {
                     Padding = new Thickness(6, 4),
                     Child = new SelectableTextBlock {
                         Text = error.RawText,
-                        FontFamily = new FontFamily("Cascadia Mono, Consolas, DejaVu Sans Mono, Liberation Mono, monospace"),
+                        FontFamily = MonospaceFont,
                     },
                 });
                 list.Children.Add(item);
