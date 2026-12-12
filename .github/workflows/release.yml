@@ -12,7 +12,7 @@ permissions:
 jobs:
   tools:
     # Builds, tests and packages the companion apps for the GitHub Release: one archive per OS holding
-    # both apps (self-contained single files), the shared Data folder and the defaults file. Each OS
+    # the three apps (self-contained single files), the shared Data folder and the defaults file. Each OS
     # builds on its own runner so ReadyToRun compiles natively and the Linux archive keeps execute bits.
     strategy:
       fail-fast: true
@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           stage="stage/SoftWx.Match.Tools-${{ matrix.rid }}"
-          for app in SimplifiedNameGrouper WordMatchVisualizer; do
+          for app in SimplifiedNameGrouper WordMatchVisualizer NameTransform; do
             dotnet publish "tools/$app/$app.csproj" -p:PublishProfile=${{ matrix.rid }} -p:PublishDir="$PWD/$stage/"
           done
           mkdir -p "$stage/Data"
@@ -62,7 +62,7 @@ jobs:
       - name: Package (Linux tar.gz)
         if: runner.os == 'Linux'
         run: |
-          chmod +x stage/SoftWx.Match.Tools-${{ matrix.rid }}/SimplifiedNameGrouper stage/SoftWx.Match.Tools-${{ matrix.rid }}/WordMatchVisualizer
+          chmod +x stage/SoftWx.Match.Tools-${{ matrix.rid }}/SimplifiedNameGrouper stage/SoftWx.Match.Tools-${{ matrix.rid }}/WordMatchVisualizer stage/SoftWx.Match.Tools-${{ matrix.rid }}/transform
           tar -czf SoftWx.Match.Tools-${{ matrix.rid }}.tar.gz -C stage SoftWx.Match.Tools-${{ matrix.rid }}
 
       - name: Upload package

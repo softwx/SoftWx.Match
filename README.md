@@ -396,19 +396,21 @@ dotnet run --project SoftWx.Match.Benchmark -c Release
 
 ## Companion Tools
 
-The [`tools/`](https://github.com/softwx/SoftWx.Match/tree/master/tools) folder holds two desktop apps for working with name words (Avalonia UI, .NET 10,
-Windows and Linux). They have their own solution and are not part of the NuGet package.
+The [`tools/`](https://github.com/softwx/SoftWx.Match/tree/master/tools) folder holds two desktop apps and a command-line tool for working with name words (.NET 10,
+Windows and Linux; the desktop apps use Avalonia UI). They have their own solution and are not part of the NuGet package.
 
 - **Simplified Name Grouper** edits name groups: links between `SimplifiedWord` keys that are spellings,
   nicknames, cultural forms or abbreviations of the same name, each with a strength.
 - **Word Match Visualizer** shows the words that best match a typed name word, and how each method scores them.
+- **Name Transform** (`transform`) shows what the Transform functions make of a name: its normalized and
+  standardized forms, and each word with its `SimplifiedWord` key.
 
 Their data is in the shared [`Data/`](https://github.com/softwx/SoftWx.Match/tree/master/Data) folder, also used by the library tests: name word counts from
 US Census and North Carolina voter names (word, given-name and family-name counts), and the name groups.
 See [tools/README.md](https://github.com/softwx/SoftWx.Match/blob/master/tools/README.md) for details.
 
-To run the apps without building them, download both apps and their data for your system from the
-[latest release](https://github.com/softwx/SoftWx.Match/releases/latest), then unpack it and run either app.
+To run the apps without building them, download the apps and their data for your system from the
+[latest release](https://github.com/softwx/SoftWx.Match/releases/latest), then unpack it and run any of them.
 No .NET install is needed.
 
 - Windows: [SoftWx.Match.Tools-win-x64.zip](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-win-x64.zip)
@@ -428,7 +430,7 @@ This library includes the normalization, standardization, and word simplificatio
 - Added `BigramDice` (`ISimilarity`) and `Similarity.BigramDice`, bigram similarity (Sørensen-Dice coefficient), with an option that is more forgiving of swapped letters, `ReadOnlySpan<char>` and `minSimilarity` overloads, and zero steady-state heap allocations (on `.NET 10`, about 8–10× as fast on person names, and 6–18× as fast on longer strings, as a straightforward C# implementation that collects the bigrams as strings in a list or dictionary, whichever is faster)
 - Added `Editex` (`IDistance`, `ISimilarity`), `Distance.Editex`, and `Similarity.Editex`, Zobel and Dart's phonetic edit distance, which scores letters that can sound alike as closer, with `ReadOnlySpan<char>`, `maxDistance`, and `minSimilarity` overloads, similarity that repeated letters can't inflate, and zero steady-state heap allocations (on `.NET 10`, about 35–40× as fast on person names, and about 65× as fast on longer strings, as a direct C# port of the `textdistance` Python implementation)
 - Added `DoubleMetaphone`, Lawrence Philips' Double Metaphone phonetic codes (the same codes as his original C++ code and most other implementations), with configurable code length, `Match` at Philips' strong, normal, and minimal levels, `ReadOnlySpan<char>` overloads, and no allocations beyond the returned strings (on `.NET 10`, about 2.2–2.7× as fast as a direct C# port of Philips' C++ code on person names, and 2.3–4.4× as fast on longer names)
-- Added the [companion tools](#companion-tools) (not part of the NuGet package): the Simplified Name Grouper and Word Match Visualizer desktop apps for Windows and Linux, with name word counts and name groups, downloadable from each GitHub Release
+- Added the [companion tools](#companion-tools) (not part of the NuGet package): the Simplified Name Grouper and Word Match Visualizer desktop apps and the Name Transform command-line tool for Windows and Linux, with name word counts and name groups, downloadable from each GitHub Release
 
 **v4.0.0**
 - **Breaking:** Dropped the `netstandard2.0` target (including .NET Framework support); the library now targets `.NET 8` and `.NET 10`. Use v3.3.0 for older targets

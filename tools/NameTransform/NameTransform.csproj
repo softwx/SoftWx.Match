@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>transform</AssemblyName>
+    <Product>Name Transform</Product>
+    <Description>Shows what the SoftWx.Match Transform functions make of a person name.</Description>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NameTools.Core\NameTools.Core.csproj" />
+  </ItemGroup>
+
+</Project>

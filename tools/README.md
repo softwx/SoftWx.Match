@@ -1,7 +1,7 @@
 # SoftWx.Match tools
 
-Desktop companion apps for the [SoftWx.Match](https://github.com/softwx/SoftWx.Match) library. They run
-on Windows and Linux (Avalonia UI, .NET 10). All code is in the `SoftWx.Match` namespace.
+Companion apps for the [SoftWx.Match](https://github.com/softwx/SoftWx.Match) library: two desktop apps
+(Avalonia UI) and the `transform` command-line tool. They run on Windows and Linux (.NET 10). All code is in the `SoftWx.Match` namespace.
 
 | Folder | What it is |
 |---|---|
@@ -12,6 +12,7 @@ on Windows and Linux (Avalonia UI, .NET 10). All code is in the `SoftWx.Match` n
 | `NameTools.Avalonia/` | Avalonia pieces both apps use: message box, file dialogs, converters, styles and theme colors |
 | `SimplifiedNameGrouper/` | The Name Grouper app (Avalonia views only) |
 | `WordMatchVisualizer/` | The Word Match Visualizer app (Avalonia views only) |
+| `NameTransform/` | The `transform` command-line tool: shows what the Transform functions make of a name |
 | `WordCountsBuilder/` | Command-line tool that builds a word counts file from a CSV of person names |
 
 The library is referenced by project (`../SoftWx.Match/SoftWx.Match.csproj`), so the tools always build
@@ -26,6 +27,7 @@ dotnet build SoftWx.Match.Tools.sln
 dotnet test NameTools.Core.Test/NameTools.Core.Test.csproj
 dotnet run --project SimplifiedNameGrouper
 dotnet run --project WordMatchVisualizer
+dotnet run --project NameTransform -- "María Portillo-Gómez"
 ```
 
 For the Grouper, an optional argument names a groupings file to open instead of the remembered one.
@@ -61,12 +63,15 @@ dotnet publish SimplifiedNameGrouper -p:PublishProfile=win-x64     # publish/win
 dotnet publish SimplifiedNameGrouper -p:PublishProfile=linux-x64   # publish/linux-x64/SimplifiedNameGrouper
 dotnet publish WordMatchVisualizer -p:PublishProfile=win-x64       # publish/win-x64/WordMatchVisualizer.exe
 dotnet publish WordMatchVisualizer -p:PublishProfile=linux-x64     # publish/linux-x64/WordMatchVisualizer
+dotnet publish NameTransform -p:PublishProfile=win-x64             # publish/win-x64/transform.exe
+dotnet publish NameTransform -p:PublishProfile=linux-x64           # publish/linux-x64/transform
 ```
 
-Both apps publish to the same folder. No data is copied into it: like a debug build, a published app
-finds the `Data` folder above it (see **Files** below).
+The apps publish to the same folder. No data is copied into it: like a debug build, a published app
+finds the `Data` folder above it (see **Files** below). `transform` reads no data; it is trimmed to
+keep its file small.
 
-Each GitHub Release already does this for you: `SoftWx.Match.Tools-win-x64.zip` and `SoftWx.Match.Tools-linux-x64.tar.gz` hold both apps, the `Data` folder and a `NameTools.defaults.json` (built by the `tools` job in `.github/workflows/release.yml`).
+Each GitHub Release already does this for you: `SoftWx.Match.Tools-win-x64.zip` and `SoftWx.Match.Tools-linux-x64.tar.gz` hold the three apps, the `Data` folder and a `NameTools.defaults.json` (built by the `tools` job in `.github/workflows/release.yml`).
 
 To give the apps to someone yourself, put the published app files and a `Data` folder side by side in one
 folder they can write to (the Grouper saves `namegroups.csv` there). The `Data` folder holds
@@ -276,6 +281,32 @@ don't belong together (`an`: Ann, Anh, Ahn). So a key of 1, 2 or 3 letters adds 
   **File > Open Penalties** chooses another. An older file with an `adjustment` column holds multipliers:
   it is read as penalties of 1 − the multiplier, the status bar says so, and **Save** writes it as penalties. Settings are in `SoftWx/WordMatchVisualizer/settings.json`
   in the same folder as the Grouper's.
+
+## Name Transform (`transform`)
+
+Shows each name as given, normalized (`NormalizeString`), standardized (`StandardizeName`) and as the
+`SimplifiedWord` key of each word, the same way the word counts files were built.
+
+```
+transform "María Portillo-Gómez"          transform -g"María" -f"De La Cruz"
+full name=María Portillo-Gómez            given=María
+normalized=maria portillo gomez           normalized=maria
+standardized=maria portillo gomez         standardized=maria
+simplifiedWords=maria, portilo, gomes     simplifiedWords=maria
+                                          family=De La Cruz
+                                          normalized=de la cruz
+                                          standardized=delacruz
+                                          simplifiedWords=delakrus
+```
+
+- Each argument is one name, shown separately in order; any number of full names and `-g` (given) or
+  `-f` (family) names can be mixed. Quote names with spaces.
+- Family names are standardized as family names, which joins particles (`delacruz`); a full name uses
+  the given-name rules.
+- With no arguments it reads one name per line from the keyboard or a pipe (`exit` stops); a line
+  with options or quotes is read like a command line.
+
+The logic is in `NameTools.Core` (`NameTransform`, `TransformCommand`).
 
 ## Separation of logic and UI
 
