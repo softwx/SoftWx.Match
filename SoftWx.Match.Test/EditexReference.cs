@@ -9,14 +9,15 @@ using System.Linq;
 namespace SoftWx.Match.Test {
     /// <summary>
     /// Literal implementation of Zobel and Dart's Editex recurrence (SIGIR 1996, Figures 5 and 6) with a full
-    /// DP table, for checking <see cref="Editex"/>. The paper leaves the first character's d(s0, s1) undefined. Letters are upper-cased (A-Z only) and each string is given a leading
-    /// character that matches nothing, so the first character costs 2 to insert or delete.
+    /// DP table, for checking <see cref="Editex"/>. The paper leaves the first character's d(s0, s1) undefined.
+    /// Letters are upper-cased (A-Z only) and each string is given a leading character that matches nothing,
+    /// so the first character costs 2 to insert or delete.
     /// </summary>
     internal static class EditexReference {
         private static readonly string[] Groups = ["AEIOUY", "BP", "CKQ", "DT", "LR", "MN", "GJ", "FPV", "SXZ", "CSZ"];
 
         // Stands for the character before the first one; it is in no group and equals no input character.
-        private const char Start = '￿';
+        private const char Start = '\uffff';
 
         private static char Upper(char c) => c is >= 'a' and <= 'z' ? (char)(c - 32) : c;
 
@@ -61,7 +62,7 @@ namespace SoftWx.Match.Test {
         }
 
         // The length with each run of the same character (ignoring case) counted once.
-        private static int Collapsed(string s) {
+        public static int Collapsed(string s) {
             s = new string(s.Select(Upper).ToArray());
             int count = 0;
             for (int i = 0; i < s.Length; i++) {

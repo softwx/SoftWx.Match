@@ -174,9 +174,9 @@ namespace SoftWx.Match {
             return (cost == 2 && (previous == 'h' || previous == 'w')) ? 1 : cost;
         }
 
-        // The largest possible distance between two strings, used to normalize similarity: 2 for each character
-        // of the longer string, counting each run of the same character (ignoring the case of A-Z) once. Repeats
-        // are free to insert or delete, so counting them would let them inflate the similarity.
+        // An upper bound on the distance, used to normalize similarity: 2 for each run of the same character
+        // (ignoring the case of A-Z) in whichever string has more runs. Repeats are free to insert or delete,
+        // so counting them would let them inflate the similarity.
         internal static int MaxCost(ReadOnlySpan<char> s1, ReadOnlySpan<char> s2) =>
             2 * Math.Max(CollapsedLength(s1), CollapsedLength(s2));
 
@@ -191,6 +191,16 @@ namespace SoftWx.Match {
             }
             return length;
         }
+
+        // Per-thread buffer sizes in ints: allocated at the min, doubled up to the max; longer strings use ArrayPool.
+        private const int ThreadCacheMinLength = 64;
+        private const int ThreadCacheMaxLength = 4096;
+        // Per-thread DP row and packed characters of s2, allocated on first use; never reentered on the
+        // same thread because Distance invokes no user code.
+        [ThreadStatic]
+        private static int[]? tlsCosts;
+        [ThreadStatic]
+        private static int[]? tlsPacked;
 
         // Shared by the instance and static methods. Unbounded callers omit maxDistance (int.MaxValue).
         // Puts the shorter span in s2, so the DP row (one cell per character of s2) is as short as
@@ -225,15 +235,6 @@ namespace SoftWx.Match {
             }
         }
 
-        // Per-thread buffer sizes in ints: allocated at the min, doubled up to the max; longer strings use ArrayPool.
-        private const int ThreadCacheMinLength = 64;
-        private const int ThreadCacheMaxLength = 4096;
-        // Per-thread DP row and packed characters of s2 (see DistanceStatic).
-        [ThreadStatic]
-        private static int[]? tlsCosts;
-        [ThreadStatic]
-        private static int[]? tlsPacked;
-
         // Zobel and Dart's recurrence, one row of the DP table at a time:
         //   edit(i, j) = min(edit(i-1, j) + d(s1[i-1], s1[i]), edit(i, j-1) + d(s2[j-1], s2[j]),
         //                    edit(i-1, j-1) + r(s1[i], s2[j]))
@@ -256,7 +257,7 @@ namespace SoftWx.Match {
                 costs[j] = cost += insertCost;
                 previous = c2;
             }
-            const int CharAndGroups = (1 << 26) - 1;
+            const int CharAndGroups = (1 << 26) - 1; // masks off the insertion cost
             previous = -1;
             // firstCost is column 0 of the current row (the cost of deleting s1's prefix). left ends as the last
             // cell of the final row, or as firstCost when s2 is empty.

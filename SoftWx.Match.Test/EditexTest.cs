@@ -44,20 +44,33 @@ namespace SoftWx.Match.Test {
                 .ToList();
         }
 
+        // Asserts all unbounded distance overloads return the expected distance.
+        private static void AssertUnboundedDistance(Editex editex, string s1, string s2, int expected, string message) {
+            Assert.AreEqual(expected, Distance.Editex(s1, s2), message);
+            Assert.AreEqual(expected, s1.AsSpan().Editex(s2.AsSpan()), message);
+            Assert.AreEqual(expected, editex.Distance(s1, s2), message);
+            Assert.AreEqual(expected, editex.Distance(s1.AsSpan(), s2.AsSpan()), message);
+        }
+
+        // Asserts all bounded distance overloads return the expected result for maxDistance.
+        private static void AssertBoundedDistance(Editex editex, string s1, string s2, int max, int bounded, string message) {
+            string boundedMessage = $"{message}, maxDistance={max}";
+            Assert.AreEqual(bounded, Distance.Editex(s1, s2, max), boundedMessage);
+            Assert.AreEqual(bounded, s1.AsSpan().Editex(s2.AsSpan(), max), boundedMessage);
+            Assert.AreEqual(bounded, editex.Distance(s1, s2, max), boundedMessage);
+            Assert.AreEqual(bounded, editex.Distance(s1.AsSpan(), s2.AsSpan(), max), boundedMessage);
+        }
+
         // Checks every distance overload against the reference, unbounded and at several maxDistance values.
         private static void CheckDistance(string s1, string s2) {
             var editex = new Editex();
             int expected = EditexReference.Distance(s1, s2);
             string message = $"'{s1}' vs '{s2}'";
-            Assert.AreEqual(expected, Distance.Editex(s1, s2), message);
-            Assert.AreEqual(expected, s1.AsSpan().Editex(s2.AsSpan()), message);
-            Assert.AreEqual(expected, editex.Distance(s1, s2), message);
+            AssertUnboundedDistance(editex, s1, s2, expected, message);
             Assert.AreEqual(expected, Distance.Editex(s2, s1), "Editex is symmetric: " + message);
             foreach (int max in new[] { 0, 1, 2, expected - 1, expected, expected + 1 }) {
                 int bounded = expected <= Math.Max(max, 0) ? expected : -1;
-                Assert.AreEqual(bounded, Distance.Editex(s1, s2, max), $"{message}, maxDistance={max}");
-                Assert.AreEqual(bounded, s1.AsSpan().Editex(s2.AsSpan(), max), $"{message}, maxDistance={max}");
-                Assert.AreEqual(bounded, editex.Distance(s1, s2, max), $"{message}, maxDistance={max}");
+                AssertBoundedDistance(editex, s1, s2, max, bounded, message);
             }
         }
 
@@ -148,6 +161,11 @@ namespace SoftWx.Match.Test {
             // Characters other than letters are in no group and match only themselves.
             Assert.AreEqual(2, Distance.Editex("a-b", "a'b"));
             Assert.AreEqual(2, Distance.Editex("é", "e"));
+            // ASCII boundary characters adjacent to 'A'-'Z' and 'a'-'z' must not be case-folded.
+            CheckDistance("@`", "[{");
+            CheckSimilarity("@`", "[{");
+            CheckDistance("@", "`");
+            CheckSimilarity("@", "`");
         }
 
         [TestMethod]
@@ -245,10 +263,10 @@ namespace SoftWx.Match.Test {
 
         [TestMethod]
         public void EditexShouldMatchReferenceOnLongStrings() {
-            // Beyond the 64-int starting per-thread buffer, beyond its 4096-int limit (ArrayPool), and uneven lengths.
-            foreach (var (len1, len2) in new[] { (63, 64), (100, 150), (700, 650), (4100, 4096), (5000, 10) }) {
-                string s1 = RandomWords(1, len1, len1 * 2)[0].PadRight(len1, 'b');
-                string s2 = RandomWords(1, len2 + 1, len2 * 2)[0].PadRight(len2, 'p');
+            // Full 64-int starting buffer, growth at 65, 4096-int per-thread limit (ArrayPool at 4097), and uneven lengths.
+            foreach (var (len1, len2) in new[] { (64, 64), (65, 200), (700, 650), (4096, 4096), (4097, 4097), (5000, 10) }) {
+                string s1 = string.Concat(RandomWords(len1, len1))[..len1];
+                string s2 = string.Concat(RandomWords(len2, len2 + 1))[..len2];
                 int expected = EditexReference.Distance(s1, s2);
                 Assert.AreEqual(expected, Distance.Editex(s1, s2), $"lengths {s1.Length}, {s2.Length}");
                 Assert.AreEqual(expected, Distance.Editex(s1, s2, expected), $"lengths {s1.Length}, {s2.Length}");
@@ -267,32 +285,14 @@ namespace SoftWx.Match.Test {
             });
         }
 
-        // Counts each run of the same character (ignoring ASCII case) once, matching EditexReference's similarity denominator.
-        private static int CollapsedLength(string s) {
-            int count = 0;
-            char prev = '\0';
-            for (int i = 0; i < s.Length; i++) {
-                char c = s[i] is >= 'a' and <= 'z' ? (char)(s[i] - 32) : s[i];
-                if (i == 0 || c != prev) {
-                    count++;
-                    prev = c;
-                }
-            }
-            return count;
-        }
-
         // Checks distance overloads against EditexReference across maxDistance = 0..expected + 1.
         private static int AssertAllMaxDistancesMatchReference(Editex editex, string s1, string s2) {
             int expected = EditexReference.Distance(s1, s2);
             string message = $"'{s1}' vs '{s2}'";
-            Assert.AreEqual(expected, Distance.Editex(s1, s2), message);
-            Assert.AreEqual(expected, s1.AsSpan().Editex(s2.AsSpan()), message);
-            Assert.AreEqual(expected, editex.Distance(s1, s2), message);
+            AssertUnboundedDistance(editex, s1, s2, expected, message);
             for (int max = 0; max <= expected + 1; max++) {
                 int bounded = expected <= max ? expected : -1;
-                Assert.AreEqual(bounded, Distance.Editex(s1, s2, max), $"{message}, maxDistance={max}");
-                Assert.AreEqual(bounded, s1.AsSpan().Editex(s2.AsSpan(), max), $"{message}, maxDistance={max}");
-                Assert.AreEqual(bounded, editex.Distance(s1, s2, max), $"{message}, maxDistance={max}");
+                AssertBoundedDistance(editex, s1, s2, max, bounded, message);
             }
             return expected;
         }
@@ -323,7 +323,7 @@ namespace SoftWx.Match.Test {
             Assert.AreEqual(actualSim, Similarity.Editex(s1, s2), 1e-12, message);
             Assert.AreEqual(actualSim, editex.Similarity(s1.AsSpan(), s2.AsSpan()), 1e-12, message);
             AssertSimilarityThresholdMatchesReference(editex, s1, s2, actualSim);
-            int maxCost = 2 * Math.Max(CollapsedLength(s1), CollapsedLength(s2));
+            int maxCost = 2 * Math.Max(EditexReference.Collapsed(s1), EditexReference.Collapsed(s2));
             if (maxCost > 0) {
                 if (expected >= 1) AssertSimilarityThresholdMatchesReference(editex, s1, s2, 1.0 - (expected - 1) / (double)maxCost);
                 if (expected + 1 <= maxCost) AssertSimilarityThresholdMatchesReference(editex, s1, s2, 1.0 - (expected + 1) / (double)maxCost);
@@ -340,7 +340,7 @@ namespace SoftWx.Match.Test {
             foreach (var (p1, p2) in pairs) {
                 foreach (var (s1, s2) in new[] { (p1, p2), (p2, p1) }) {
                     AssertAllMaxDistancesMatchReference(editex, s1, s2);
-                    int maxCost = 2 * Math.Max(CollapsedLength(s1), CollapsedLength(s2));
+                    int maxCost = 2 * Math.Max(EditexReference.Collapsed(s1), EditexReference.Collapsed(s2));
                     for (int k = 0; k <= maxCost; k++) {
                         double min = 1.0 - k / (double)maxCost;
                         AssertSimilarityThresholdMatchesReference(editex, s1, s2, min);
