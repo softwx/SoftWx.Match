@@ -266,6 +266,123 @@ namespace SoftWx.Match.Test {
                 Assert.AreEqual(expected[i], Distance.Editex(words[i], words[(i + 1) % words.Count]));
             });
         }
+
+        // Counts each run of the same character (ignoring ASCII case) once, matching EditexReference's similarity denominator.
+        private static int CollapsedLength(string s) {
+            int count = 0;
+            char prev = '\0';
+            for (int i = 0; i < s.Length; i++) {
+                char c = s[i] is >= 'a' and <= 'z' ? (char)(s[i] - 32) : s[i];
+                if (i == 0 || c != prev) {
+                    count++;
+                    prev = c;
+                }
+            }
+            return count;
+        }
+
+        // Checks distance overloads against EditexReference across maxDistance = 0..expected + 1.
+        private static int AssertAllMaxDistancesMatchReference(Editex editex, string s1, string s2) {
+            int expected = EditexReference.Distance(s1, s2);
+            string message = $"'{s1}' vs '{s2}'";
+            Assert.AreEqual(expected, Distance.Editex(s1, s2), message);
+            Assert.AreEqual(expected, s1.AsSpan().Editex(s2.AsSpan()), message);
+            Assert.AreEqual(expected, editex.Distance(s1, s2), message);
+            for (int max = 0; max <= expected + 1; max++) {
+                int bounded = expected <= max ? expected : -1;
+                Assert.AreEqual(bounded, Distance.Editex(s1, s2, max), $"{message}, maxDistance={max}");
+                Assert.AreEqual(bounded, s1.AsSpan().Editex(s2.AsSpan(), max), $"{message}, maxDistance={max}");
+                Assert.AreEqual(bounded, editex.Distance(s1, s2, max), $"{message}, maxDistance={max}");
+            }
+            return expected;
+        }
+
+        // Checks similarity overloads against EditexReference at threshold and +/- 1e-9 (clamped to [0, 1]),
+        // staying cleanly outside Helpers.ToDistance's 1e-10 rounding guard.
+        private static void AssertSimilarityThresholdMatchesReference(Editex editex, string s1, string s2, double baseThreshold) {
+            const double epsilon = 1e-9;
+            double[] mins = [
+                Math.Clamp(baseThreshold - epsilon, 0.0, 1.0),
+                Math.Clamp(baseThreshold, 0.0, 1.0),
+                Math.Clamp(baseThreshold + epsilon, 0.0, 1.0)
+            ];
+            string message = $"'{s1}' vs '{s2}'";
+            foreach (double min in mins) {
+                double expected = EditexReference.Similarity(s1, s2, min);
+                Assert.AreEqual(expected, Similarity.Editex(s1, s2, min), 1e-12, $"{message}, minSimilarity={min:R}");
+                Assert.AreEqual(expected, editex.Similarity(s1, s2, min), 1e-12, $"{message}, minSimilarity={min:R}");
+                Assert.AreEqual(expected, editex.Similarity(s1.AsSpan(), s2.AsSpan(), min), 1e-12, $"{message}, minSimilarity={min:R}");
+            }
+        }
+
+        // Checks a pair against EditexReference for all maxDistance (0..expected + 1) and boundary minSimilarity thresholds.
+        private static void AssertPairMatchesReferenceExhaustively(Editex editex, string s1, string s2) {
+            int expected = AssertAllMaxDistancesMatchReference(editex, s1, s2);
+            double actualSim = EditexReference.Similarity(s1, s2);
+            string message = $"'{s1}' vs '{s2}'";
+            Assert.AreEqual(actualSim, Similarity.Editex(s1, s2), 1e-12, message);
+            Assert.AreEqual(actualSim, editex.Similarity(s1.AsSpan(), s2.AsSpan()), 1e-12, message);
+            AssertSimilarityThresholdMatchesReference(editex, s1, s2, actualSim);
+            int maxCost = 2 * Math.Max(CollapsedLength(s1), CollapsedLength(s2));
+            if (maxCost > 0) {
+                if (expected >= 1) AssertSimilarityThresholdMatchesReference(editex, s1, s2, 1.0 - (expected - 1) / (double)maxCost);
+                if (expected + 1 <= maxCost) AssertSimilarityThresholdMatchesReference(editex, s1, s2, 1.0 - (expected + 1) / (double)maxCost);
+            }
+        }
+
+        [TestMethod]
+        public void EditexShouldMatchReferenceOnBoundaryAndOverlapCases() {
+            var editex = new Editex();
+            (string s1, string s2)[] pairs = [
+                ("hah", "hh"), ("hahahah", "hhhh"), ("haba", "ha"),
+                ("kss", "cs"), ("cc", "ks"), ("aaba", "aa")
+            ];
+            foreach (var (p1, p2) in pairs) {
+                foreach (var (s1, s2) in new[] { (p1, p2), (p2, p1) }) {
+                    AssertAllMaxDistancesMatchReference(editex, s1, s2);
+                    int maxCost = 2 * Math.Max(CollapsedLength(s1), CollapsedLength(s2));
+                    for (int k = 0; k <= maxCost; k++) {
+                        double min = 1.0 - k / (double)maxCost;
+                        AssertSimilarityThresholdMatchesReference(editex, s1, s2, min);
+                    }
+                }
+            }
+        }
+
+        [TestMethod]
+        public void EditexShouldMatchReferenceOnGroupAndHwAlphabet() {
+            const string alphabet = "ackshwHé";
+            var editex = new Editex();
+
+            // All strings of length 0..2 over the 8-char alphabet (1 + 8 + 64 = 73 strings; 5,329 pairs).
+            var shortStrings = new List<string>(73) { string.Empty };
+            foreach (char c1 in alphabet) {
+                shortStrings.Add(c1.ToString());
+                foreach (char c2 in alphabet) shortStrings.Add(string.Concat(c1, c2));
+            }
+            foreach (string s1 in shortStrings) {
+                foreach (string s2 in shortStrings) {
+                    AssertPairMatchesReferenceExhaustively(editex, s1, s2);
+                }
+            }
+
+            // Fixed-seed sample of 20,000 pairs of lengths 3..5.
+            var rng = new Random(42);
+            for (int n = 0; n < 20_000; n++) {
+                string s1 = RandomAlphabetString(rng, alphabet, rng.Next(3, 6));
+                string s2 = RandomAlphabetString(rng, alphabet, rng.Next(3, 6));
+                AssertPairMatchesReferenceExhaustively(editex, s1, s2);
+            }
+        }
+
+        // Generates a random string of the given length from the specified alphabet.
+        private static string RandomAlphabetString(Random rng, string alphabet, int length) {
+            return string.Create(length, (rng, alphabet), static (span, state) => {
+                for (int i = 0; i < span.Length; i++) {
+                    span[i] = state.alphabet[state.rng.Next(state.alphabet.Length)];
+                }
+            });
+        }
     }
 }
 /*

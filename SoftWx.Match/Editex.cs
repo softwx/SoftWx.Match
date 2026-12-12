@@ -182,7 +182,7 @@ namespace SoftWx.Match {
 
         // The number of characters in a string, counting each run of the same character (with A-Z folded to
         // a-z) once.
-        private static int CollapsedLength(ReadOnlySpan<char> s) {
+        internal static int CollapsedLength(ReadOnlySpan<char> s) {
             int length = 0, previous = -1;
             foreach (char c in s) {
                 int folded = (uint)((c | 0x20) - 'a') < 26 ? c | 0x20 : c;
@@ -193,7 +193,7 @@ namespace SoftWx.Match {
         }
 
         // Shared by the instance and static methods. Unbounded callers omit maxDistance (int.MaxValue).
-        // Puts the shorter span in s2, so the DP row (one cell per character of s2, plus one) is as short as
+        // Puts the shorter span in s2, so the DP row (one cell per character of s2) is as short as
         // possible; Editex is symmetric, so the order does not change the result.
         internal static int DistanceStatic(ReadOnlySpan<char> s1, ReadOnlySpan<char> s2, int maxDistance = int.MaxValue) {
             if (maxDistance < 0) maxDistance = 0;
@@ -203,7 +203,7 @@ namespace SoftWx.Match {
                 s1 = s2;
                 s2 = t;
             }
-            int rowLength = s2.Length + 1;
+            int rowLength = s2.Length;
             if (rowLength <= ThreadCacheMaxLength) {
                 int[]? costs = tlsCosts;
                 int[]? packed = tlsPacked;
@@ -241,45 +241,47 @@ namespace SoftWx.Match {
         // d(s[0], s[1]) undefined; here the character before the first one matches nothing, so the first
         // character costs 2 to insert or delete, as in other implementations. Costs are never negative, so the
         // smallest value in a row never decreases from one row to the next: once it exceeds maxDistance, so
-        // will the result. costs holds the row (length s2.Length + 1); packed holds s2's packed characters,
-        // with each one's insertion cost in the bits above its group bits.
+        // will the result. costs holds the row without column 0 (one cell per character of s2); packed holds
+        // s2's packed characters, with each one's insertion cost in the bits above its group bits.
         private static int Distance(ReadOnlySpan<char> s1, ReadOnlySpan<char> s2, int maxDistance, Span<int> costs, Span<int> packed) {
             int len2 = s2.Length;
-            costs = costs.Slice(0, len2 + 1);
+            costs = costs.Slice(0, len2);
             packed = packed.Slice(0, len2);
             int previous = -1; // matches nothing, so the first insertion costs 2
             int cost = 0;
-            costs[0] = 0;
             for (int j = 0; j < len2; j++) {
                 int c2 = Pack(s2[j]);
                 int insertCost = previous < 0 ? 2 : InsertDeleteCost(previous, c2);
                 packed[j] = (insertCost << 26) | c2;
-                costs[j + 1] = cost += insertCost;
+                costs[j] = cost += insertCost;
                 previous = c2;
             }
             const int CharAndGroups = (1 << 26) - 1;
             previous = -1;
+            // firstCost is column 0 of the current row (the cost of deleting s1's prefix). left ends as the last
+            // cell of the final row, or as firstCost when s2 is empty.
+            int firstCost = 0;
+            int left = 0;
             for (int i = 0; i < s1.Length; i++) {
                 int c1 = Pack(s1[i]);
                 int deleteCost = previous < 0 ? 2 : InsertDeleteCost(previous, c1);
                 previous = c1;
-                int diagonal = costs[0];
-                int left = costs[0] = diagonal + deleteCost;
+                int diagonal = firstCost;
+                left = firstCost += deleteCost;
                 int rowMin = left;
                 for (int j = 0; j < packed.Length; j++) {
                     int p2 = packed[j];
-                    int above = costs[j + 1];
+                    int above = costs[j];
                     cost = diagonal + ReplaceCost(c1, p2 & CharAndGroups);
                     if (above + deleteCost < cost) cost = above + deleteCost;
                     if (left + (p2 >> 26) < cost) cost = left + (p2 >> 26);
-                    costs[j + 1] = left = cost;
+                    costs[j] = left = cost;
                     if (cost < rowMin) rowMin = cost;
                     diagonal = above;
                 }
                 if (rowMin > maxDistance) return -1;
             }
-            int distance = costs[len2];
-            return distance <= maxDistance ? distance : -1;
+            return left <= maxDistance ? left : -1;
         }
     }
 
@@ -334,8 +336,15 @@ namespace SoftWx.Match {
         /// <inheritdoc cref="Match.Editex.Similarity(ReadOnlySpan{char}, ReadOnlySpan{char}, double)"/>
         public static double Editex(ReadOnlySpan<char> string1, ReadOnlySpan<char> string2, double minSimilarity) {
             Helpers.ValidateMinSimilarity(minSimilarity);
-            int maxCost = Match.Editex.MaxCost(string1, string2);
-            return Match.Editex.DistanceStatic(string1, string2, minSimilarity.ToDistance(maxCost))
+            int col1 = Match.Editex.CollapsedLength(string1);
+            int col2 = Match.Editex.CollapsedLength(string2);
+            int maxCost = 2 * Math.Max(col1, col2);
+            int maxDistance = minSimilarity.ToDistance(maxCost);
+            // At most string2.Length characters of string1 can be matched or replaced, so at least
+            // col1 - string2.Length runs of string1 are deleted entirely. Deleting the first character of a run
+            // costs at least 1 (even after an h or w), so the distance is at least that; likewise for string2.
+            if (col1 - string2.Length > maxDistance || col2 - string1.Length > maxDistance) return -1;
+            return Match.Editex.DistanceStatic(string1, string2, maxDistance)
                 .ToSimilarity(maxCost);
         }
     }
