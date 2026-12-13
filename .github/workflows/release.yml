@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - 'v*'
+  # Manual run from the Actions tab: builds and packages the tools for a trial download, publishing nothing.
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -73,6 +75,8 @@ jobs:
           if-no-files-found: error
 
   release:
+    # Only a pushed version tag publishes to NuGet and GitHub Releases; a manual run stops after the tools job.
+    if: github.event_name == 'push'
     needs: tools
     runs-on: ubuntu-latest
     environment: publish
