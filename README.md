@@ -417,11 +417,86 @@ No .NET install is needed.
 - Linux: [SoftWx.Match.Tools-linux-x64.tar.gz](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-linux-x64.tar.gz)
   (unpack with `tar -xzf SoftWx.Match.Tools-linux-x64.tar.gz`)
 
+## Name Groups
+
+`SimplifiedWord` puts many spellings of a name in one bucket, but not all of them, and it can't know that Bill is William. Name groups link those buckets. [`Data/namegroups.csv`](https://github.com/softwx/SoftWx.Match/blob/master/Data/namegroups.csv) is a starter set, also included in the [companion tools](#companion-tools) download. It is meant as source data rather than a production file: a serious application would normally load it into its own database and maintain it there. The source of the Simplified Name Grouper is a good starting point for an editor that works with your database instead of a CSV file.
+
+Each row links a group's main key to one member:
+
+| Column | Meaning |
+|---|---|
+| `main`, `simplified` | The `SimplifiedWord` keys of the group's main name and of the member |
+| `strength` | How well the two match, above 0 and up to 1 |
+| `reason` | Spelling, Nickname, Cultural (a form from another language) or Abbreviation |
+| `main_example`, `example` | A common name word for each key |
+| `note` | Optional comment |
+| `reviewed` | The date a person last reviewed the row, or empty if no one has |
+
+### Using the groups in your code
+
+A main key and its member match at the member's strength. Two members of the same group match at the product of their strengths. Don't follow links from one group into another, because unrelated names soon end up connected. If two keys are linked in more than one way, use the strongest.
+
+```csharp
+using System.Globalization;
+using SoftWx.Match;
+
+// Every group each key belongs to, with its strength there. A main key is in its own group at 1.
+var groups = new Dictionary<string, Dictionary<string, double>>();
+foreach (string line in File.ReadLines("namegroups.csv").Skip(1)) {
+    string[] f = line.Split(',');   // the first three columns never contain commas or quotes
+    Add(f[0], f[0], 1);
+    Add(f[1], f[0], double.Parse(f[2], CultureInfo.InvariantCulture));
+}
+
+double score = GroupScore("william", "bill");       // 0.95
+score = GroupScore("bill", "guillermo");            // 0.8075 (0.95 × 0.85)
+score = GroupScore("william", "robert");            // 0
+
+void Add(string key, string main, double strength) {
+    if (!groups.TryGetValue(key, out var mains)) groups[key] = mains = [];
+    mains[main] = strength;
+}
+
+// Scores two words already prepared with NormalizeString and StandardizeName.
+double GroupScore(string word1, string word2) {
+    string key1 = word1.SimplifiedWord()!, key2 = word2.SimplifiedWord()!;
+    if (key1 == key2) return key1.Length > 0 ? 1 : 0;   // two missing names are not a match
+    if (!groups.TryGetValue(key1, out var mains1) || !groups.TryGetValue(key2, out var mains2)) return 0;
+    return mains1.Keys.Intersect(mains2.Keys).Select(m => mains1[m] * mains2[m]).DefaultIfEmpty(0).Max();
+}
+```
+
+These are the links' raw scores. The Visualizer shows lower ones because it subtracts a confidence penalty for each method, and more for short keys: william and bill score 0.85 there (0.95 − 0.05 for a name group − 0.05 for the 3-letter key `bil`). If you combine group scores with other methods, you will probably want similar penalties.
+
+The same key, main and strength rows work as a database table, joined to itself on the main key. The keys depend on the `SimplifiedWord` rules, so use the `namegroups.csv` from the same release as your version of the library.
+
+### Adding and reviewing groups
+
+You can add links one at a time in the Simplified Name Grouper, or have an AI agent or your own algorithm propose them in bulk for a person to check:
+
+1. The agent or algorithm writes its candidates to `namegroups.new.csv`, beside `namegroups.csv`. See [Proposing new mappings](https://github.com/softwx/SoftWx.Match/blob/master/tools/README.md#proposing-new-mappings) for the format.
+2. The Grouper adds them to `namegroups.csv` with `reviewed` empty. If a candidate would change an existing link, it asks first.
+3. **View > Review List** lists the links not yet reviewed. For each one, accept it with **Reviewed** (Ctrl+Enter), adjust it and save, or delete it. The Grouper records the date and moves to the next, so a long list goes quickly.
+
+The Visualizer uses all the links, reviewed or not, so you can see the effect of a candidate before approving it. When you load the file into your own system, you can use `reviewed` to take only the links a person has approved.
+
+### Finding gaps in your own data
+
+The groups most worth adding are those for the names your data contains most often:
+
+1. Build a word counts file from your names with [`WordCountsBuilder`](https://github.com/softwx/SoftWx.Match/blob/master/tools/README.md#building-a-word-counts-file) (run from the source code). It lists the most common words first. Open it in both apps with **File > Open Word Counts**.
+2. Working down from the top, type each word in the Word Match Visualizer. Look for variants and nicknames you know that are missing from the list or score low, and for ones found only by a method such as Damerau-Levenshtein rather than by simplified name or name group.
+3. Add the missing links in the Grouper, then choose **File > Reload** in the Visualizer to see the effect.
+
+Pairs of records you already know are the same person are another good source: look for name words that differ between the two and aren't linked yet.
+
 ## Background
 
-Years ago, I developed a complete person-matching algorithm for lookup and record linkage in a large system. It stored each person's name in two fields, givenNames and familyNames, each of which could hold multiple name words. I found that normalizing and standardizing names made name matching much more successful. The matching itself used a combination of simplified names (an improved version of that function is included here as `SimplifiedWord`), Damerau-Levenshtein distance, ordered bigrams, and a more traditional phonetic algorithm (not Soundex). Simplified names were also paired with a weighted grouping mechanism that connected buckets: spelling variants of the same canonical name that were spread across more than one bucket, nicknames, and non-English names translated to English (Guillermo → William). For instance, this grouping made it easy to link all variants of Bill (bill, bil, billy, etc.) to all variants of William, which worked much better than a simple nickname lookup table. This focus on name variants was needed because it seems common for people to give their children extremely creative spellings of common given names. For example, our database held over 100 legal name spellings of Jacqueline, and many of them did not match well at all using distance functions like Damerau-Levenshtein or phonetic algorithms like Double Metaphone.
+Years ago, I developed a complete person-matching algorithm for lookup and record linkage in a large system. It stored each person's name in two fields, givenNames and familyNames, each of which could hold multiple name words. I found that normalizing and standardizing names made name matching much more successful. The matching itself used a combination of simplified names (an improved version of that function is included here as `SimplifiedWord`), Damerau-Levenshtein distance, sorted bigrams, and a more traditional phonetic algorithm (not Soundex). Simplified names were also paired with a weighted grouping mechanism that connected buckets: spelling variants of the same canonical name that were spread across more than one bucket, nicknames, non-English names translated to English (Guillermo → William), and name abbreviations. This grouping made it easy to link variant spellings of a nickname to the variant spellings of the canonical name. This worked much better than a simple nickname lookup table, which typically only considers the most common spelling. This focus on name variants was needed because it seems common for people to be given extremely creative spellings of common given names. For example, our database held over 100 legal name spellings of Jacqueline, and many of them did not match well at all using distance functions like Damerau-Levenshtein or phonetic algorithms like Double Metaphone.
 
-This library includes the normalization, standardization, and word simplification transforms, Damerau-Levenshtein distance, and bigram similarity (the `sortPairs` option of `BigramDice` ignores letter order within each bigram, as that system did), and Double Metaphone. The bucket grouping mechanism (including nickname and translated-name linking) is not in the library itself, but the [companion tools](#companion-tools) include a growing set of name groups (`Data/namegroups.csv`), the Simplified Name Grouper for editing them, and the Word Match Visualizer, which shows how groups and the library's methods score name words. I may add grouping to the library in the future.
+This library includes the normalization, standardization, and word simplification transforms, Damerau-Levenshtein distance, bigram similarity (the `sortPairs` option of `BigramDice` ignores letter order within each bigram, as that system did), and Double Metaphone.
+
+Name grouping is supported by a data file and the [companion tools](#companion-tools) rather than by the NuGet package. `Data/namegroups.csv` is a starter set of groups covering spelling variants, nicknames, names translated from other languages, and abbreviations. Use it as is, or extend it with the Simplified Name Grouper to suit your own names. See [Name Groups](#name-groups) for how to use it in your own code.
 
 ## Release Notes
 

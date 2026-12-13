@@ -4,7 +4,7 @@ on:
   push:
     tags:
       - 'v*'
-  # Manual run from the Actions tab: builds and packages the tools for a trial download, publishing nothing.
+  # Manual run from the Actions tab: builds, tests and packages the tools for a trial download, publishing nothing.
   workflow_dispatch:
 
 # The release job adds the write permissions it needs.
