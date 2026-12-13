@@ -54,6 +54,16 @@ and then by word.
 dotnet run --project WordCountsBuilder -c Release -- <path to>/NCgivenFamily.csv ../Data/NCnamewordcounts.csv
 ```
 
+### Data sources
+
+Both word counts files hold only totals for each separate word, not anyone's full name or record.
+
+- `NCnamewordcounts.csv`: the names in the North Carolina State Board of Elections'
+  [voter registration data](https://www.ncsbe.gov/results-data/voter-registration-data), which it
+  makes publicly available.
+- `USCENSUSnamewordcounts.csv`: the US Census Bureau's
+  [first and last names from the 2020 Census](https://www.census.gov/topics/population/genealogy/data/2020_names.html).
+
 ### Publishing (Windows and Linux)
 
 Each publish profile makes one self-contained file that needs no .NET install:
@@ -71,7 +81,8 @@ The apps publish to the same folder. No data is copied into it: like a debug bui
 finds the `Data` folder above it (see **Files** below). `transform` reads no data; it is trimmed to
 keep its file small.
 
-Each GitHub Release already does this for you: `SoftWx.Match.Tools-win-x64.zip` and `SoftWx.Match.Tools-linux-x64.tar.gz` hold the three apps, the `Data` folder and a `NameTools.defaults.json` (built by the `tools` job in `.github/workflows/release.yml`).
+Each GitHub Release already does this for you: `SoftWx.Match.Tools-win-x64.zip` and `SoftWx.Match.Tools-linux-x64.tar.gz` hold the three apps, the `Data` folder and a `NameTools.defaults.json` (built by the `tools` job in `.github/workflows/release.yml`). There `Data` is beside the apps, so
+where this page says `../Data/`, look for `Data/` in the folder you extracted.
 
 To give the apps to someone yourself, put the published app files and a `Data` folder side by side in one
 folder they can write to (the Grouper saves `namegroups.csv` there). The `Data` folder holds
@@ -229,16 +240,19 @@ a method can score at most 1 − its penalty, and its scores keep the same spaci
 wins; a tie between methods goes to the one listed first below, and a tie between words goes to the
 more popular word. The list, the detail panel and the penalties editor all use this order.
 
+The penalties below are the built-in defaults, which the **Defaults** button restores. The
+`matchadjustments.csv` that comes with the apps has the same values until you save your own.
+
 | Method | Raw score | Default penalty |
 |---|---|---|
 | Simplified name | 1.0 when both words have the same simplified key | 0.04 |
 | Name group | From the groupings file (not chained further): one key heads a group and the other is a member: the member's strength. Both keys are members of the same group: the product of their strengths. | 0.05 |
-| Bigram | `Similarity.BigramDice`: 2 × shared adjacent pairs / total pairs | 0.15 |
-| Sorted bigram | `new BigramDice(sortPairs: true)`: as Bigram, but each pair's letters are sorted (so `th` matches `ht`) and the first letter counts as a pair of its own | 0.15 |
-| Jaro-Winkler | `Similarity.JaroWinkler`: matching letters within a window, transpositions, and a boost for a common prefix of up to 4 letters | 0.30 |
-| Damerau | `Similarity.DamerauOSA`: 1 − edits / longer length | 0.20 |
-| Editex | `Similarity.Editex` (Zobel & Dart): 1 − cost / (2 × longer length), counting a run of the same letter once in each length (`llamma` counts as 4). Swapping letters in the same sound group (such as `c k q`, `m n`, `d t`) costs 1, other swaps, insertions and deletions cost 2, and a doubled letter is free, so `allan` and `alan` score 1.0 | 0.15 |
-| Double Metaphone | `DoubleMetaphone.Match` on codes of up to 6 characters: 1.0 if the primary codes are equal (strong), 0.9 if one word's primary equals the other's alternate (normal), 0.8 if only the alternates are equal (minimal) | 0.10 |
+| Bigram | `Similarity.BigramDice`: 2 × shared adjacent pairs / total pairs | 0.12 |
+| Sorted bigram | `new BigramDice(sortPairs: true)`: as Bigram, but each pair's letters are sorted (so `th` matches `ht`) and the first letter counts as a pair of its own | 0.12 |
+| Jaro-Winkler | `Similarity.JaroWinkler`: matching letters within a window, transpositions, and a boost for a common prefix of up to 4 letters | 0.22 |
+| Damerau | `Similarity.DamerauOSA`: 1 − edits / longer length | 0.15 |
+| Editex | `Similarity.Editex` (Zobel & Dart): 1 − cost / (2 × longer length), counting a run of the same letter once in each length (`llamma` counts as 4). Swapping letters in the same sound group (such as `c k q`, `m n`, `d t`) costs 1, other swaps cost 2. Inserting or deleting a letter costs 0 if it repeats the letter before it (so `allan` and `alan` score 1.0), 1 if it is in the same sound group as that letter or follows h or w, and 2 otherwise | 0.15 |
+| Double Metaphone | `DoubleMetaphone.Match` on codes of up to 6 characters: 1.0 if the primary codes are equal (strong), 0.9 if one word's primary equals the other's alternate (normal), 0.8 if only the alternates are equal (minimal) | 0.25 |
 
 **Short-key penalties.** Buckets with short simplified keys hold together less well: nearly every
 1-letter key is an initial, a suffix (I, II, III) or junk, and 2-letter buckets often hold names that

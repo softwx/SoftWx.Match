@@ -104,8 +104,8 @@ namespace SoftWx.Match {
         }
 
         /// <summary>Finds the groupings copy the apps work on: <c>Data/namegroups.csv</c> in the nearest
-        /// folder at or above the app's folder. When run from a build folder, this is the Tools Data
-        /// folder.</summary>
+        /// folder at or above the app's folder. When run from a build folder, this is the
+        /// repository's <c>Data</c> folder.</summary>
         /// <returns>The file path, or <see langword="null"/> if there is no such file.</returns>
         public static string? FindDefaultGroupingsPath() => DataFolder.Find(GroupingsFile.DefaultFileName);
     }

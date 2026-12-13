@@ -58,12 +58,12 @@ namespace SoftWx.Match {
             var adjustments = new MatchAdjustments();
             Assert.AreEqual(0.04, adjustments[MatchMethod.SimplifiedName]);
             Assert.AreEqual(0.05, adjustments[MatchMethod.NameGroup]);
-            Assert.AreEqual(0.15, adjustments[MatchMethod.Bigram]);
-            Assert.AreEqual(0.20, adjustments[MatchMethod.Damerau]);
-            Assert.AreEqual(0.10, adjustments[MatchMethod.DoubleMetaphone]);
-            Assert.AreEqual(0.15, adjustments[MatchMethod.SortedBigram]);
+            Assert.AreEqual(0.12, adjustments[MatchMethod.Bigram]);
+            Assert.AreEqual(0.15, adjustments[MatchMethod.Damerau]);
+            Assert.AreEqual(0.25, adjustments[MatchMethod.DoubleMetaphone]);
+            Assert.AreEqual(0.12, adjustments[MatchMethod.SortedBigram]);
             Assert.AreEqual(0.15, adjustments[MatchMethod.Editex]);
-            Assert.AreEqual(0.30, adjustments[MatchMethod.JaroWinkler]);
+            Assert.AreEqual(0.22, adjustments[MatchMethod.JaroWinkler]);
             CollectionAssert.AreEqual(new[] { MatchMethod.SimplifiedName, MatchMethod.NameGroup, MatchMethod.Bigram,
                 MatchMethod.SortedBigram, MatchMethod.JaroWinkler, MatchMethod.Damerau, MatchMethod.Editex,
                 MatchMethod.DoubleMetaphone },
@@ -79,7 +79,7 @@ namespace SoftWx.Match {
                 Assert.AreEqual("method,penalty", File.ReadLines(path).First().TrimStart('\uFEFF'));
                 var loaded = MatchAdjustments.Load(path);
                 Assert.AreEqual(0.7, loaded[MatchMethod.Bigram]);
-                Assert.AreEqual(0.2, loaded[MatchMethod.Damerau]);
+                Assert.AreEqual(0.15, loaded[MatchMethod.Damerau]);
                 Assert.IsFalse(loaded.ConvertedFromMultipliers);
 
                 adjustments[MatchMethod.Bigram] = 0.25;
@@ -282,7 +282,7 @@ namespace SoftWx.Match {
             Assert.AreEqual("wilaim: ALM, alternate FLM; bill: PL. No codes are equal. Codes are up to 6 long.", phonetic.Explanation);
             var jaro = detail.Methods.Single(m => m.Method == MatchMethod.JaroWinkler);
             Assert.AreEqual(Similarity.JaroWinkler("wilaim", "bill"), jaro.Raw, 1e-9);
-            Assert.AreEqual(0.30, jaro.Penalty);
+            Assert.AreEqual(0.22, jaro.Penalty);
         }
 
         [TestMethod]
@@ -291,7 +291,7 @@ namespace SoftWx.Match {
             var schmidt = Counts.Value.Words.First(w => w.Word == "schmidt");
             var normal = matcher.Explain("smith", schmidt).Methods.Single(m => m.Method == MatchMethod.DoubleMetaphone);
             Assert.AreEqual(0.9, normal.Raw);
-            Assert.AreEqual(0.10, normal.Penalty);
+            Assert.AreEqual(0.25, normal.Penalty);
             Assert.AreEqual("smith: SM0, alternate XMT; schmidt: XMT, alternate SMT. A primary code equals the other's alternate: normal = 0.9. Codes are up to 6 long.",
                 normal.Explanation);
             var kathryn = Counts.Value.Words.First(w => w.Word == "kathryn");
@@ -454,10 +454,10 @@ namespace SoftWx.Match {
             string path = Path.GetTempFileName();
             try {
                 File.WriteAllText(path, "method,penalty\r\nBigram,0.1\r\n");
-                Assert.AreEqual(0.15, MatchAdjustments.Load(path)[MatchMethod.SortedBigram]);
+                Assert.AreEqual(0.12, MatchAdjustments.Load(path)[MatchMethod.SortedBigram]);
                 File.WriteAllText(path, "method,penalty\r\nSortedBigram,0.2\r\n");
                 Assert.AreEqual(0.2, MatchAdjustments.Load(path)[MatchMethod.SortedBigram]);
-                Assert.AreEqual(0.15, MatchAdjustments.Load(path)[MatchMethod.Bigram]);
+                Assert.AreEqual(0.12, MatchAdjustments.Load(path)[MatchMethod.Bigram]);
             } finally {
                 File.Delete(path);
             }

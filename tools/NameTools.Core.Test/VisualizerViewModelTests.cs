@@ -135,7 +135,7 @@ namespace SoftWx.Match {
         [TestMethod]
         public async Task SelectingAMatchShowsEveryMethod() {
             using var vm = await CreateAsync();
-            // Over 100 words tie mike's 0.90 (strong Double Metaphone matches, more popular), so list more.
+            // List enough results to include mike, however many words score as well or better.
             vm.MaxResultsText = "1000";
             await vm.SearchCompletion;
             vm.SelectedResult = vm.Results.First(r => r.Word == "mike");
@@ -212,7 +212,7 @@ namespace SoftWx.Match {
             Assert.IsFalse(bigram.IsValid);
             Assert.IsFalse(vm.SaveAdjustmentsCommand.CanExecute(null));
             await vm.RevertAdjustmentsCommand.ExecuteAsync();
-            Assert.AreEqual("0.15", bigram.Text);
+            Assert.AreEqual("0.12", bigram.Text);
             Assert.IsFalse(vm.HasUnsavedAdjustments);
         }
 

@@ -171,6 +171,7 @@ namespace SoftWx.Match {
                 PrimaryLength = AlternateLength = 0;
             }
 
+            // Encodes the whole word, stopping early once both codes are full.
             public void Run() {
                 if (word.IsEmpty) return;
                 int i = 0;
@@ -268,6 +269,7 @@ namespace SoftWx.Match {
                 }
             }
 
+            // C: K by default, S before E, I or Y, and X (sh) in Italian forms. CH is left to EncodeCH.
             private int EncodeC(int i) {
                 // Germanic: Bacher, Macher, but not Bachi or Bache
                 if (i > 1 && !IsVowel(i - 2) && At(i - 1, "ACH")
@@ -319,6 +321,7 @@ namespace SoftWx.Match {
                 return i + 1;
             }
 
+            // CH: K in Greek and Germanic words, otherwise X (ch), usually with K as the other code.
             private int EncodeCH(int i) {
                 if (i > 0 && At(i, "CHAE")) {   // Michael
                     Add('K', 'X');
@@ -344,6 +347,7 @@ namespace SoftWx.Match {
                 return i + 2;
             }
 
+            // D: T, or J for a soft DG (edge).
             private int EncodeD(int i) {
                 if (At(i, "DG")) {
                     if (In(i + 2, "IEY")) {   // edge
@@ -357,6 +361,7 @@ namespace SoftWx.Match {
                 return AtAny(i, "DT|DD") ? i + 2 : i + 1;
             }
 
+            // G: K by default, J where it may be soft, and the GN and Italian GLI forms. GH is left to EncodeGH.
             private int EncodeG(int i) {
                 if (CharAt(i + 1) == 'H') return EncodeGH(i);
                 if (CharAt(i + 1) == 'N') {
@@ -392,6 +397,7 @@ namespace SoftWx.Match {
                 return CharAt(i + 1) == 'G' ? i + 2 : i + 1;
             }
 
+            // GH: K, F (laugh), J (Ghislane), or silent (Hugh), depending on the letters before it.
             private int EncodeGH(int i) {
                 if (i > 0 && !IsVowel(i - 1)) {
                     Add('K');
@@ -407,6 +413,7 @@ namespace SoftWx.Match {
                 return i + 2;
             }
 
+            // J: J, with A as the alternate at the start of a word, and H as the alternate or only code in Spanish names.
             private int EncodeJ(int i) {
                 // Obviously Spanish: Jose, San Jacinto
                 if (At(i, "JOSE") || At(0, "SAN ")) {
@@ -421,6 +428,7 @@ namespace SoftWx.Match {
                 return CharAt(i + 1) == 'J' ? i + 2 : i + 1;
             }
 
+            // L: L, except that a Spanish LL (Cabrillo) is silent in the alternate code.
             private int EncodeL(int i) {
                 if (CharAt(i + 1) != 'L') {
                     Add('L');
@@ -436,6 +444,8 @@ namespace SoftWx.Match {
                 return i + 2;
             }
 
+            // S: S, X (sh) for SH, and silent or double-coded in some French, Italian and Germanic forms. SC is left to
+            // EncodeSC.
             private int EncodeS(int i) {
                 if (AtAny(i - 1, "ISL|YSL")) return i + 1;   // island, isle, Carlisle, Carlysle
                 if (i == 0 && At(0, "SUGAR")) {
@@ -463,6 +473,7 @@ namespace SoftWx.Match {
                 return In(i + 1, "SZ") ? i + 2 : i + 1;
             }
 
+            // SC: S before E, I or Y, otherwise SK; SCH is X (sh), or SK in Dutch words (school).
             private int EncodeSC(int i) {
                 if (CharAt(i + 2) == 'H') {   // Schlesinger's rule
                     if (AtAny(i + 3, "OO|ER|EN|UY|ED|EM")) {   // Dutch: school, schooner
@@ -481,6 +492,7 @@ namespace SoftWx.Match {
                 return i + 3;
             }
 
+            // T: T, X for TIA, TCH and TION, and 0 (th) for TH except in Germanic words and names like Thomas.
             private int EncodeT(int i) {
                 if (At(i, "TION") || AtAny(i, "TIA|TCH")) {
                     Add('X');
@@ -496,6 +508,7 @@ namespace SoftWx.Match {
                 return In(i + 1, "TD") ? i + 2 : i + 1;
             }
 
+            // W: silent except at the start of a word, in WR, and in Slavic and Germanic endings.
             private int EncodeW(int i) {
                 if (At(i, "WR")) {
                     Add('R');
@@ -515,6 +528,7 @@ namespace SoftWx.Match {
                 return i + 1;
             }
 
+            // Z: S, with TS as an alternate in Italian and Slavic forms, or J for the pinyin ZH.
             private int EncodeZ(int i) {
                 if (CharAt(i + 1) == 'H') {   // Chinese pinyin: Zhao
                     Add('J');
