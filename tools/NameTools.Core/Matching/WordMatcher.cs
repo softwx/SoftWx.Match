@@ -158,7 +158,8 @@ namespace SoftWx.Match {
                 // needs to beat the floor (the best so far and the list's cutoff), so its raw score must
                 // beat floor + penalty, which lets it stop early. A method whose best possible score
                 // (1 − penalty) cannot beat the floor is skipped; the floor is never below 0, so that
-                // includes a penalty of 1.
+                // includes a penalty of 1. That check also means floor + penalty can never round to more than 1,
+                // which the similarity methods would reject.
                 double Floor() => Math.Max(Math.Max(cutoff, score), phonetic);
                 double floor = Floor();
                 if (1 - penBigram > floor) {

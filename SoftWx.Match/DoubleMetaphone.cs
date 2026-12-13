@@ -508,7 +508,8 @@ namespace SoftWx.Match {
                 return In(i + 1, "TD") ? i + 2 : i + 1;
             }
 
-            // W: silent except at the start of a word, in WR, and in Slavic and Germanic endings.
+            // W: usually silent. R for WR, a vowel code at the start of a word, an F alternate after a final vowel and
+            // in -EWSKI, -OWSKI and SCH words, and TS or FX for -WICZ and -WITZ.
             private int EncodeW(int i) {
                 if (At(i, "WR")) {
                     Add('R');

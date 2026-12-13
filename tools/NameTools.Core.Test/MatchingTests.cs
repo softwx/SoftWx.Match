@@ -71,6 +71,20 @@ namespace SoftWx.Match {
         }
 
         [TestMethod]
+        public void ShippedPenaltiesFileMatchesTheDefaults() {
+            string? path = DataFolder.Find(MatchAdjustments.DefaultFileName);
+            Assert.IsNotNull(path, "Data/matchadjustments.csv was not found.");
+            const string Fix = "differs between Data/matchadjustments.csv and the defaults. Update MatchAdjustments and the table in tools/README.md to match the file, or restore the file.";
+            var shipped = MatchAdjustments.Load(path);
+            foreach (var method in MatchAdjustments.Methods) {
+                Assert.AreEqual(MatchAdjustments.Default(method), shipped[method], $"{method} {Fix}");
+            }
+            for (int length = 1; length <= MatchAdjustments.MaxShortKeyLength; length++) {
+                Assert.AreEqual(MatchAdjustments.DefaultShortKey(length), shipped.ShortKey(length), $"ShortKey{length} {Fix}");
+            }
+        }
+
+        [TestMethod]
         public void SaveThenLoadRoundTrips() {
             string path = Path.GetTempFileName();
             try {
