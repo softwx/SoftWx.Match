@@ -25,8 +25,7 @@ namespace SoftWx.Match {
     /// a file of person names, one person per row.</summary>
     /// <remarks>
     /// <para>Each name is normalized with <see cref="Transform.NormalizeString(string?, DigitHandling)"/>,
-    /// standardized with <see cref="Transform.StandardizeName(string?, bool)"/> (family names with
-    /// <c>isFamilyName: true</c>, which joins particles such as <c>de la cruz</c>), then split on spaces.</para>
+    /// standardized with <see cref="Transform.StandardizeName(string?)"/>, then split on spaces.</para>
     /// <para>A word counts once per person per field, so <c>JAMES JAMES</c> adds one to james's given
     /// count. The "no middle name" placeholders NMN and NMI are skipped. Suffixes such as JR and III are
     /// kept as words.</para>
@@ -130,7 +129,7 @@ namespace SoftWx.Match {
         // Counts a field's words, each once; returns how many distinct words it had.
         private int AddField(string? text, bool family) {
             if (string.IsNullOrWhiteSpace(text)) return 0;
-            string standardized = Transform.NormalizeString(text).StandardizeName(isFamilyName: family);
+            string standardized = Transform.NormalizeString(text).StandardizeName();
             _seen.Clear();
             foreach (string word in standardized.Split(' ', StringSplitOptions.RemoveEmptyEntries)) {
                 if (Placeholders.Contains(word)) {

@@ -30,14 +30,14 @@ namespace SoftWx.Match {
                    transform                    (one line at a time from the keyboard or a pipe)
 
               -g, --given NAME   Given names (first and middle names).
-              -f, --family NAME  Family names. Standardizing joins particles such as "de la cruz".
+              -f, --family NAME  Family names.
               -h, --help         Show this text.
 
             Each name, full, given or family, is transformed on its own, in the order given, and shown
             in four lines: the name as given (full name=, given= or family=), its normalized and
-            standardized forms, and the SimplifiedWord key of each word (simplifiedWords=). A full
-            name is standardized with the given-name rules, so give the family names with -f when
-            particles matter. Quote a name that has spaces: each argument is one name.
+            standardized forms, and the SimplifiedWord key of each word (simplifiedWords=). -g and -f
+            only label the output; all names are standardized the same way. Quote a name that has
+            spaces: each argument is one name.
             A line read from the keyboard or a pipe is one full name, unless it has options or quotes:
             then it takes the same arguments as the command line. Type exit to stop.
             """;

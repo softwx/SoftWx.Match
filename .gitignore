@@ -215,8 +215,9 @@ GeneratedArtifacts/
 _Pvt_Extensions/
 ModelManifest.xml
 
-# Full name regression data (kept out of the repo; see SoftWx.Match.Test/NameData/README.md)
+# Full name regression data and backup expected files (kept out of the repo; see SoftWx.Match.Test/NameData/README.md)
 SoftWx.Match.Test/FullNameData/
+SoftWx.Match.Test/NameData/*.bak
 
 # Saved Transform outputs for TransformOutputHashTest change reports (a regenerable cache)
 SoftWx.Match.Test/TransformOutputs/

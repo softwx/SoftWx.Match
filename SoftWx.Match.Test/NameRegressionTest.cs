@@ -65,13 +65,13 @@ namespace SoftWx.Match.Test {
         private static void Run(string folder, string label) {
             bool accept = Environment.GetEnvironmentVariable(AcceptVariable) == "1";
             var report = new Report();
-            foreach (var (nameFile, wordFile, isFamilyName) in new[] {
-                ("givennames", "givenwords", false), ("familynames", "familywords", true) }) {
+            foreach (var (nameFile, wordFile) in new[] {
+                ("givennames", "givenwords"), ("familynames", "familywords") }) {
                 Dictionary<string, Usage> names = ReadNames(Path.Combine(folder, nameFile + ".txt"), report);
                 var standardized = new Dictionary<string, string>(StringComparer.Ordinal);
                 var words = new Dictionary<string, Usage>(StringComparer.Ordinal);
                 foreach (var (name, usage) in names) {
-                    string result = Standardize(name, isFamilyName, report);
+                    string result = Standardize(name, report);
                     standardized[name] = result;
                     foreach (string word in result.Split(' ', StringSplitOptions.RemoveEmptyEntries).Distinct()) {
                         words.TryGetValue(word, out Usage u);
@@ -98,15 +98,14 @@ namespace SoftWx.Match.Test {
             }
         }
 
-        private static string Standardize(string name, bool isFamilyName, Report report) {
+        private static string Standardize(string name, Report report) {
             string normalized = name.NormalizeString(DigitHandling.CommonTypos)!;
-            string result = normalized.StandardizeName(isFamilyName)!;
+            string result = normalized.StandardizeName()!;
             CheckSpan(report, "NormalizeString", name, normalized, name.AsSpan().NormalizeString(DigitHandling.CommonTypos));
             CheckTry(report, "TryNormalizeString", name, normalized,
                 (ReadOnlySpan<char> s, Span<char> d, out int w) => Transform.TryNormalizeString(s, d, out w, DigitHandling.CommonTypos));
-            CheckSpan(report, "StandardizeName", normalized, result, normalized.AsSpan().StandardizeName(isFamilyName));
-            CheckTry(report, "TryStandardizeName", normalized, result,
-                (ReadOnlySpan<char> s, Span<char> d, out int w) => Transform.TryStandardizeName(s, d, out w, isFamilyName));
+            CheckSpan(report, "StandardizeName", normalized, result, normalized.AsSpan().StandardizeName());
+            CheckTry(report, "TryStandardizeName", normalized, result, Transform.TryStandardizeName);
             return result;
         }
 
@@ -208,16 +207,26 @@ namespace SoftWx.Match.Test {
         }
 
         // Writes a Transform.OutputVersion header, then key<TAB>value lines in ordinal key order, so
-        // recorded files diff cleanly. Writes to a temporary file first because the net8.0 and net10.0
-        // test runs can record at the same time.
+        // recorded files diff cleanly. Before overwriting an existing file whose contents changed, saves
+        // the previous contents to <path>.bak so unversioned FullNameData baselines are not lost. Writes
+        // via temporary files because the net8.0 and net10.0 test runs can record at the same time.
         private static void WritePairs(string path, Dictionary<string, string> pairs) {
             var text = new StringBuilder();
             text.Append(VersionHeader).Append(Transform.OutputVersion.ToString(CultureInfo.InvariantCulture)).Append('\n');
             foreach (string key in pairs.Keys.OrderBy(k => k, StringComparer.Ordinal)) {
                 text.Append(key).Append('\t').Append(pairs[key]).Append('\n');
             }
+            string content = text.ToString();
+            var utf8 = new UTF8Encoding(false);
+            if (File.Exists(path)) {
+                string existing = File.ReadAllText(path, utf8);
+                if (string.Equals(existing, content, StringComparison.Ordinal)) return;
+                string tempBak = path + "." + Guid.NewGuid().ToString("N") + ".bak.tmp";
+                File.WriteAllText(tempBak, existing, utf8);
+                File.Move(tempBak, path + ".bak", overwrite: true);
+            }
             string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            File.WriteAllText(temp, text.ToString(), new UTF8Encoding(false));
+            File.WriteAllText(temp, content, utf8);
             File.Move(temp, path, overwrite: true);
         }
     }

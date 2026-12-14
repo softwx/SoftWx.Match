@@ -19,9 +19,9 @@ namespace SoftWx.Match {
         }
 
         [TestMethod]
-        public void FamilyPartJoinsParticlesButFullNameDoesNot() {
-            CollectionAssert.AreEqual(new[] { "delacruz" }, (string[])NameTransform.Apply("De La Cruz", NamePart.Family).Words);
-            CollectionAssert.AreEqual(new[] { "de", "la", "cruz" }, (string[])NameTransform.Apply("De La Cruz", NamePart.Full).Words);
+        public void FamilyAndFullNameStandardizeTheSame() {
+            CollectionAssert.AreEqual(new[] { "dela", "cruz" }, (string[])NameTransform.Apply("De La Cruz", NamePart.Family).Words);
+            CollectionAssert.AreEqual(new[] { "dela", "cruz" }, (string[])NameTransform.Apply("De La Cruz", NamePart.Full).Words);
         }
 
         [TestMethod]
@@ -50,8 +50,8 @@ namespace SoftWx.Match {
                     "simplifiedWords=maria, gomes",
                     "full name=De La Cruz",
                     "normalized=de la cruz",
-                    "standardized=de la cruz",
-                    "simplifiedWords=de, la, krus" },
+                    "standardized=dela cruz",
+                    "simplifiedWords=dela, krus" },
                 Output("María Gómez", "De La Cruz"));
         }
 
@@ -68,8 +68,8 @@ namespace SoftWx.Match {
                     "simplifiedWords=mary, ane",
                     "family=Dela Cruz",
                     "normalized=dela cruz",
-                    "standardized=delacruz",
-                    "simplifiedWords=delakrus",
+                    "standardized=dela cruz",
+                    "simplifiedWords=dela, krus",
                     "given=John Henry",
                     "normalized=john henry",
                     "standardized=john henry",

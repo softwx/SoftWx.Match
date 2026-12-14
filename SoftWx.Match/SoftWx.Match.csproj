@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
-    <Version>4.1.0</Version>
+    <Version>5.0.0</Version>
     <Authors>Steve Hatchett</Authors>
     <Description>C# library to support text and person name fuzzy matching. Contains Levenshtein, Damerau-Levenshtein (optimal string alignment), and Editex phonetic edit distance and normalized similarity functions, and Jaro-Winkler and bigram (Sørensen-Dice) similarity, optimized for speed and reduced memory consumption, including bounded max-distance and min-similarity variants, plus Double Metaphone phonetic codes, text normalization, person name standardization, and pseudo-phonetic word simplification transforms.</Description>
     <Copyright>Copyright © 2015-2026 Steve Hatchett</Copyright>
@@ -11,7 +11,14 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/softwx/SoftWx.Match</RepositoryUrl>
-    <PackageReleaseNotes>v4.1.0
+    <PackageReleaseNotes>v5.0.0
+- BREAKING: Removed the isFamilyName parameter from StandardizeName and TryStandardizeName. The same rules now apply to given, family, and full names
+- BREAKING: StandardizeName joins two-word particles to each other but not to the root word ("de la cruz" gives "dela cruz", "van der meer" gives "vander meer"), and single particles stay separate ("van dyke", "vander lee"). Only mc and st still join the next word ("mc donald" gives "mcdonald")
+- BREAKING: Comparing single words no longer matches spaced and joined spellings such as "van dyke" and "vandyke"; compare adjacent words too (see the README for an example)
+- BREAKING: Small fixes to Arabic abd names ("abdur allah" gives "abdullah", "abd esh shakur" gives "abdul shakur", "abdieliz" stays whole), and standardizing a name twice now always gives the same result as once
+- BREAKING: Transform.OutputVersion is now 5: rebuild stored StandardizeName values
+
+v4.1.0
 - Added JaroWinkler (ISimilarity) and Similarity.JaroWinkler (Winkler's comparator, strcmp95) with configurable prefix scale, ReadOnlySpan&lt;char&gt; and minSimilarity overloads, and zero steady-state heap allocations (on .NET 10, about 2.2–2.8× as fast as a direct C# port of Winkler's strcmp95 C code on person names, and 1.8–10× as fast on longer strings)
 - Added BigramDice (ISimilarity) and Similarity.BigramDice, bigram similarity (Sørensen-Dice coefficient), with an option that is more forgiving of swapped letters, ReadOnlySpan&lt;char&gt; and minSimilarity overloads, and zero steady-state heap allocations (on .NET 10, about 8–10× as fast on person names, and 6–18× as fast on longer strings, as a straightforward C# implementation that collects the bigrams as strings in a list or dictionary, whichever is faster)
 - Added Editex (IDistance, ISimilarity), Distance.Editex, and Similarity.Editex, Zobel and Dart's phonetic edit distance, which scores letters that can sound alike as closer, with ReadOnlySpan&lt;char&gt;, maxDistance, and minSimilarity overloads, similarity that repeated letters can't inflate, and zero steady-state heap allocations (on .NET 10, about 40–45× as fast on person names, and about 45× as fast on longer strings, as a direct C# port of the textdistance Python implementation)

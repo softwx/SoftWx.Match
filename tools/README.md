@@ -40,8 +40,7 @@ dotnet run --project WordCountsBuilder -c Release -- <names.csv> <wordcounts.csv
 
 The names file needs a header row with `givenNames` and `familyNames` columns (found by name; other
 columns are ignored), one row per person. Each name is normalized with `Transform.NormalizeString`,
-standardized with `Transform.StandardizeName` (family names with `isFamilyName: true`, which joins
-particles such as `de la cruz`), then split on spaces. A word counts once per person per field. The
+standardized with `Transform.StandardizeName`, then split on spaces. A word counts once per person per field. The
 "no middle name" placeholders NMN and NMI are skipped; suffixes such as JR and III are kept.
 `--min-total N` leaves out words whose given plus family count is below N. The output matches
 `USCENSUSnamewordcounts.csv`: `word,given,family`, UTF-8 without a BOM, LF line endings, most popular first
@@ -63,6 +62,8 @@ Both word counts files hold only totals for each separate word, not anyone's ful
   makes publicly available.
 - `USCENSUSnamewordcounts.csv`: the US Census Bureau's
   [first and last names from the 2020 Census](https://www.census.gov/topics/population/genealogy/data/2020_names.html).
+  Note that the Census surname source strips spaces before publication, so this file retains
+  source-joined surnames such as `delacruz` and `vandyke`.
 
 ### Publishing (Windows and Linux)
 
@@ -310,14 +311,13 @@ standardized=maria portillo gomez         standardized=maria
 simplifiedWords=maria, portilo, gomes     simplifiedWords=maria
                                           family=De La Cruz
                                           normalized=de la cruz
-                                          standardized=delacruz
-                                          simplifiedWords=delakrus
+                                          standardized=dela cruz
+                                          simplifiedWords=dela, krus
 ```
 
 - Each argument is one name, shown separately in order; any number of full names and `-g` (given) or
   `-f` (family) names can be mixed. Quote names with spaces.
-- Family names are standardized as family names, which joins particles (`delacruz`); a full name uses
-  the given-name rules.
+- `-g` and `-f` only label the output; all names are standardized the same way.
 - With no arguments it reads one name per line from the keyboard or a pipe (`exit` stops); a line
   with options or quotes is read like a command line.
 

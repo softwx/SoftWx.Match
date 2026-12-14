@@ -18,8 +18,8 @@ namespace SoftWx.Match.Test {
     // - NormalizeString: every UTF-16 char except surrogates and the few in NewerThanNet8 (plus a few
     //   surrogate cases), in every DigitHandling mode
     // - SimplifiedWord: every a-z word of 1 to 4 letters
-    // - StandardizeName, in both modes: every string of a-z and space of 1 to 3 chars, and every 1 to 3 word
-    //   combination of a list of particles, abd forms, and ordinary words
+    // - StandardizeName: every string of a-z and space of 1 to 3 chars, and every 1 to 3 word
+    //   combination of a list of particles, abd forms, and ordinary words (plus a 4-word idempotency test)
     // Each section's input<TAB>output lines are hashed (SHA-256) and compared with the hashes recorded in
     // TransformOutputHashes.txt. Most inputs are nonsense; the point is complete coverage of everything
     // short, which real-name tests (NameRegressionTest) can't give.
@@ -116,7 +116,50 @@ namespace SoftWx.Match.Test {
             yield return ("SimplifiedWord", words.Select(w => Line(w, () => w.SimplifiedWord())).ToList());
 
             // Short strings with spaces cover word splitting; every 1 to 3 word combination of NameWords covers
-            // each particle and abd rule next to every other kind of word, in every position
+            // each particle, prefix, and abd rule next to every other kind of word, in every position
+            var names = BuildStandardizeNames();
+            yield return ("StandardizeName",
+                names.Select(n => Line(n, () => n.StandardizeName())).ToList());
+        }
+
+        [TestMethod]
+        public void StandardizeNameShouldBeStrictlyIdempotent() {
+            // Check every 1..3 char string and every 1..3 word combination of NameWords.
+            foreach (string input in BuildStandardizeNames()) {
+                string pass1 = input.StandardizeName()!;
+                string pass2 = pass1.StandardizeName()!;
+                Assert.AreEqual(pass1, pass2, $"Not idempotent: '{input}' -> '{pass1}' -> '{pass2}'");
+            }
+
+            // Separate 4-word idempotency loop over particle, prefix, and abd triggers to cover 4-token
+            // lookahead and overlap sequences ("st van de la", "mc van de la", "van de la cruz", etc.)
+            // without bloating the hashed corpus.
+            string[] fourWordTokens = [
+                "van", "von", "de", "la", "los", "las", "der", "den", "mc", "st",
+                "dela", "vander", "vande", "al", "abd", "abdur", "allah", "cruz",
+            ];
+            Span<char> buf1 = stackalloc char[128];
+            Span<char> buf2 = stackalloc char[128];
+            foreach (string w1 in fourWordTokens) {
+                foreach (string w2 in fourWordTokens) {
+                    foreach (string w3 in fourWordTokens) {
+                        foreach (string w4 in fourWordTokens) {
+                            string input = w1 + " " + w2 + " " + w3 + " " + w4;
+                            Assert.IsTrue(Transform.TryStandardizeName(input.AsSpan(), buf1, out int len1));
+                            ReadOnlySpan<char> pass1 = buf1.Slice(0, len1);
+                            Assert.IsTrue(Transform.TryStandardizeName(pass1, buf2, out int len2));
+                            ReadOnlySpan<char> pass2 = buf2.Slice(0, len2);
+                            if (!pass1.SequenceEqual(pass2)) {
+                                Assert.Fail($"Not idempotent: '{input}' -> '{new string(pass1)}' -> '{new string(pass2)}'");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Builds the 1..3 char and 1..3 word StandardizeName corpus in a fixed order.
+        private static List<string> BuildStandardizeNames() {
             var names = new List<string>();
             AddAllStrings("abcdefghijklmnopqrstuvwxyz ", 3, "", names);
             foreach (string w1 in NameWords) {
@@ -126,23 +169,21 @@ namespace SoftWx.Match.Test {
                     foreach (string w3 in NameWords) names.Add(w1 + " " + w2 + " " + w3);
                 }
             }
-            foreach (bool isFamilyName in new[] { false, true }) {
-                yield return ($"StandardizeName isFamilyName={isFamilyName}",
-                    names.Select(n => Line(n, () => n.StandardizeName(isFamilyName))).ToList());
-            }
+            return names;
         }
 
         // Words that StandardizeName rules react to, plus ordinary words and initials to combine them with.
-        // Changing this list changes the StandardizeName hashes.
+        // Changing this list changes the StandardizeName hash.
         private static readonly string[] NameWords = [
-            // particles
+            // particles and prefixes
             "van", "von", "de", "da", "di", "du", "la", "le", "al", "el", "del", "san", "mac", "dela", "delos",
-            "della", "santa", "vander", "vanden", "vonder", "mc", "st",
+            "delas", "della", "santa", "vander", "vanden", "vande", "vonder", "mc", "st",
             // compound second words, and split forms
             "der", "den", "los", "las", "derpool", "lacruz",
             // abd forms and the words they combine with
-            "abd", "adb", "abdul", "abdel", "abdur", "abdoul", "abdi", "abdelrahman", "abdurrahman", "abdullah",
-            "allah", "lah", "ar", "ash", "rahman", "shakur",
+            "abd", "adb", "abdul", "abdel", "abdur", "abdus", "abdoul", "abdou", "abdi", "abdelrahman",
+            "abdurrahman", "abdullah", "abduallah", "abdiallah", "allah", "lah", "ellah", "ar", "as", "us",
+            "ash", "rahman", "salam", "shakur",
             // ordinary words and initials
             "cruz", "maria", "x",
         ];

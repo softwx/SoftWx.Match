@@ -1,4 +1,4 @@
-# Transform.OutputVersion 4
+# Transform.OutputVersion 5
 Aa	aa
 Aaberge	aaberge
 Aaboja	aaboja
@@ -216,7 +216,7 @@ Baeta	baeta
 Baggaley	baggaley
 Bagińska	baginska
 Bainobitscher	bainobitscher
-Baissette de Malglaive	baissette demalglaive
+Baissette de Malglaive	baissette de malglaive
 Bajrak	bajrak
 Bakalasz	bakalasz
 Baker	baker
@@ -472,7 +472,7 @@ Canterla	canterla
 Cantrell	cantrell
 Caperta	caperta
 Capessiero	capessiero
-Capler von Oedheim genannt Bautz	capler vonoedheim genannt bautz
+Capler von Oedheim genannt Bautz	capler von oedheim genannt bautz
 Cappellino	cappellino
 Cardente	cardente
 Cardinall	cardinall
@@ -620,8 +620,8 @@ Cổc	coc
 D'Inverno	dinverno
 D'Oriano	doriano
 D'Urfé	durfe
-Da Cruz	dacruz
-Da Ponte	daponte
+Da Cruz	da cruz
+Da Ponte	da ponte
 Dabravoĺski	dabravolski
 Dacy	dacy
 Dal Basso	dal basso
@@ -640,26 +640,26 @@ Daulouede	daulouede
 Davidoglu	davidoglu
 Davis	davis
 Daviďuk	daviduk
-De Arighetti	dearighetti
-De Bertolis	debertolis
-De Carlo	decarlo
-De Gramont	degramont
-De Hoyos	dehoyos
-De Ioanna	deioanna
-De Javel	dejavel
-De Ketelaere	deketelaere
-De Kok	dekok
-De Koning	dekoning
-De La Ville-Ès-Joux	delaville es joux
-De Loach	deloach
-De Marle	demarle
-De Mestre	demestre
-De Simeoni	desimeoni
-De Steiger	desteiger
-De Vinalesa	devinalesa
-De Vitis	devitis
-De la Cavalleria	delacavalleria
-De la Hay	delahay
+De Arighetti	de arighetti
+De Bertolis	de bertolis
+De Carlo	de carlo
+De Gramont	de gramont
+De Hoyos	de hoyos
+De Ioanna	de ioanna
+De Javel	de javel
+De Ketelaere	de ketelaere
+De Kok	de kok
+De Koning	de koning
+De La Ville-Ès-Joux	dela ville es joux
+De Loach	de loach
+De Marle	de marle
+De Mestre	de mestre
+De Simeoni	de simeoni
+De Steiger	de steiger
+De Vinalesa	de vinalesa
+De Vitis	de vitis
+De la Cavalleria	dela cavalleria
+De la Hay	dela hay
 DeVaughn	devaughn
 Declouette	declouette
 Defflis	defflis
@@ -673,23 +673,23 @@ Deighton	deighton
 Deixler	deixler
 Dejager	dejager
 Dekalb	dekalb
-Del Barrio	delbarrio
-Del Borro	delborro
-Del Core	delcore
-Del Frate	delfrate
-Del Lungo	dellungo
-Dela Cruz	delacruz
-Dela Torre	delatorre
+Del Barrio	del barrio
+Del Borro	del borro
+Del Core	del core
+Del Frate	del frate
+Del Lungo	del lungo
+Dela Cruz	dela cruz
+Dela Torre	dela torre
 Delay	delay
 Delcenserie	delcenserie
 Delfaure	delfaure
 Dell'Olio	dellolio
-Della Faille d'Huysse	dellafaille dhuysse
-Della Mea	dellamea
-Della Misericordia	dellamisericordia
-Della Mura	dellamura
-Della Siepe	dellasiepe
-Della Valentina	dellavalentina
+Della Faille d'Huysse	della faille dhuysse
+Della Mea	della mea
+Della Misericordia	della misericordia
+Della Mura	della mura
+Della Siepe	della siepe
+Della Valentina	della valentina
 Deluchi	deluchi
 Demiriş	demiris
 Denax	denax
@@ -708,14 +708,14 @@ Detmar	detmar
 Detor	detor
 Deuscher	deuscher
 Deveđić	devedic
-Di Benedetti	dibenedetti
-Di Biasio	dibiasio
-Di Bindo	dibindo
-Di Domenico	didomenico
-Di Janni	dijanni
-Di Lello	dilello
-Di Sauro	disauro
-Di Troia	ditroia
+Di Benedetti	di benedetti
+Di Biasio	di biasio
+Di Bindo	di bindo
+Di Domenico	di domenico
+Di Janni	di janni
+Di Lello	di lello
+Di Sauro	di sauro
+Di Troia	di troia
 DiCamillo	dicamillo
 Diabo	diabo
 Diaz	diaz
@@ -757,7 +757,7 @@ Dorndorf	dorndorf
 Dorofeyev	dorofeyev
 Dortová	dortova
 Dorunda	dorunda
-Dos Reis	dosreis
+Dos Reis	dos reis
 Doundoulakis	doundoulakis
 Doğudan	dogudan
 Dragoun	dragoun
@@ -772,8 +772,8 @@ Drizo	drizo
 Drobecq	drobecq
 Drone	drone
 Drăguescu	draguescu
-Du Moulin	dumoulin
-Du Sault	dusault
+Du Moulin	du moulin
+Du Sault	du sault
 Duchaczek	duchaczek
 Duchovny	duchovny
 Duckstein	duckstein
@@ -793,7 +793,7 @@ Duverlie	duverlie
 Duțan	dutan
 Działocha	dzialocha
 Dziewientnik	dziewientnik
-Díaz de Mendívil	diaz demendivil
+Díaz de Mendívil	diaz de mendivil
 Dô Huu	do huu
 Dõmov	domov
 Döhnel	dohnel
@@ -964,7 +964,7 @@ Ganzon	ganzon
 Garancher	garancher
 Garcia	garcia
 Garcillán	garcillan
-García de Araoz	garcia dearaoz
+García de Araoz	garcia de araoz
 Gard	gard
 Garfvé	garfve
 Garimella	garimella
@@ -1319,7 +1319,7 @@ Juarros	juarros
 Judenbart	judenbart
 Juliac	juliac
 Jungke	jungke
-Junius van Hemert	junius vanhemert
+Junius van Hemert	junius van hemert
 Juraev	juraev
 Jurat	jurat
 Juriansz	juriansz
@@ -1531,12 +1531,12 @@ Kỵ	ky
 L'Enfant	lenfant
 L'Honoré	lhonore
 L'Huillier	lhuillier
-La Barre	labarre
-La Cara	lacara
-La Cécilia	lacecilia
-La Forest	laforest
-La Monaca	lamonaca
-La Penna	lapenna
+La Barre	la barre
+La Cara	la cara
+La Cécilia	la cecilia
+La Forest	la forest
+La Monaca	la monaca
+La Penna	la penna
 Lachatañeré	lachatanere
 Lachèvre	lachevre
 Lafferranderie	lafferranderie
@@ -1576,14 +1576,14 @@ Lavrik	lavrik
 Lawer	lawer
 Lawrell	lawrell
 Le	le
-Le Baigue	lebaigue
-Le Barzic	lebarzic
-Le Brun	lebrun
-Le Bœuffle	leboeuffle
-Le Campion	lecampion
-Le Lievre	lelievre
-Le Masne	lemasne
-Le Viêt	leviet
+Le Baigue	le baigue
+Le Barzic	le barzic
+Le Brun	le brun
+Le Bœuffle	le boeuffle
+Le Campion	le campion
+Le Lievre	le lievre
+Le Masne	le masne
+Le Viêt	le viet
 Lebeděvová-Bitadzeová	lebedevova bitadzeova
 Lebiedzińska	lebiedzinska
 Leblond	leblond
@@ -1675,11 +1675,11 @@ Lệnh Hồ	lenh ho
 Lộc	loc
 Lữ	lu
 M'Bokolo	mbokolo
-Mac Con Midhe	maccon midhe
-Mac Cormack	maccormack
-Mac Domangairt	macdomangairt
-Mac Lane	maclane
-Mac Lochlainn	maclochlainn
+Mac Con Midhe	mac con midhe
+Mac Cormack	mac cormack
+Mac Domangairt	mac domangairt
+Mac Lane	mac lane
+Mac Lochlainn	mac lochlainn
 MacCarthy-O'Leary	maccarthy oleary
 MacChean	macchean
 MacCormick	maccormick
@@ -1733,7 +1733,7 @@ Manock	manock
 Mansfeldová	mansfeldova
 Mansfield	mansfield
 Mansner	mansner
-Manso de Zúñiga	manso dezuniga
+Manso de Zúñiga	manso de zuniga
 Manton	manton
 Manuʻatu	manuatu
 Maout	maout
@@ -1749,7 +1749,7 @@ Mariuzza	mariuzza
 Markusy	markusy
 Martin	martin
 Martinez	martinez
-Martínez de Arce	martinez dearce
+Martínez de Arce	martinez de arce
 Maruani	maruani
 Maruchi	maruchi
 Marʿashli	marashli
@@ -1816,7 +1816,7 @@ Melmuk	melmuk
 Melter	melter
 Menegaux	menegaux
 Menez	menez
-Meniolle d'Hauthuille de la Bintinaye	meniolle dhauthuille delabintinaye
+Meniolle d'Hauthuille de la Bintinaye	meniolle dhauthuille dela bintinaye
 Menocal	menocal
 Mentes	mentes
 Mergell	mergell
@@ -2199,7 +2199,7 @@ Pubill	pubill
 Pulkinen	pulkinen
 Pupo	pupo
 Putignani	putignani
-Puyou de Pouvourville	puyou depouvourville
+Puyou de Pouvourville	puyou de pouvourville
 Päffgen	paffgen
 Pîcleanu	picleanu
 Pîrcu	pircu
@@ -2360,10 +2360,10 @@ Saleri	saleri
 Salzberg	salzberg
 Samiatin	samiatin
 Samurgashev	samurgashev
-San Giorgio	sangiorgio
-San Sebastián	sansebastian
-San Sevastian	sansevastian
-San Vicente-Baudrin	sanvicente baudrin
+San Giorgio	san giorgio
+San Sebastián	san sebastian
+San Sevastian	san sevastian
+San Vicente-Baudrin	san vicente baudrin
 Sanchez	sanchez
 Sandner	sandner
 Sandro	sandro
@@ -2373,10 +2373,10 @@ Sandžó	sandzo
 Sanguszko-Lubartowicz	sanguszko lubartowicz
 Sanjuan	sanjuan
 Sankot	sankot
-Santa Clara	santaclara
-Santa Maria	santamaria
-Santa María	santamaria
-Santa Olalla	santaolalla
+Santa Clara	santa clara
+Santa Maria	santa maria
+Santa María	santa maria
+Santa Olalla	santa olalla
 Santagostini	santagostini
 Santibanez	santibanez
 Santikko	santikko
@@ -2807,25 +2807,25 @@ Valdermont	valdermont
 Valenton	valenton
 Vallès	valles
 Valverde	valverde
-Van Beneden	vanbeneden
-Van Den Dorpe	vandendorpe
-Van Doninck	vandoninck
-Van Doorn	vandoorn
-Van Houten	vanhouten
-Van Lieshout	vanlieshout
-Van Paemel	vanpaemel
-Van Rankin	vanrankin
-Van Straelen	vanstraelen
-Van Straubenzee	vanstraubenzee
-Van Weddingen	vanweddingen
-Van Wye	vanwye
-Van de Putte	vandeputte
-Van de Vorst	vandevorst
-Van den Bossche	vandenbossche
-Van der Merwe	vandermerwe
-Van der Staay	vanderstaay
-Van der Stock	vanderstock
-Van der Vliet	vandervliet
+Van Beneden	van beneden
+Van Den Dorpe	vanden dorpe
+Van Doninck	van doninck
+Van Doorn	van doorn
+Van Houten	van houten
+Van Lieshout	van lieshout
+Van Paemel	van paemel
+Van Rankin	van rankin
+Van Straelen	van straelen
+Van Straubenzee	van straubenzee
+Van Weddingen	van weddingen
+Van Wye	van wye
+Van de Putte	vande putte
+Van de Vorst	vande vorst
+Van den Bossche	vanden bossche
+Van der Merwe	vander merwe
+Van der Staay	vander staay
+Van der Stock	vander stock
+Van der Vliet	vander vliet
 Vanbelle	vanbelle
 Vanbelli	vanbelli
 Vandermerwe	vandermerwe
@@ -2960,7 +2960,7 @@ Wąsowska	wasowska
 Xambó	xambo
 Xarth	xarth
 Xelo	xelo
-Ximénez de Urrea	ximenez deurrea
+Ximénez de Urrea	ximenez de urrea
 Xoy	xoy
 Xuncax	xuncax
 Y Nhĩ Căn Giác La	y nhi can giac la
@@ -3042,89 +3042,89 @@ d'Aviau	daviau
 d'Esperey	desperey
 d'Espinassoux	despinassoux
 d'Uzelle	duzelle
-da Encarnação	daencarnacao
-da Paixão	dapaixao
-da Piedade	dapiedade
-de Berlaymont	deberlaymont
-de Berthou	deberthou
-de Besnardière	debesnardiere
-de Boisserin	deboisserin
-de Bosredon	debosredon
-de Boucherville	deboucherville
-de Campredon	decampredon
-de Chapt	dechapt
-de Châteaurenault	dechateaurenault
-de Clapiers	declapiers
-de Courtanvaux	decourtanvaux
-de Dufau	dedufau
-de Fontréal	defontreal
-de Félin	defelin
-de Gestas	degestas
-de Goldfiem	degoldfiem
-de Géraud	degeraud
-de Heusch de Thisnes	deheusch dethisnes
-de La Bintinaye	delabintinaye
-de La Briffe	delabriffe
-de La Cassagne	delacassagne
-de La Chaume	delachaume
-de La Gorce	delagorce
-de La Palisse	delapalisse
-de La Passardière	delapassardiere
-de La Verdine	delaverdine
-de La Ville aux Bois	delaville aux bois
-de Laage	delaage
-de Lisleroy	delisleroy
-de Los Bueis	delosbueis
-de Lépinau	delepinau
-de Marmiesse	demarmiesse
-de Matons	dematons
-de Meirières	demeirieres
-de Montgravier	demontgravier
-de Morès	demores
-de Muralt	demuralt
-de Murcia	demurcia
-de Peco	depeco
-de Pennautier	depennautier
-de Quercize	dequercize
-de Saint-Albin	desaint albin
-de Salm	desalm
-de Servigné	deservigne
-de Torcy	detorcy
-de Trie	detrie
-de Vergès	deverges
-de Villartay	devillartay
-de Villefore	devillefore
-de Vimeur	devimeur
-de Vriès	devries
-de la Boissonny	delaboissonny
-de la Concha	delaconcha
-de la Cotera	delacotera
-de la Noüe	delanoue
-de la Riestra	delariestra
-de las Casas	delascasas
-de las Cuevas	delascuevas
-de las Heras	delasheras
-de las Morenas	delasmorenas
-de los Cobos	deloscobos
-de los Reyes	delosreyes
-de los Ríos	delosrios
-di Sebastiano	disebastiano
+da Encarnação	da encarnacao
+da Paixão	da paixao
+da Piedade	da piedade
+de Berlaymont	de berlaymont
+de Berthou	de berthou
+de Besnardière	de besnardiere
+de Boisserin	de boisserin
+de Bosredon	de bosredon
+de Boucherville	de boucherville
+de Campredon	de campredon
+de Chapt	de chapt
+de Châteaurenault	de chateaurenault
+de Clapiers	de clapiers
+de Courtanvaux	de courtanvaux
+de Dufau	de dufau
+de Fontréal	de fontreal
+de Félin	de felin
+de Gestas	de gestas
+de Goldfiem	de goldfiem
+de Géraud	de geraud
+de Heusch de Thisnes	de heusch de thisnes
+de La Bintinaye	dela bintinaye
+de La Briffe	dela briffe
+de La Cassagne	dela cassagne
+de La Chaume	dela chaume
+de La Gorce	dela gorce
+de La Palisse	dela palisse
+de La Passardière	dela passardiere
+de La Verdine	dela verdine
+de La Ville aux Bois	dela ville aux bois
+de Laage	de laage
+de Lisleroy	de lisleroy
+de Los Bueis	delos bueis
+de Lépinau	de lepinau
+de Marmiesse	de marmiesse
+de Matons	de matons
+de Meirières	de meirieres
+de Montgravier	de montgravier
+de Morès	de mores
+de Muralt	de muralt
+de Murcia	de murcia
+de Peco	de peco
+de Pennautier	de pennautier
+de Quercize	de quercize
+de Saint-Albin	de saint albin
+de Salm	de salm
+de Servigné	de servigne
+de Torcy	de torcy
+de Trie	de trie
+de Vergès	de verges
+de Villartay	de villartay
+de Villefore	de villefore
+de Vimeur	de vimeur
+de Vriès	de vries
+de la Boissonny	dela boissonny
+de la Concha	dela concha
+de la Cotera	dela cotera
+de la Noüe	dela noue
+de la Riestra	dela riestra
+de las Casas	delas casas
+de las Cuevas	delas cuevas
+de las Heras	delas heras
+de las Morenas	delas morenas
+de los Cobos	delos cobos
+de los Reyes	delos reyes
+de los Ríos	delos rios
+di Sebastiano	di sebastiano
 do Prado	do prado
 do Rosário	do rosario
-dos Anjos	dosanjos
-dos Campos	doscampos
-dos Ramos	dosramos
-du Bourget	dubourget
-du Bouëxic	dubouexic
-du Cailar	ducailar
-du Pac	dupac
-du Valgay	duvalgay
+dos Anjos	dos anjos
+dos Campos	dos campos
+dos Ramos	dos ramos
+du Bourget	du bourget
+du Bouëxic	du bouexic
+du Cailar	du cailar
+du Pac	du pac
+du Valgay	du valgay
 họ Ông	ho ong
 ibn Tibbon	ibn tibbon
 in 't Hout	in t hout
-le Bossu	lebossu
-le Doulcet	ledoulcet
-le Huray	lehuray
+le Bossu	le bossu
+le Doulcet	le doulcet
+le Huray	le huray
 o Burgh	o burgh
 ten Bruggenkate	ten bruggenkate
 ten Damme	ten damme
@@ -3135,55 +3135,55 @@ ter Heide	ter heide
 ter Schueren	ter schueren
 ter Vehn	ter vehn
 van 't Zelfde	van t zelfde
-van Blokland	vanblokland
-van Dockum	vandockum
-van Haeften	vanhaeften
-van Heule	vanheule
-van Hövell tot Westervlier en Wezeveld	vanhovell tot westervlier en wezeveld
-van Hövell van Westervlier en Weezeveld	vanhovell vanwestervlier en weezeveld
-van Hövell van Wezeveld en Westerflier	vanhovell vanwezeveld en westerflier
-van Lippe-Biesterfeld van Vollenhoven	vanlippe biesterfeld vanvollenhoven
-van Pradelles de Palmaert	vanpradelles depalmaert
-van Wageningen	vanwageningen
-van Warmelo	vanwarmelo
-van Zanten	vanzanten
-van de Beek	vandebeek
-van de Stolpe	vandestolpe
-van de Veen	vandeveen
-van den Berg	vandenberg
-van den Corput	vandencorput
-van den Cruijs	vandencruijs
-van den Hoven	vandenhoven
-van der Cam	vandercam
-van der Capellen	vandercapellen
-van der Vlies	vandervlies
-van der Weyden	vanderweyden
-van der Winkel	vanderwinkel
+van Blokland	van blokland
+van Dockum	van dockum
+van Haeften	van haeften
+van Heule	van heule
+van Hövell tot Westervlier en Wezeveld	van hovell tot westervlier en wezeveld
+van Hövell van Westervlier en Weezeveld	van hovell van westervlier en weezeveld
+van Hövell van Wezeveld en Westerflier	van hovell van wezeveld en westerflier
+van Lippe-Biesterfeld van Vollenhoven	van lippe biesterfeld van vollenhoven
+van Pradelles de Palmaert	van pradelles de palmaert
+van Wageningen	van wageningen
+van Warmelo	van warmelo
+van Zanten	van zanten
+van de Beek	vande beek
+van de Stolpe	vande stolpe
+van de Veen	vande veen
+van den Berg	vanden berg
+van den Corput	vanden corput
+van den Cruijs	vanden cruijs
+van den Hoven	vanden hoven
+van der Cam	vander cam
+van der Capellen	vander capellen
+van der Vlies	vander vlies
+van der Weyden	vander weyden
+van der Winkel	vander winkel
 ver Hulst	ver hulst
-von Altenstein	vonaltenstein
-von Barth	vonbarth
-von Collenberg	voncollenberg
-von Cölln	voncolln
-von Eberstein	voneberstein
-von Echstedt	vonechstedt
-von Eisenhart	voneisenhart
-von Freyberg	vonfreyberg
-von Heppenheim genannt vom Saal	vonheppenheim genannt vom saal
-von Kauffmann	vonkauffmann
-von Landmann	vonlandmann
-von Pruszak	vonpruszak
-von Rippas	vonrippas
-von Schleswig-Holstein-Gottorf	vonschleswig holstein gottorf
-von Schleswig-Holstein-Sonderburg-Augustenburg	vonschleswig holstein sonderburg augustenburg
-von Stotzingen	vonstotzingen
-von Thun-Hohenstein-Salm-Reifferscheidt	vonthun hohenstein salm reifferscheidt
-von Varell	vonvarell
-von Wiegand	vonwiegand
-von der Gruen	vondergruen
-von der Haar	vonderhaar
-von der Hardt	vonderhardt
-von der Recke	vonderrecke
-von der Weid	vonderweid
+von Altenstein	von altenstein
+von Barth	von barth
+von Collenberg	von collenberg
+von Cölln	von colln
+von Eberstein	von eberstein
+von Echstedt	von echstedt
+von Eisenhart	von eisenhart
+von Freyberg	von freyberg
+von Heppenheim genannt vom Saal	von heppenheim genannt vom saal
+von Kauffmann	von kauffmann
+von Landmann	von landmann
+von Pruszak	von pruszak
+von Rippas	von rippas
+von Schleswig-Holstein-Gottorf	von schleswig holstein gottorf
+von Schleswig-Holstein-Sonderburg-Augustenburg	von schleswig holstein sonderburg augustenburg
+von Stotzingen	von stotzingen
+von Thun-Hohenstein-Salm-Reifferscheidt	von thun hohenstein salm reifferscheidt
+von Varell	von varell
+von Wiegand	von wiegand
+von der Gruen	vonder gruen
+von der Haar	vonder haar
+von der Hardt	vonder hardt
+von der Recke	vonder recke
+von der Weid	vonder weid
 zu Hohenlohe-Waldenburg-Schillingsfürst	zu hohenlohe waldenburg schillingsfurst
 Àgbẹ̀dẹ	agbede
 Ài	ai
@@ -3192,7 +3192,7 @@ zu Hohenlohe-Waldenburg-Schillingsfürst	zu hohenlohe waldenburg schillingsfurst
 Àyándayọ̀	ayandayo
 Àyánwùsì	ayanwusi
 Ái	ai
-Álvarez de Toro	alvarez detoro
+Álvarez de Toro	alvarez de toro
 Ásgrímsdóttir	asgrimsdottir
 Âng	ang
 Âu Dương	au duong
@@ -3272,7 +3272,7 @@ zu Hohenlohe-Waldenburg-Schillingsfürst	zu hohenlohe waldenburg schillingsfurst
 Đằng	dang
 Đặng	dang
 Đệ	de
-Đệ Ngũ	dengu
+Đệ Ngũ	de ngu
 Địch	dich
 Đổng	dong
 Đỗ	do

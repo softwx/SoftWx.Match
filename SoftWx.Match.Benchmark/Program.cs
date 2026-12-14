@@ -348,7 +348,7 @@ namespace SoftWx.Match.Benchmark {
         public int StringOverload() {
             int sum = 0;
             for (int i = 0; i < this.sampleNames.Length; i++) {
-                sum += this.sampleNames[i].StandardizeName(isFamilyName: true)!.Length;
+                sum += this.sampleNames[i].StandardizeName()!.Length;
             }
             return sum;
         }
@@ -357,7 +357,7 @@ namespace SoftWx.Match.Benchmark {
         public int SpanOverload() {
             int sum = 0;
             for (int i = 0; i < this.sampleNames.Length; i++) {
-                sum += this.sampleNames[i].AsSpan().StandardizeName(isFamilyName: true).Length;
+                sum += this.sampleNames[i].AsSpan().StandardizeName().Length;
             }
             return sum;
         }
@@ -367,7 +367,7 @@ namespace SoftWx.Match.Benchmark {
             Span<char> buffer = stackalloc char[64];
             int sum = 0;
             for (int i = 0; i < this.sampleNames.Length; i++) {
-                if (Transform.TryStandardizeName(this.sampleNames[i].AsSpan(), buffer, out int written, isFamilyName: true)) {
+                if (Transform.TryStandardizeName(this.sampleNames[i].AsSpan(), buffer, out int written)) {
                     sum += written;
                 }
             }

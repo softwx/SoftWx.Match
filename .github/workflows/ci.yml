@@ -172,9 +172,9 @@ jobs:
               || !Transform.TryNormalizeString("St. John".AsSpan(), buf, out int nNorm)
               || !buf.Slice(0, nNorm).SequenceEqual("st john".AsSpan())
               || "abd al rahman".StandardizeName() != "abdul rahman"
-              || "van dyke".StandardizeName(isFamilyName: true) != "vandyke"
-              || !Transform.TryStandardizeName("de la cruz".AsSpan(), buf, out int nStd, isFamilyName: true)
-              || !buf.Slice(0, nStd).SequenceEqual("delacruz".AsSpan())
+              || "mc donald".StandardizeName() != "mcdonald"
+              || !Transform.TryStandardizeName("de la cruz".AsSpan(), buf, out int nStd)
+              || !buf.Slice(0, nStd).SequenceEqual("dela cruz".AsSpan())
               || "ashleigh".SimplifiedWord() != "ashly"
               || "schneider".AsSpan().SimplifiedWord() != "shnider"
               || !Transform.TrySimplifiedWord("allen".AsSpan(), buf, out int nSimp)

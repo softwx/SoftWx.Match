@@ -6,16 +6,12 @@
 
 C# library to support text and person name fuzzy matching, targeting `.NET 8` and `.NET 10` (with nullable annotations, Source Link, and NativeAOT/trimming compatibility).
 
-> **Breaking changes in v4.0.0**
-> - **Requires .NET 8 or later.** `netstandard2.0` (including .NET Framework) is no longer supported; v3.3.0 remains available for those targets.
-> - **`null` is now treated exactly like `""`** in all `Levenshtein` and `DamerauOSA` distance and similarity methods. For example, `Similarity(null, "")` now returns 1 (previously 0). `Transform` methods still return `null` for `null` input.
-> - **`SimplifiedWord` writes the hard c sound as `k`** instead of `c`, so stored `SimplifiedWord` values must be regenerated.
-> - **`NormalizeString` keeps the letters of non-Latin scripts** (such as Cyrillic, Greek, Arabic, and Chinese) instead of deleting them, and its `foldToEnglishChars` parameter was removed, so code that calls it must be recompiled and stored normalized values that contain such letters must be regenerated.
-> - **`StandardizeName` joins multi-word particles such as `"de la"` and `"van der"` only with `isFamilyName: true`**, and never joins Arabic `al` or `el`, so `"de la cruz".StandardizeName()` now gives `"de la cruz"` (previously `"delacruz"`).
+> **Breaking changes in v5.0.0**
+> - **`StandardizeName` no longer has an `isFamilyName` parameter.** The same rules now apply to given, family, and full names.
+> - **Surname particles no longer join the root word:** `"de la cruz"` gives `"dela cruz"` and `"van dyke"` stays `"van dyke"`. To match joined spellings such as `"vandyke"`, compare adjacent words too; see [StandardizeName](#standardizename) for an example.
+> - **Rebuild stored `StandardizeName` values** (`Transform.OutputVersion` is now `5`).
 >
-> The new `Transform.OutputVersion` tells you when `Transform` output changes.
->
-> See the [Release Notes](#release-notes) for details. If you are upgrading from v3.2.0, v3.3.0 also changed some `StandardizeName` results.
+> See the [Release Notes](#release-notes) for details, including the v4.0.0 and v3.3.0 changes if you are upgrading from an earlier version.
 
 ## Installation
 
@@ -269,7 +265,7 @@ Static and extension methods on `Transform` prepare and simplify strings and wor
 
 For person names, a typical pipeline runs `NormalizeString` on the raw text (with digit handling suited to names, such as `DigitHandling.CommonTypos`), then `StandardizeName` on each normalized name field, then `SimplifiedWord` on each resulting word. The simplified words can serve as blocking (bucket) keys, or as inputs to `DamerauOSA` and `Similarity` comparisons. See [Background](#background) for how these transforms were used in practice.
 
-`Transform` output can change between major versions as the rules improve. `Transform.OutputVersion` is the major version in which any `Transform` output last changed (currently `4`), so if you store values built from `Transform` output, store the `OutputVersion` used to produce them: when you move to a new major version with a different `OutputVersion`, you must rebuild those stored values. Operating system or .NET updates can also change output for very recently encoded characters; see [NormalizeString](#normalizestring).
+`Transform` output can change between major versions as the rules improve. `Transform.OutputVersion` is the major version in which any `Transform` output last changed (currently `5`), so if you store values built from `Transform` output, store the `OutputVersion` used to produce them: when you move to a new major version with a different `OutputVersion`, you must rebuild those stored values. Operating system or .NET updates can also change output for very recently encoded characters; see [NormalizeString](#normalizestring).
 
 ### NormalizeString
 
@@ -303,34 +299,55 @@ The `foldToEnglishChars` parameter was removed in v4.0.0. Letters of other scrip
 
 ### StandardizeName
 
-Standardizes multi-word and compound person-name prefix variants on pre-normalized lowercase space-separated text (typically output of `NormalizeString`); its rules match only ASCII words, so words in other scripts pass through unchanged. Like `SimplifiedWord`, it is primarily intended for person names (tuned for English-language data entry, while also working well for non-English names such as Hispanic and transliterated Arabic names entered by English speakers), though it may be applicable to other domains.
+Standardizes multi-word and compound person-name prefix variants on pre-normalized lowercase space-separated text (typically output of `NormalizeString`); its rules match only ASCII words, so words in other scripts pass through unchanged. Rules are **context-free** (the same rules apply to given, family, and full names) and **strictly idempotent** (calling `StandardizeName` a second time on its own output never changes it). Like `SimplifiedWord`, it is primarily intended for person names (tuned for English-language data entry, while also working well for non-English names such as Hispanic and transliterated Arabic names entered by English speakers).
 
-- **Arabic theophoric `abd` prefixes:** consolidates separated and concatenated variants (`"abd al rahman"`, `"abdelrahman"`, `"abdurrahman"`, `"abdirahman"`) into canonical `"abdul <name>"` so the distinctive second name stands on its own, while keeping the `abdullah` family as a single word and leaving non-theophoric names (`"abdiel"`, `"abdias"`) untouched.
-- **Unambiguous particles:** joins the pre-joined particles `vander`, `vanden`, `vande`, `vonder`, `mc`, and `st` to the following word (`"vander pool"` → `"vanderpool"`, `"mc donald"` → `"mcdonald"`).
-- **`isFamilyName`** (default `false`): when `true`, also joins multi-word particles (`van der`, `van den`, `van de`, `von der`, `de la`, `de los`, `de las`) and single-word surname particles (`van`, `von`, `de`, `del`, `da`, `di`, `du`, `la`, `le`, `san`, `santa`, `mac`, `dos`, `dela`, `delos`, `delas`, `della`) to the following word (`"van der pool"` → `"vanderpool"`, `"de la cruz"` → `"delacruz"`, `"van dyke"` → `"vandyke"`, `"dela cruz"` → `"delacruz"`). Keep `false` for given names, full names, or unknown fields, so names like `"van william"` or `"maria de los angeles"` stay separate.
-- **Arabic `al` and `el`** are never joined, so the distinctive root stands on its own (`"bin salmen al benghazi"` stays as it is).
-- **Particles before `abd` names or other particles:** a particle never joins an `abd` form, or another particle that has a word of its own to join; that word is handled on its own (`"de abd al rahman"` → `"de abdul rahman"`, and with `isFamilyName: true`, `"von la roche"` → `"von laroche"`).
+- **Arabic theophoric `abd` prefixes:** consolidates separated and concatenated variants (`"abd al rahman"`, `"abdelrahman"`, `"abdurrahman"`, `"abdirahman"`) into canonical `"abdul <name>"` so the distinctive second name stands on its own, while keeping the `abdullah` family as a single word and leaving non-theophoric names (`"abdiel"`, `"abdieliz"`, `"abdias"`) and Slavic patronymic surnames (`"abdurahmanov"`) untouched. `"abdulali"` also stays one word, because `ali` is too common on its own to be distinctive.
+- **Recognized two-word particle pairs:** joins `de la` → `dela`, `de los` → `delos`, `de las` → `delas`, `van der` → `vander`, `van den` → `vanden`, `van de` → `vande`, and `von der` → `vonder` into a single compound particle without joining the following word (`"maria de los angeles"` → `"maria delos angeles"`, `"de la cruz"` → `"dela cruz"`, `"van der meer"` → `"vander meer"`). For `"van de la/los/las"`, the Romance pair takes priority (`"van de la cruz"` → `"van dela cruz"`).
+- **Unambiguous prefixes `mc` and `st`:** joins `mc` and `st` to the following word of 2 or more letters (`"mc donald"` → `"mcdonald"`, `"st john"` → `"stjohn"`), except before an `abd` form, `al`/`el`, `van`/`von`/`de`, or a joined particle pair (`"mc de la cruz"` → `"mc dela cruz"`, `"st al saud"` stays `"st al saud"`).
+- **All other single-word particles stay separate:** `al`, `el`, `van`, `von`, `de`, `del`, `da`, `di`, `du`, `la`, `le`, `san`, `santa`, `mac`, `dos`, `della`, `dela`, `delos`, `delas`, `vander`, `vanden`, `vande`, and `vonder` never join to the following word, so roots remain visible and standalone names (`"van william"`, `"vander lee"`, `"van dyke"`, `"de leon"`) are never altered.
 
 ```csharp
 using SoftWx.Match;
 
-// Arabic theophoric normalization (given or family names)
+// Arabic theophoric normalization
 string? std = "abd al rahman".StandardizeName();                    // "abdul rahman"
 std = "abdurrahman".StandardizeName();                              // "abdul rahman"
 std = "abd el lah".StandardizeName();                               // "abdullah"
 
-// Unambiguous particles (always) & surname particles (isFamilyName: true)
+// Recognized particle pairs (joined to each other, root stays separate)
+std = "de la cruz".StandardizeName();                               // "dela cruz"
+std = "maria de los angeles".StandardizeName();                     // "maria delos angeles"
+std = "van der meer".StandardizeName();                             // "vander meer"
+std = "van de la cruz".StandardizeName();                           // "van dela cruz"
+
+// Unambiguous mc / st prefixes join; single-word particles stay separate
 std = "mc donald".StandardizeName();                                // "mcdonald"
-std = "de la cruz".StandardizeName();                               // "de la cruz"
-std = "de la cruz".StandardizeName(isFamilyName: true);             // "delacruz"
-std = "van der pool".StandardizeName(isFamilyName: true);           // "vanderpool"
-std = "van dyke".StandardizeName(isFamilyName: true);               // "vandyke"
-std = "van william".StandardizeName();                              // "van william"
+std = "st john".StandardizeName();                                  // "stjohn"
+std = "vander lee".StandardizeName();                               // "vander lee"
+std = "van dyke".StandardizeName();                                 // "van dyke"
 
 // Zero-allocation span writer
 Span<char> stdBuf = stackalloc char[64];
 if (Transform.TryStandardizeName("abdelaziz".AsSpan(), stdBuf, out int sLen)) {
     ReadOnlySpan<char> standardized = stdBuf.Slice(0, sLen);        // "abdul aziz"
+}
+```
+
+Because single-word particles and joined pairs stay separate from the root word, callers comparing only individual words will not automatically match spaced and fused forms such as `"dela cruz"` vs. `"delacruz"` or `"van dyke"` vs. `"vandyke"`. Joining the pairs reduces three-word compounds (`"de la cruz"`, `"van der meer"`) to two words so a general **adjacent-pair** check at match time bridges all of those — along with non-particle compounds like `"mary ann"` vs. `"maryann"`:
+
+```csharp
+// Example: match a single word in one standardized name against either a single word
+// or two adjacent words in the other ("delacruz" <-> "dela" + "cruz", "vandyke" <-> "van" + "dyke",
+// "maryann" <-> "mary" + "ann").
+static double BestWordOrPairSimilarity(string[] words, string target) {
+    double best = 0;
+    for (int i = 0; i < words.Length; i++) {
+        best = Math.Max(best, Similarity.DamerauOSA(words[i], target));
+        if (i + 1 < words.Length) {
+            best = Math.Max(best, Similarity.DamerauOSA(words[i] + words[i + 1], target));
+        }
+    }
+    return best;
 }
 ```
 
@@ -499,6 +516,14 @@ This library includes the normalization, standardization, and word simplificatio
 Name grouping is supported by a data file and the [companion tools](#companion-tools) rather than by the NuGet package. `Data/namegroups.csv` is a starter set of groups covering spelling variants, nicknames, names translated from other languages, and abbreviations. Use it as is, or extend it with the Simplified Name Grouper to suit your own names. See [Name Groups](#name-groups) for how to use it in your own code.
 
 ## Release Notes
+
+**v5.0.0**
+- **Breaking:** Removed the `isFamilyName` parameter from `StandardizeName` and `TryStandardizeName`. The same rules now apply to given, family, and full names
+- **Breaking:** `StandardizeName` joins two-word particles to each other but not to the root word (`"de la cruz"` gives `"dela cruz"`, `"van der meer"` gives `"vander meer"`), and single particles stay separate (`"van dyke"`, `"vander lee"`). Only `mc` and `st` still join the next word (`"mc donald"` gives `"mcdonald"`)
+- **Breaking:** Comparing single words no longer matches spaced and joined spellings such as `"van dyke"` and `"vandyke"`; compare adjacent words too (see [StandardizeName](#standardizename) for an example)
+- **Breaking:** Small fixes to Arabic `abd` names (`"abdur allah"` gives `"abdullah"`, `"abd esh shakur"` gives `"abdul shakur"`, `"abdieliz"` stays whole), and standardizing a name twice now always gives the same result as once
+- **Breaking:** `Transform.OutputVersion` is now `5`: rebuild stored `StandardizeName` values
+- The [companion tools](#companion-tools) and the North Carolina word counts use the new `StandardizeName` rules
 
 **v4.1.0**
 - Added `JaroWinkler` (`ISimilarity`) and `Similarity.JaroWinkler` (Winkler's comparator, `strcmp95`) with configurable prefix scale, `ReadOnlySpan<char>` and `minSimilarity` overloads, and zero steady-state heap allocations (on `.NET 10`, about 2.2–2.8× as fast as a direct C# port of Winkler's `strcmp95` C code on person names, and 1.8–10× as fast on longer strings)

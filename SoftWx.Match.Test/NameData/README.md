@@ -2,7 +2,7 @@
 
 Input and expected-result files for `NameRegressionTest`, which runs the Transform name pipeline over real names and compares the results with the recorded results.
 
-The pipeline is `NormalizeString` (with `DigitHandling.CommonTypos`), then `StandardizeName` (with `isFamilyName: true` for family names), then `SimplifiedWord` on each unique word of the standardized names.
+The pipeline is `NormalizeString` (with `DigitHandling.CommonTypos`), then `StandardizeName`, then `SimplifiedWord` on each unique word of the standardized names.
 
 ## Files
 
@@ -33,6 +33,6 @@ Results are matched by name and by word, never by line number. So names can be a
 - **Added or removed names** make the test inconclusive until the new results are accepted.
 - **A changed result** fails the test. The failure lists each change, along with the census frequency it affects.
 
-To accept the current results as the new expected results, set `SOFTWX_NAMEDATA_ACCEPT=1` and run the tests again. Review the change with `git diff` before committing it. A full report of each run is written next to the test assembly, as `name-regression-sample.txt`.
+To accept the current results as the new expected results, set `SOFTWX_NAMEDATA_ACCEPT=1` and run the tests again. Any existing expected file whose contents change is backed up to `<file>.bak` before it is overwritten. Review the change with `git diff` before committing it. A full report of each run is written next to the test assembly, as `name-regression-sample.txt`.
 
 The same test also runs against the full name files and their expected results when they are in `SoftWx.Match.Test/FullNameData`. That folder is git-ignored, so the full data never reaches the repo. You can set `SOFTWX_NAMEDATA` to use a different folder; otherwise the full test is skipped when the files aren't there.

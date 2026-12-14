@@ -156,13 +156,15 @@ namespace SoftWx.Match.AotTest {
             string longNorm = "  " + new string('A', 300) + "  ";
             AssertEqualString(new string('a', 300), longNorm.NormalizeString(), "Transform.NormalizeString oversized");
 
-            // Transform.StandardizeName (Arabic abd, van der, de la, isFamilyName, span, TryStandardizeName, oversized)
+            // Transform.StandardizeName (Arabic abd, particle pairs, mc/st, overlap, span, TryStandardizeName, oversized)
             AssertEqualString("abdul rahman", Transform.StandardizeName("abd al rahman"), "Transform.StandardizeName abd al");
             AssertEqualString("abdul rahman", "abdurrahman".StandardizeName(), "Transform.StandardizeName sun-letter");
-            AssertEqualString("vanderpool", "van der pool".StandardizeName(isFamilyName: true), "Transform.StandardizeName van der");
-            AssertEqualString("delacruz", "de la cruz".StandardizeName(isFamilyName: true), "Transform.StandardizeName de la");
-            AssertEqualString("van william", "van william".StandardizeName(isFamilyName: false), "Transform.StandardizeName safe given");
-            AssertEqualString("vandyke", "van dyke".StandardizeName(isFamilyName: true), "Transform.StandardizeName surname particle");
+            AssertEqualString("vander pool", "van der pool".StandardizeName(), "Transform.StandardizeName van der");
+            AssertEqualString("dela cruz", "de la cruz".StandardizeName(), "Transform.StandardizeName de la");
+            AssertEqualString("van dela cruz", "van de la cruz".StandardizeName(), "Transform.StandardizeName van de la");
+            AssertEqualString("mcdonald", "mc donald".StandardizeName(), "Transform.StandardizeName mc");
+            AssertEqualString("van william", "van william".StandardizeName(), "Transform.StandardizeName safe given");
+            AssertEqualString("van dyke", "van dyke".StandardizeName(), "Transform.StandardizeName single particle");
             AssertEqualString(null, Transform.StandardizeName((string?)null), "Transform.StandardizeName null");
             AssertEqualString(string.Empty, Transform.StandardizeName(string.Empty), "Transform.StandardizeName empty");
             Span<char> stdBuf = stackalloc char[64];

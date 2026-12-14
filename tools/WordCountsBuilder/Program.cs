@@ -21,9 +21,9 @@ namespace SoftWx.Match {
               wordcounts.csv  The file to create or overwrite.
               --min-total N   Leave out words whose given plus family count is below N (default 1).
 
-            Each name is normalized and standardized with the SoftWx.Match Transform functions
-            (family names as family names), then split on spaces. A word counts once per person
-            per field. The placeholders NMN and NMI are skipped; suffixes such as JR are kept.
+            Each name is normalized and standardized with the SoftWx.Match Transform functions,
+            then split on spaces. A word counts once per person per field. The placeholders NMN
+            and NMI are skipped; suffixes such as JR are kept.
             """;
 
         // Exit codes: 0 = success, 1 = runtime or file error, 2 = invalid usage or arguments.

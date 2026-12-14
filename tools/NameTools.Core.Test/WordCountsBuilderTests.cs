@@ -23,7 +23,8 @@ namespace SoftWx.Match {
             Assert.AreEqual(((long)1, (long)0), b.GetCounts("jr"), "Suffixes are kept.");
             Assert.AreEqual(((long)0, (long)0), b.GetCounts("nmn"), "Placeholders are skipped.");
             Assert.AreEqual(1, b.PlaceholdersSkipped);
-            Assert.AreEqual(((long)0, (long)1), b.GetCounts("delacruz"), "Family particles are joined.");
+            Assert.AreEqual(((long)0, (long)1), b.GetCounts("dela"), "Two-word particle pairs are joined.");
+            Assert.AreEqual(((long)0, (long)1), b.GetCounts("cruz"), "Particle roots stay separate.");
             Assert.AreEqual(((long)1, (long)0), b.GetCounts("jose"));
             Assert.AreEqual(((long)0, (long)1), b.GetCounts("smith"));
             Assert.AreEqual(((long)0, (long)1), b.GetCounts("jones"));
