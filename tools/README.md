@@ -47,7 +47,7 @@ standardized with `Transform.StandardizeName`, then split on spaces. A word coun
 and then by word.
 
 `../Data/NCnamewordcounts.csv` was built this way, with no minimum, from
-`NCgivenFamily.csv` (8,946,803 North Carolina voters; 786,572 words, about 12 s):
+`NCgivenFamily.csv` (8,946,803 North Carolina voters; 785,474 words, about 13 s):
 
 ```
 dotnet run --project WordCountsBuilder -c Release -- <path to>/NCgivenFamily.csv ../Data/NCnamewordcounts.csv
