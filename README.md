@@ -281,7 +281,7 @@ Unlike [Double Metaphone](#double-metaphone), each word has just one code, so co
 
 Words that share a code are candidates, not certain matches, so compare them further, for example with `DamerauOSA` or `SimplifiedWord`. On the 15,436 words that at least 100 people have in the North Carolina word counts, two words with the same Amphone code were about 2.5 times as likely to be variants of one name as two words with the same primary Double Metaphone code, and Amphone found slightly more of the variants (judged by `SimplifiedWord` and the [name groups](#name-groups)). Some variants still get different codes, such as Sean and Shawn or Mayer and Meyer; modifying rules to better match those typically breaks other matches. Simplified name groups are better able to handle those cases.
 
-Letters are compared without regard to case, and letters other than `A`–`Z`, `Ç`, and `Ñ` are skipped, so run `NormalizeString` first and encode one word at a time. Words without codes (with no letters to encode) match nothing. Encoding allocates nothing except the string returned, and the span overload allocates nothing. `Amphone` is about 1.2 to 2 times as fast as this library's `DoubleMetaphone`, depending on the names.
+Letters are compared without regard to case. Characters other than `A`–`Z`, `Ç`, and `Ñ` have no sound, but separate repeated sounds as a vowel does, so run `NormalizeString` first and encode one word at a time. Words without codes (with no letters to encode) match nothing. Encoding allocates nothing except the string returned, and the span overload allocates nothing. `Amphone` is about 1.5 to 2.5 times as fast as this library's `DoubleMetaphone`, depending on the names.
 
 ```csharp
 using SoftWx.Match;

@@ -62,6 +62,7 @@ namespace SoftWx.Match.Test {
         [DataRow("knight", "NTE")]
         [DataRow("wright", "RTE")]
         [DataRow("wade", "WTA")]
+        [DataRow("w", "W")]
         [DataRow("hiatt", "HTE")]
         [DataRow("yolanda", "JLNTO")]
         [DataRow("yvette", "AFTE")]
@@ -103,6 +104,10 @@ namespace SoftWx.Match.Test {
         [DataRow("breaux", "BRE")]
         [DataRow("hux", "HKSO")]
         [DataRow("muñoz", "MNSO")]
+        // a letter repeated is one sound, unless a vowel or another character separates it
+        [DataRow("anna", "ANA")]
+        [DataRow("nan", "NNA")]
+        [DataRow("n-n", "NN")]
         // no letters, or only silent ones
         [DataRow(null, "")]
         [DataRow("", "")]
@@ -150,6 +155,9 @@ namespace SoftWx.Match.Test {
         [DataRow("mack", "mckee")]
         [DataRow("", "")]
         [DataRow(null, "h")]
+        [DataRow("h", "hh")]
+        [DataRow("123", "h")]
+        [DataRow("123", "123")]
         public void AmphoneShouldNotMatchDifferentWords(string word1, string word2) {
             Assert.IsFalse(Amphone.Match(word1, word2));
         }
@@ -186,9 +194,19 @@ namespace SoftWx.Match.Test {
         }
 
         [TestMethod]
-        public void AmphoneShouldRejectInvalidMaxLength() {
-            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Amphone.Encode("john", 0));
-            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Amphone.Match("john", "jon", 0));
+        [DataRow(0)]
+        [DataRow(-1)]
+        [DataRow(int.MinValue)]
+        public void AmphoneShouldRejectInvalidMaxLength(int maxLength) {
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Amphone.Encode("john", maxLength));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Amphone.Encode("john".AsSpan(), maxLength));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Amphone.Match("john", "jon", maxLength));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Amphone.Match("john".AsSpan(), "jon".AsSpan(), maxLength));
+        }
+
+        [TestMethod]
+        public void AmphoneShouldWriteNothingToAnEmptySpan() {
+            Assert.AreEqual(0, Amphone.Encode("john", Span<char>.Empty));
         }
 
         [TestMethod]

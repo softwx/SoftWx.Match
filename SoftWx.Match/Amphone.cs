@@ -27,8 +27,9 @@ namespace SoftWx.Match {
     /// <para>Codes are 5 characters long at most by default. A shorter maximum length gives the start of the
     /// longer code.</para>
     /// <para>Letters are compared without regard to case. Characters other than <c>A</c>–<c>Z</c>, <c>Ç</c>, and
-    /// <c>Ñ</c> are skipped, so give it words normalized with <c>Transform.NormalizeString</c> or similar, one
-    /// word at a time. <see langword="null"/> is treated the same as <c>""</c>.</para>
+    /// <c>Ñ</c> have no sound, but separate repeated sounds as a vowel does, so give it words normalized with
+    /// <c>Transform.NormalizeString</c> or similar, one word at a time. <see langword="null"/> is treated the same
+    /// as <c>""</c>.</para>
     /// <para>The methods are thread-safe and have no steady-state heap allocations, except for the string that
     /// <see cref="Encode(string?, int)"/> and <see cref="Encode(ReadOnlySpan{char}, int)"/> return.</para>
     /// <para>Source: <see href="https://github.com/softwx/SoftWx.Match"/>.</para>
@@ -103,17 +104,19 @@ namespace SoftWx.Match {
             char previous = '\0';     // the last sound added, or '\0' after a vowel, so "nn" is one N but "nan" is two
             char firstVowel = '\0';
 
-            int i = EncodeStart(word, code, ref length, ref previous);
+            (char startSound, int i) = EncodeStart(word);
+            if (startSound != '\0') Add(code, ref length, ref previous, startSound);
             for (; i < word.Length && length < code.Length; i++) {
                 char next = CharAt(word, i + 1);
                 char sound;
-                switch (CharAt(word, i)) {
+                switch (Lower(word[i])) {
                     case 'a': case 'e': case 'i': case 'o': case 'u': case 'y':
                         previous = '\0';
                         if (firstVowel == '\0' && !IsSilentVowel(word, i)) firstVowel = VowelClass(word, i);
                         continue;
                     case 'b': sound = 'B'; break;
-                    case 'c': sound = EncodeC(word, ref i); break;
+                    // Copy i so non-inlined EncodeC/EncodeG don't address-expose i onto the stack across the loop.
+                    case 'c': { int pos = i; sound = EncodeC(word, ref pos); i = pos; break; }
                     case 'ç': sound = 'S'; break;
                     case 'd':
                         if (next == 'j' || (next == 'g' && IsFrontVowel(CharAt(word, i + 2)))) {   // rodgers
@@ -124,8 +127,8 @@ namespace SoftWx.Match {
                         }
                         break;
                     case 'f': case 'v': sound = 'F'; break;
-                    case 'g': sound = EncodeG(word, ref i); break;
-                    case 'h': case 'w': continue;
+                    case 'g': { int pos = i; sound = EncodeG(word, ref pos); i = pos; break; }
+                    case 'h': case 'w': continue;   // silent after the start; unlike a vowel, doesn't separate repeated sounds
                     case 'j': sound = 'J'; break;
                     case 'k': case 'q': sound = 'K'; break;
                     case 'l': sound = 'L'; break;
@@ -154,8 +157,8 @@ namespace SoftWx.Match {
                         Add(code, ref length, ref previous, 'K');
                         sound = 'S';
                         break;
-                    case 'z': sound = next == 'h' ? 'X' : 'S'; break;
-                    default:
+                    case 'z': sound = next == 'h' ? 'X' : 'S'; break;   // zhao; the h is then silent
+                    default:   // not a letter: no sound, but separates repeated sounds as a vowel does
                         previous = '\0';
                         continue;
                 }
@@ -165,42 +168,34 @@ namespace SoftWx.Match {
             return length;
         }
 
-        // Encodes the letters that sound different at the start of a word, and returns the position of the next
-        // letter to encode.
-        private static int EncodeStart(ReadOnlySpan<char> word, Span<char> code, ref int length, ref char previous) {
-            char first = CharAt(word, 0), second = CharAt(word, 1);
-            char sound;
+        // Encodes the letters that sound different at the start of a word, returning the starting sound
+        // (or '\0' if none) and the position of the next letter to encode.
+        private static (char Sound, int Start) EncodeStart(ReadOnlySpan<char> word) {
+            char first = Lower(word[0]), second = CharAt(word, 1);
             switch (first) {
                 case 'a': case 'e': case 'i': case 'o': case 'u':
-                    Add(code, ref length, ref previous, 'A');
-                    return 0;   // the vowel itself is still to be read
+                    return ('A', 0);                               // the vowel itself is still to be read
                 case 'y':
-                    if (!IsVowel(second)) goto case 'i';   // yvette
-                    sound = 'J';                           // yolanda
-                    break;
+                    return IsVowel(second) ? ('J', 1) : ('A', 0);   // yolanda, but yvette starts with a vowel sound
                 case 'g': case 'k':
-                    return second == 'n' ? 1 : 0;          // gnann, knight
+                    return ('\0', second == 'n' ? 1 : 0);          // gnann, knight
                 case 'p':
-                    return second is 'n' or 's' ? 1 : 0;
+                    return ('\0', second is 'n' or 's' ? 1 : 0);   // psaila
                 case 'h':
-                    if (!IsVowel(second)) return 1;
-                    sound = 'H';
-                    break;
+                    return IsVowel(second) ? ('H', 1) : ('\0', 1);
                 case 'w':
-                    if (second == 'r') return 1;           // wright
-                    sound = 'W';
-                    break;
-                case 'x': sound = second == 'i' ? 'J' : 'S'; break;   // ximena, but not xavier
-                default: return 0;
+                    return second == 'r' ? ('\0', 1) : ('W', 1);   // wright
+                case 'x':
+                    return (second == 'i' ? 'J' : 'S', 1);         // ximena, but not xavier
+                default:
+                    return ('\0', 0);
             }
-            Add(code, ref length, ref previous, sound);
-            return 1;
         }
 
         // The EncodeX methods return the sound of the letter at i, or '\0' if it is silent, and move i to the last
         // letter that is part of that sound.
 
-        // C: K by default, S before E, I or Y, and X (ch, sh) for most CH.
+        // C: K by default, S before E, I or Y, and X (ch, sh) for most CH, for CCE and CCI, and for ICIA.
         private static char EncodeC(ReadOnlySpan<char> word, ref int i) {
             char before = CharAt(word, i - 1), next = CharAt(word, i + 1), after = CharAt(word, i + 2);
             if (i == 1 && before == 'm' && next is 'e' or 'h' or 'i') return 'K';   // mcewen, mchugh, mciver
@@ -211,8 +206,10 @@ namespace SoftWx.Match {
                     return hard ? 'K' : 'X';
                 case 'i' when i == 2 && before == 'a' && after == 'n' && CharAt(word, 0) == 'm':
                     return 'K';                                                     // macintyre
+                case 'i' when before == 'i' && after == 'a':
+                    return 'X';                                                     // patricia, but not garcia
                 case 'e': case 'i': case 'y':
-                    return before == 'i' && next == 'i' && after == 'a' ? 'X' : 'S';   // patricia, but not garcia
+                    return 'S';
                 case 'c':
                     if (after is not ('e' or 'i') || before is 'm' or 'a') return 'K';
                     i++;
@@ -221,7 +218,7 @@ namespace SoftWx.Match {
                     i++;
                     return 'S';
                 case 'g': case 'k': case 'q':
-                    i++;                                                            // mcgee
+                    i++;                                                            // beck, mcgee: the next letter is part of the K (so the g in mcgee isn't soft)
                     return 'K';
                 default:
                     return 'K';
@@ -246,15 +243,16 @@ namespace SoftWx.Match {
                 case 'e' or 'i':
                     return false;                                                   // rachel
                 default:
-                    return before == 'a' && CharAt(word, i - 2) is var start && !IsVowel(start) && start != 'r';
-                                                                                    // zachary, bach, but not roach or rachael
+                    if (before != 'a') return false;
+                    char start = CharAt(word, i - 2);
+                    return !IsVowel(start) && start != 'r';                         // zachary, bach, but not roach or rachael
             }
         }
 
         // G: K by default, J for soft G, mostly before E, I or Y.
         private static char EncodeG(ReadOnlySpan<char> word, ref int i) {
             char before = CharAt(word, i - 1), next = CharAt(word, i + 1), after = CharAt(word, i + 2);
-            bool atEnd = i + 3 >= word.Length;      // the two letters after the G end the word
+            bool atEnd = i + 3 >= word.Length;      // at most two letters follow the G
             switch (next) {
                 case 'h':
                     i++;
@@ -264,19 +262,24 @@ namespace SoftWx.Match {
                     i++;
                     return 'K';                     // peggy, higgins
                 case 'n':
-                    return atEnd && after == '\0' ? '\0' : 'K';                     // sign, but not agnes
+                    return after == '\0' ? '\0' : 'K';       // sign, but not agnes
                 case 'l':
                     return after == 'i' && IsVowel(before) ? '\0' : 'K';            // tagliaro
                 case 'y':
                     return 'J';
                 case 'e':
                     if (after == 't') return 'K';                                   // getz, leget
-                    if (i == 0) return after is 'b' or 'h' or 'i' || (after == 'r' && CharAt(word, 3) is 'b' or 'h' or 'k') ? 'K' : 'J';   // geiger, gerhard
-                    return (atEnd && (after == 'n' || (after == 'l' && IsVowel(before))))                        // hagen, nagel, but not angel
-                        || (after == 'r' && CharAt(word, i + 3) == 't') ? 'K' : 'J';                             // hagerty
+                    if (i == 0) {                           // geiger, gerhard, but not gene
+                        return after is 'b' or 'h' or 'i' || (after == 'r' && CharAt(word, 3) is 'b' or 'h' or 'k') ? 'K' : 'J';
+                    }
+                    // hagen, nagel, but not angel
+                    if (atEnd && (after == 'n' || (after == 'l' && IsVowel(before)))) return 'K';
+                    return after == 'r' && CharAt(word, i + 3) == 't' ? 'K' : 'J';   // hagerty
                 case 'i':
                     if (i == 0) return after is 'a' or 'm' or 'n' or 'o' or 'r' or 'u' ? 'J' : 'K';             // gina, but not gibson
-                    return after == 'l' || (after == 'n' && (atEnd || CharAt(word, i + 3) is 'n' or 's')) ? 'K' : 'J';   // hagins, but not virginia
+                    // Always K before IL, for surnames like cargill and magill, though virgil has a J sound.
+                    if (after == 'l') return 'K';
+                    return after == 'n' && (atEnd || CharAt(word, i + 3) is 'n' or 's') ? 'K' : 'J';   // hagins, but not virginia
                 default:
                     return 'K';
             }
@@ -296,10 +299,10 @@ namespace SoftWx.Match {
                 }
                 if (IsFrontVowel(after)) i++;                                       // priscilla
             }
-            return next == 's' && after == 'h' ? '\0' : 'S';
+            return next == 's' && after == 'h' ? '\0' : 'S';   // ssh: the second s makes the sound
         }
 
-        // T: T by default (TH too), X for TCH, S for TS and TZ.
+        // T: T by default (TH too), X for TCH and ITIA, S for TS and TZ.
         private static char EncodeT(ReadOnlySpan<char> word, ref int i) {
             char next = CharAt(word, i + 1), after = CharAt(word, i + 2);
             if (next == 'c' && after == 'h') {
@@ -310,7 +313,7 @@ namespace SoftWx.Match {
                 i++;
                 return 'S';                                                         // fritz
             }
-            if (next == 't' && after is 's' or 'z') return '\0';
+            if (next == 't' && after is 's' or 'z') return '\0';                    // potts: the second t makes the sound
             return next == 'i' && after == 'a' && CharAt(word, i - 1) == 'i' ? 'X' : 'T';   // letitia
         }
 
@@ -360,10 +363,13 @@ namespace SoftWx.Match {
 
         private static bool IsVowel(char c) => c is 'a' or 'e' or 'i' or 'o' or 'u' or 'y';
 
-        // The lower-case character at i, or '\0' outside the word. Only ASCII letters, Ç and Ñ are lower-cased.
-        private static char CharAt(ReadOnlySpan<char> word, int i) {
-            if ((uint)i >= (uint)word.Length) return '\0';
-            char c = word[i];
+        // The lower-cased character at i (see Lower), or '\0' outside the word.
+        private static char CharAt(ReadOnlySpan<char> word, int i) =>
+            (uint)i >= (uint)word.Length ? '\0' : Lower(word[i]);
+
+        // Lower-cases ASCII A-Z, Ç and Ñ, leaving everything else unchanged; fast-paths lowercase a-z.
+        private static char Lower(char c) {
+            if ((uint)(c - 'a') <= 'z' - 'a') return c;
             return c is >= 'A' and <= 'Z' or 'Ç' or 'Ñ' ? (char)(c | 0x20) : c;
         }
     }
