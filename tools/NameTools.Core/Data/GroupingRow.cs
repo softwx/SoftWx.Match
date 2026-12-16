@@ -23,14 +23,14 @@ namespace SoftWx.Match {
     /// <see cref="Main"/> key, the key of the name's canonical spelling.</summary>
     /// <param name="Main">The main (canonical) simplified key.</param>
     /// <param name="Simplified">The member simplified key.</param>
-    /// <param name="Strength">How strongly the two are linked: above 0 and up to 1, with two decimals.</param>
+    /// <param name="Similarity">How alike the two names are: above 0 and up to 1, with two decimals.</param>
     /// <param name="Reason">Why the two are linked.</param>
     /// <param name="MainExample">A common word with the main key, such as <c>michael</c> for <c>michel</c>.</param>
     /// <param name="Example">A common word with the member key.</param>
     /// <param name="Note">An optional note.</param>
     /// <param name="Reviewed">The day a person last reviewed the row (saving it in the Grouper counts), or
     /// <see langword="null"/> if it has not been reviewed since it was added or last changed by ingesting.</param>
-    public sealed record GroupingRow(string Main, string Simplified, decimal Strength, GroupingReason Reason,
+    public sealed record GroupingRow(string Main, string Simplified, decimal Similarity, GroupingReason Reason,
             string MainExample, string Example, string Note, DateOnly? Reviewed = null) {
 
         /// <summary>The format of a review date in the file, such as <c>2026-12-10</c>.</summary>
@@ -39,11 +39,11 @@ namespace SoftWx.Match {
         /// <summary>The reasons, in the order the apps list them.</summary>
         public static GroupingReason[] Reasons { get; } = Enum.GetValues<GroupingReason>();
 
-        /// <summary>Gets the default strength for a reason: Spelling 0.95, Nickname 0.90, Cultural 0.85,
+        /// <summary>Gets the default similarity for a reason: Spelling 0.95, Nickname 0.90, Cultural 0.85,
         /// Abbreviation 0.85.</summary>
         /// <param name="reason">The reason.</param>
-        /// <returns>The reason's default strength.</returns>
-        public static decimal DefaultStrength(GroupingReason reason) => reason switch {
+        /// <returns>The reason's default similarity.</returns>
+        public static decimal DefaultSimilarity(GroupingReason reason) => reason switch {
             GroupingReason.Spelling => 0.95m,
             GroupingReason.Nickname => 0.90m,
             _ => 0.85m,
@@ -65,30 +65,30 @@ namespace SoftWx.Match {
             return false;
         }
 
-        /// <summary>Whether a strength is valid: above 0 and up to 1, with at most two decimals.</summary>
-        /// <param name="strength">The strength.</param>
+        /// <summary>Whether a similarity is valid: above 0 and up to 1, with at most two decimals.</summary>
+        /// <param name="similarity">The similarity.</param>
         /// <returns><see langword="true"/> if valid.</returns>
-        public static bool IsValidStrength(decimal strength) =>
-            strength > 0m && strength <= 1m && strength == Math.Round(strength, 2);
+        public static bool IsValidSimilarity(decimal similarity) =>
+            similarity > 0m && similarity <= 1m && similarity == Math.Round(similarity, 2);
 
-        /// <summary>Parses a strength written with <c>.</c> as the decimal point: above 0 and up to 1,
+        /// <summary>Parses a similarity written with <c>.</c> as the decimal point: above 0 and up to 1,
         /// with at most two decimals.</summary>
-        /// <param name="text">The strength text, such as <c>0.85</c>.</param>
-        /// <param name="strength">The parsed strength.</param>
-        /// <returns><see langword="true"/> if <paramref name="text"/> is a valid strength.</returns>
-        public static bool TryParseStrength(string? text, out decimal strength) {
-            if (decimal.TryParse(text?.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out strength)
-                && IsValidStrength(strength)) {
+        /// <param name="text">The similarity text, such as <c>0.85</c>.</param>
+        /// <param name="similarity">The parsed similarity.</param>
+        /// <returns><see langword="true"/> if <paramref name="text"/> is a valid similarity.</returns>
+        public static bool TryParseSimilarity(string? text, out decimal similarity) {
+            if (decimal.TryParse(text?.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out similarity)
+                && IsValidSimilarity(similarity)) {
                 return true;
             }
-            strength = 0m;
+            similarity = 0m;
             return false;
         }
 
-        /// <summary>Formats a strength as written in the file: two decimals with <c>.</c>.</summary>
-        /// <param name="strength">The strength.</param>
-        /// <returns>The strength text, such as <c>0.85</c>.</returns>
-        public static string FormatStrength(decimal strength) => strength.ToString("0.00", CultureInfo.InvariantCulture);
+        /// <summary>Formats a similarity as written in the file: two decimals with <c>.</c>.</summary>
+        /// <param name="similarity">The similarity.</param>
+        /// <returns>The similarity text, such as <c>0.85</c>.</returns>
+        public static string FormatSimilarity(decimal similarity) => similarity.ToString("0.00", CultureInfo.InvariantCulture);
 
         /// <summary>Formats a review date as written in the file: <c>yyyy-MM-dd</c>, or empty if none.</summary>
         /// <param name="reviewed">The date, or <see langword="null"/>.</param>
@@ -109,7 +109,7 @@ namespace SoftWx.Match {
             return true;
         }
 
-        /// <summary>Whether another row says the same thing as this one: the same keys, strength, reason,
+        /// <summary>Whether another row says the same thing as this one: the same keys, similarity, reason,
         /// examples and note. The review date is not compared.</summary>
         /// <param name="other">The other row.</param>
         /// <returns><see langword="true"/> if only the review dates (if anything) differ.</returns>

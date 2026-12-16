@@ -31,8 +31,8 @@ namespace SoftWx.Match.Test {
                 string main = f[0], member = f[1];
                 if (main == member) failures.Add($"line {line}: main and simplified are both '{main}'");
                 if (!pairs.Add((main, member))) failures.Add($"line {line}: duplicate {main} -> {member}");
-                if (!double.TryParse(f[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double strength) || strength <= 0 || strength > 1) {
-                    failures.Add($"line {line}: strength '{f[2]}' is not above 0 and at most 1");
+                if (!double.TryParse(f[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double similarity) || similarity <= 0 || similarity > 1) {
+                    failures.Add($"line {line}: similarity '{f[2]}' is not above 0 and at most 1");
                 }
                 string mainKey = Transform.SimplifiedWord(f[4]), memberKey = Transform.SimplifiedWord(f[5]);
                 if (mainKey != main) failures.Add($"line {line}: main '{main}' but SimplifiedWord('{f[4]}') is '{mainKey}'");

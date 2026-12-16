@@ -25,7 +25,7 @@ SoftWx.Match has no external dependencies, and minimal internal dependencies. Ea
 
 - **Single algorithm (instance + static `Distance`/`Similarity` methods):** copy `Levenshtein.cs`, `DamerauOSA.cs`, `Editex.cs`, `JaroWinkler.cs`, or `BigramDice.cs` along with `Helpers.cs`. If you don't need the interfaces, remove `: IDistance, ISimilarity` (or `: ISimilarity`) from the class declaration; otherwise also copy `IDistance.cs` and/or `ISimilarity.cs`.
 - **`Transform` (`NormalizeString`, `StandardizeName`, `SimplifiedWord`):** copy `Transform.cs` alone (zero internal dependencies).
-- **`DoubleMetaphone`:** copy `DoubleMetaphone.cs` alone (zero internal dependencies).
+- **`DoubleMetaphone` or `Amphone`:** copy `DoubleMetaphone.cs` or `Amphone.cs` alone (zero internal dependencies).
 
 ## Overview
 
@@ -36,7 +36,7 @@ This project started as a place to publish code from a series of blog posts on o
 
 A primary goal of the library is to provide string distance and similarity methods optimized for speed and memory efficiency. Functionality is exposed both as instantiable classes (implementing `IDistance` / `ISimilarity`) and as static methods; both are thread-safe, and instances hold no mutable state, so a single instance can be shared across threads.
 
-SoftWx.Match is a 100% safe managed C# implementation of Wagner-Fischer Levenshtein, Damerau-Levenshtein OSA, Editex phonetic edit distance, Jaro-Winkler similarity, bigram (Sørensen-Dice) similarity, and Double Metaphone phonetic codes — ideal for short strings (person names, words, identifiers), with zero steady-state allocations. The edit distances also exit early for bounded `maxDistance` / `minSimilarity` filtering, and bigram similarity with `minSimilarity` skips pairs whose lengths alone rule out a match. For unbounded edit distance on long strings (or bulk 1-to-many ASCII searches against a fixed query), bit-parallel algorithms such as Myers/Hyyrö are asymptotically faster.
+SoftWx.Match is a 100% safe managed C# implementation of Wagner-Fischer Levenshtein, Damerau-Levenshtein OSA, Editex phonetic edit distance, Jaro-Winkler similarity, bigram (Sørensen-Dice) similarity, and Double Metaphone and Amphone phonetic codes — ideal for short strings (person names, words, identifiers), with zero steady-state allocations. The edit distances also exit early for bounded `maxDistance` / `minSimilarity` filtering, and bigram similarity with `minSimilarity` skips pairs whose lengths alone rule out a match. For unbounded edit distance on long strings (or bulk 1-to-many ASCII searches against a fixed query), bit-parallel algorithms such as Myers/Hyyrö are asymptotically faster.
 
 ## Distance
 
@@ -259,6 +259,44 @@ Span<char> p = stackalloc char[4], a = stackalloc char[4];
 DoubleMetaphone.Encode("schneider".AsSpan(), p, a, out int pLength, out int aLength); // XNTR, SNTR
 ```
 
+## Amphone
+
+`Amphone` (American phonetic) encodes name words so that spellings that sound alike in American English get the same code. It was designed for this library, for names collected in an English-language setting in the United States, including the Spanish, German, Arabic, and other names common there. It may also work well in other English-speaking countries, but is likely to be less useful the further a setting is from that.
+
+Unlike [Double Metaphone](#double-metaphone), each word has just one code, so codes are simple to store, index, and compare. The code is the word's consonant sounds, then one letter for its first vowel if there is room. The vowel keeps short names that sound different apart: John and Jon share a code, but Jane and Jean each have their own.
+
+| Word | Code | Same code |
+|---|---|---|
+| john | JNO | jon, joan, juan |
+| jane | JNA | jan, jayne |
+| stephen | STFNE | steven, stefan, stephanie |
+| catherine | KTRNA | kathryn, katrina |
+| michael | MKLE | micheal, miguel |
+| michelle | MXLE | mitchell |
+| perry | PRA | parry |
+
+- **Consonants:** `B F H J K L M N P R S T W X`. `F` includes v, `J` includes soft g and a y that starts the word, `S` includes z, `T` includes d and th, and `X` is the sh and ch sounds. `H` and `W` are used only at the start of the word.
+- **Vowels:** `A` at the start means the word starts with a vowel. The vowel at the end is `A` for a (and er or err before a vowel), `E` for e, i, or y, and `O` for o, u, au, aw, eu, or ew.
+- **Length:** codes are 5 characters long at most by default. A length of 4 matches a few more variants, such as Dolores and Delores, but also many more unrelated names, such as Christopher and Christine. Above 6, almost nothing changes.
+
+Words that share a code are candidates, not certain matches, so compare them further, for example with `DamerauOSA` or `SimplifiedWord`. On the 15,436 words that at least 100 people have in the North Carolina word counts, two words with the same Amphone code were about 2.5 times as likely to be variants of one name as two words with the same primary Double Metaphone code, and Amphone found slightly more of the variants (judged by `SimplifiedWord` and the [name groups](#name-groups)). Some variants still get different codes, such as Sean and Shawn or Mayer and Meyer; modifying rules to better match those typically breaks other matches. Simplified name groups are better able to handle those cases.
+
+Letters are compared without regard to case, and letters other than `A`–`Z`, `Ç`, and `Ñ` are skipped, so run `NormalizeString` first and encode one word at a time. Words without codes (with no letters to encode) match nothing. Encoding allocates nothing except the string returned, and the span overload allocates nothing. `Amphone` is about 1.2 to 2 times as fast as this library's `DoubleMetaphone`, depending on the names.
+
+```csharp
+using SoftWx.Match;
+
+string code = Amphone.Encode("catherine");                // "KTRNA"
+code = Amphone.Encode("christopher", maxLength: 6);       // "KRSTFR"
+
+bool match = Amphone.Match("stephen", "steven");          // true
+match = Amphone.Match("john", "jane");                    // false
+
+// Write the code to a span, without allocating
+Span<char> buffer = stackalloc char[Amphone.DefaultMaxLength];
+int length = Amphone.Encode("schneider".AsSpan(), buffer); // XNTRE
+```
+
 ## Transform
 
 Static and extension methods on `Transform` prepare and simplify strings and words for fuzzy matching without requiring instance state.
@@ -417,8 +455,8 @@ The [`tools/`](https://github.com/softwx/SoftWx.Match/tree/master/tools) folder 
 Windows and Linux; the desktop apps use Avalonia UI). They have their own solution and are not part of the NuGet package.
 
 - **Simplified Name Grouper** edits name groups: links between `SimplifiedWord` keys that are spellings,
-  nicknames, cultural forms or abbreviations of the same name, each with a strength.
-- **Word Match Visualizer** shows the words that best match a typed name word, and how each method scores them.
+  nicknames, cultural forms or abbreviations of the same name, each with a similarity.
+- **Word Match Visualizer** shows the words that best match a typed name word, and how similar each method finds them.
 - **Name Transform** (`transform`) shows what the Transform functions make of a name: its normalized and
   standardized forms, and each word with its `SimplifiedWord` key.
 
@@ -443,7 +481,7 @@ Each row links a group's main key to one member:
 | Column | Meaning |
 |---|---|
 | `main`, `simplified` | The `SimplifiedWord` keys of the group's main name and of the member |
-| `strength` | How well the two match, above 0 and up to 1 |
+| `similarity` | How alike the two are, above 0 and up to 1 |
 | `reason` | Spelling, Nickname, Cultural (a form from another language) or Abbreviation |
 | `main_example`, `example` | A common name word for each key |
 | `note` | Optional comment |
@@ -451,13 +489,13 @@ Each row links a group's main key to one member:
 
 ### Using the groups in your code
 
-A main key and its member match at the member's strength. Two members of the same group match at the product of their strengths. Don't follow links from one group into another, because unrelated names soon end up connected. If two keys are linked in more than one way, use the strongest.
+A main key and its member have the member's similarity. Two members of the same group have the product of their similarities. Don't follow links from one group into another, because unrelated names soon end up connected. If two keys are linked in more than one way, use the highest similarity.
 
 ```csharp
 using System.Globalization;
 using SoftWx.Match;
 
-// Every group each key belongs to, with its strength there. A main key is in its own group at 1.
+// Every group each key belongs to, with its similarity there. A main key is in its own group at 1.
 var groups = new Dictionary<string, Dictionary<string, double>>();
 foreach (string line in File.ReadLines("namegroups.csv").Skip(1)) {
     string[] f = line.Split(',');   // the first three columns never contain commas or quotes
@@ -465,17 +503,17 @@ foreach (string line in File.ReadLines("namegroups.csv").Skip(1)) {
     Add(f[1], f[0], double.Parse(f[2], CultureInfo.InvariantCulture));
 }
 
-double score = GroupScore("william", "bill");       // 0.95
-score = GroupScore("bill", "guillermo");            // 0.8075 (0.95 × 0.85)
-score = GroupScore("william", "robert");            // 0
+double similarity = GroupSimilarity("william", "bill");    // 0.95
+similarity = GroupSimilarity("bill", "guillermo");         // 0.8075 (0.95 × 0.85)
+similarity = GroupSimilarity("william", "robert");         // 0
 
-void Add(string key, string main, double strength) {
+void Add(string key, string main, double similarity) {
     if (!groups.TryGetValue(key, out var mains)) groups[key] = mains = [];
-    mains[main] = strength;
+    mains[main] = similarity;
 }
 
-// Scores two words already prepared with NormalizeString and StandardizeName.
-double GroupScore(string word1, string word2) {
+// The similarity of two words already prepared with NormalizeString and StandardizeName.
+double GroupSimilarity(string word1, string word2) {
     string key1 = word1.SimplifiedWord()!, key2 = word2.SimplifiedWord()!;
     if (key1 == key2) return key1.Length > 0 ? 1 : 0;   // two missing names are not a match
     if (!groups.TryGetValue(key1, out var mains1) || !groups.TryGetValue(key2, out var mains2)) return 0;
@@ -483,9 +521,9 @@ double GroupScore(string word1, string word2) {
 }
 ```
 
-These are the links' raw scores. The Visualizer shows lower ones because it subtracts a confidence penalty for each method, and more for short keys: william and bill score 0.85 there (0.95 − 0.05 for a name group − 0.05 for the 3-letter key `bil`). If you combine group scores with other methods, you will probably want similar penalties.
+These are raw similarities. The Visualizer shows lower ones because it subtracts a confidence penalty for each method, and more for short keys: william and bill have 0.85 there (0.95 − 0.05 for a name group − 0.05 for the 3-letter key `bil`). If you combine group similarities with other methods, you will probably want similar penalties.
 
-The same key, main and strength rows work as a database table, joined to itself on the main key. The keys depend on the `SimplifiedWord` rules, so use the `namegroups.csv` from the same release as your version of the library.
+The same key, main and similarity rows work as a database table, joined to itself on the main key. The keys depend on the `SimplifiedWord` rules, so use the `namegroups.csv` from the same release as your version of the library.
 
 ### Adding and reviewing groups
 
@@ -502,7 +540,7 @@ The Visualizer uses all the links, reviewed or not, so you can see the effect of
 The groups most worth adding are those for the names your data contains most often:
 
 1. Build a word counts file from your names with [`WordCountsBuilder`](https://github.com/softwx/SoftWx.Match/blob/master/tools/README.md#building-a-word-counts-file) (run from the source code). It lists the most common words first. Open it in both apps with **File > Open Word Counts**.
-2. Working down from the top, type each word in the Word Match Visualizer. Look for variants and nicknames you know that are missing from the list or score low, and for ones found only by a method such as Damerau-Levenshtein rather than by simplified name or name group.
+2. Working down from the top, type each word in the Word Match Visualizer. Look for variants and nicknames you know that are missing from the list or have a low similarity, and for ones found only by a method such as Damerau-Levenshtein rather than by simplified name or name group.
 3. Add the missing links in the Grouper, then choose **File > Reload** in the Visualizer to see the effect.
 
 Pairs of records you already know are the same person are another good source: look for name words that differ between the two and aren't linked yet.
@@ -511,7 +549,7 @@ Pairs of records you already know are the same person are another good source: l
 
 Years ago, I developed a complete person-matching algorithm for lookup and record linkage in a large system. It stored each person's name in two fields, givenNames and familyNames, each of which could hold multiple name words. I found that normalizing and standardizing names made name matching much more successful. The matching itself used a combination of simplified names (an improved version of that function is included here as `SimplifiedWord`), Damerau-Levenshtein distance, sorted bigrams, and a more traditional phonetic algorithm (not Soundex). Simplified names were also paired with a weighted grouping mechanism that connected buckets: spelling variants of the same canonical name that were spread across more than one bucket, nicknames, non-English names translated to English (Guillermo → William), and name abbreviations. This grouping made it easy to link variant spellings of a nickname to the variant spellings of the canonical name. This worked much better than a simple nickname lookup table, which typically only considers the most common spelling. This focus on name variants was needed because it seems common for people to be given extremely creative spellings of common given names. For example, our database held over 100 legal name spellings of Jacqueline, and many of them did not match well at all using distance functions like Damerau-Levenshtein or phonetic algorithms like Double Metaphone.
 
-This library includes the normalization, standardization, and word simplification transforms, Damerau-Levenshtein distance, bigram similarity (the `sortPairs` option of `BigramDice` ignores letter order within each bigram, as that system did), and Double Metaphone.
+This library includes the normalization, standardization, and word simplification transforms, Damerau-Levenshtein distance, bigram similarity (the `sortPairs` option of `BigramDice` ignores letter order within each bigram, as that system did), and the Double Metaphone and Amphone phonetic algorithms.
 
 Name grouping is supported by a data file and the [companion tools](#companion-tools) rather than by the NuGet package. `Data/namegroups.csv` is a starter set of groups covering spelling variants, nicknames, names translated from other languages, and abbreviations. Use it as is, or extend it with the Simplified Name Grouper to suit your own names. See [Name Groups](#name-groups) for how to use it in your own code.
 
@@ -523,7 +561,10 @@ Name grouping is supported by a data file and the [companion tools](#companion-t
 - **Breaking:** Comparing single words no longer matches spaced and joined spellings such as `"van dyke"` and `"vandyke"`; compare adjacent words too (see [StandardizeName](#standardizename) for an example)
 - **Breaking:** Small fixes to Arabic `abd` names (`"abdur allah"` gives `"abdullah"`, `"abd esh shakur"` gives `"abdul shakur"`, `"abdieliz"` stays whole), and standardizing a name twice now always gives the same result as once
 - **Breaking:** `Transform.OutputVersion` is now `5`: rebuild stored `StandardizeName` values
+- Added [`Amphone`](#amphone), a new phonetic algorithm for names in the United States, with one code per word, `Match`, configurable code length, `ReadOnlySpan<char>` overloads, and no allocations beyond the returned strings. Names that share a code are about 2.5 times as likely to be variants of one name as with Double Metaphone's primary codes
+- The Word Match Visualizer also matches by `Amphone` codes, with its own confidence penalty and code length
 - The [companion tools](#companion-tools) and the North Carolina word counts use the new `StandardizeName` rules
+- The companion tools say "similarity" where they said "strength" or "score", and the `strength` column of `namegroups.csv` is now `similarity`. The tools still read files with the old column name
 
 **v4.1.0**
 - Added `JaroWinkler` (`ISimilarity`) and `Similarity.JaroWinkler` (Winkler's comparator, `strcmp95`) with configurable prefix scale, `ReadOnlySpan<char>` and `minSimilarity` overloads, and zero steady-state heap allocations (on `.NET 10`, about 2.2–2.8× as fast as a direct C# port of Winkler's `strcmp95` C code on person names, and 1.8–10× as fast on longer strings)

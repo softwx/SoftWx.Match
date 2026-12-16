@@ -11,7 +11,7 @@ using System.Linq;
 
 namespace SoftWx.Match {
     /// <summary>A way two name words can match. The order is the order the apps list them in, and the
-    /// order that breaks a tie between two methods with the same adjusted score.</summary>
+    /// order that breaks a tie between two methods with the same similarity after penalties.</summary>
     public enum MatchMethod {
         /// <summary>The words have the same <see cref="Transform.SimplifiedWord(string)"/> key.</summary>
         SimplifiedName,
@@ -29,6 +29,8 @@ namespace SoftWx.Match {
         /// <summary>Editex (Zobel and Dart) phonetic edit distance: an edit distance in which letters that can
         /// sound alike cost less to swap, and doubled letters are free.</summary>
         Editex,
+        /// <summary>The words' Amphone phonetic codes match: 1.0 if the codes are equal.</summary>
+        Amphone,
         /// <summary>The words' Double Metaphone phonetic codes match: 1.0 if the primary codes are equal, 0.9 if
         /// one word's primary equals the other's alternate, 0.8 if only the alternates are equal.</summary>
         DoubleMetaphone,
@@ -42,6 +44,7 @@ namespace SoftWx.Match {
         public static string DisplayName(this MatchMethod method) => method switch {
             MatchMethod.SimplifiedName => "Simplified name",
             MatchMethod.NameGroup => "Name group",
+            MatchMethod.Amphone => "Amphone",
             MatchMethod.DoubleMetaphone => "Double Metaphone",
             MatchMethod.Damerau => "Damerau",
             MatchMethod.Editex => "Editex",
@@ -53,8 +56,8 @@ namespace SoftWx.Match {
     }
 
     /// <summary>The confidence penalty for each <see cref="MatchMethod"/>: the penalty is subtracted from the
-    /// method's raw score (a result below 0 counts as 0), because a raw score from one method is not as
-    /// trustworthy as the same raw score from another. A method's score can be at most 1 − its penalty.</summary>
+    /// method's raw similarity (a result below 0 counts as 0), because a raw similarity from one method is not as
+    /// trustworthy as the same raw similarity from another. A method's similarity can be at most 1 − its penalty.</summary>
     /// <remarks>There is also a short-key penalty for simplified keys of 1, 2 and 3 letters, whose buckets hold
     /// together less well: it is added to the simplified name penalty for a short key, and to the name group
     /// penalty for each short key the link joins (see <see cref="ShortKey(int)"/>).
@@ -76,7 +79,8 @@ namespace SoftWx.Match {
         private readonly double[] _shortKey = [.. Enumerable.Range(0, MaxShortKeyLength + 1).Select(DefaultShortKey)];
 
         /// <summary>Creates penalties with the defaults: 0.04 for simplified name, 0.05 for name group, 0.12 for
-        /// bigram and sorted bigram, 0.15 for Damerau and Editex, 0.22 for Jaro-Winkler, and 0.25 for Double Metaphone;
+        /// bigram and sorted bigram, 0.15 for Damerau and Editex, 0.20 for Amphone, 0.22 for Jaro-Winkler, and 0.25 for
+        /// Double Metaphone;
         /// short-key penalties of 0.20, 0.10 and 0.05 for keys of 1, 2 and 3 letters.</summary>
         public MatchAdjustments() {
             _values = Methods.ToDictionary(m => m, Default);
@@ -102,6 +106,7 @@ namespace SoftWx.Match {
             MatchMethod.SortedBigram => 0.12,
             MatchMethod.Damerau => 0.15,
             MatchMethod.Editex => 0.15,
+            MatchMethod.Amphone => 0.20,
             MatchMethod.DoubleMetaphone => 0.25,
             MatchMethod.JaroWinkler => 0.22,
             MatchMethod.SimplifiedName => 0.04,
@@ -143,11 +148,11 @@ namespace SoftWx.Match {
         /// <returns>The name.</returns>
         public static string ShortKeyName(int length) => ShortKeyPrefix + length.ToString(CultureInfo.InvariantCulture);
 
-        /// <summary>Applies a penalty to a raw score.</summary>
-        /// <param name="raw">The method's raw score, 0 to 1.</param>
+        /// <summary>Applies a penalty to a raw similarity.</summary>
+        /// <param name="raw">The method's raw similarity, 0 to 1.</param>
         /// <param name="penalty">The method's penalty.</param>
         /// <returns><paramref name="raw"/> − <paramref name="penalty"/>, or 0 if that is below 0. The result is
-        /// rounded to 12 decimals, so that equal-looking scores are equal: 0.95 − 0.05 is 0.9000000000000000
+        /// rounded to 12 decimals, so that equal-looking similarities are equal: 0.95 − 0.05 is 0.9000000000000000
         /// rather than 0.8999999999999999, and ties with 1.0 − 0.10 like it should.</returns>
         public static double Apply(double raw, double penalty) => Math.Max(0, Math.Round(raw - penalty, 12));
 

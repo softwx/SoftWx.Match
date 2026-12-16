@@ -6,6 +6,7 @@ SortedBigram,0.12
 JaroWinkler,0.22
 Damerau,0.15
 Editex,0.15
+Amphone,0.20
 DoubleMetaphone,0.25
 ShortKey1,0.20
 ShortKey2,0.10

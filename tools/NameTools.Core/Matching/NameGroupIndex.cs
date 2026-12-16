@@ -9,23 +9,23 @@ using System.Globalization;
 
 namespace SoftWx.Match {
     /// <summary>How a name group links two simplified keys.</summary>
-    /// <param name="Strength">The link's strength.</param>
-    /// <param name="Description">How the strength was worked out, such as
+    /// <param name="Similarity">The link's similarity.</param>
+    /// <param name="Description">How the similarity was worked out, such as
     /// <c>wiliam → bil (Nickname 0.90)</c> or <c>bil ↔ wilaim = 0.855 (0.90 × 0.95), both in wiliam</c>.</param>
-    public sealed record GroupLink(double Strength, string Description);
+    public sealed record GroupLink(double Similarity, string Description);
 
-    /// <summary>Scores how name groups link simplified keys, from a groupings file's rows.</summary>
+    /// <summary>Gives the similarity of simplified keys linked by name groups, from a groupings file's rows.</summary>
     /// <remarks>
-    /// <para>Two keys are scored by the strongest of these, and links are not chained further:</para>
+    /// <para>Two keys have the highest similarity of these, and links are not chained further:</para>
     /// <list type="bullet">
-    /// <item>The same key: <see cref="SameKeyStrength"/>.</item>
-    /// <item>One key heads a group and the other is a member: the member's strength.</item>
-    /// <item>Both keys are members of the same group: the product of their strengths.</item>
+    /// <item>The same key: <see cref="SameKeySimilarity"/>.</item>
+    /// <item>One key heads a group and the other is a member: the member's similarity.</item>
+    /// <item>Both keys are members of the same group: the product of their similarities.</item>
     /// </list>
     /// </remarks>
     public sealed class NameGroupIndex {
-        /// <summary>The score for two words with the same simplified key.</summary>
-        public const double SameKeyStrength = 1.0;
+        /// <summary>The similarity of two words with the same simplified key.</summary>
+        public const double SameKeySimilarity = 1.0;
 
         private readonly Dictionary<string, List<GroupingRow>> _byMain = new(StringComparer.Ordinal);
         private readonly Dictionary<string, List<GroupingRow>> _byMember = new(StringComparer.Ordinal);
@@ -48,26 +48,26 @@ namespace SoftWx.Match {
         /// <returns>The linked keys and their links.</returns>
         public Dictionary<string, GroupLink> LinksFrom(string key) {
             var links = new Dictionary<string, GroupLink>(StringComparer.Ordinal);
-            void Offer(string other, double strength, Func<string> describe) {
+            void Offer(string other, double similarity, Func<string> describe) {
                 if (other == key) return;
-                if (!links.TryGetValue(other, out var existing) || strength > existing.Strength) {
-                    links[other] = new GroupLink(strength, describe());
+                if (!links.TryGetValue(other, out var existing) || similarity > existing.Similarity) {
+                    links[other] = new GroupLink(similarity, describe());
                 }
             }
-            // The key heads groups: each member at its strength.
+            // The key heads groups: each member at its similarity.
             foreach (var row in Rows(_byMain, key)) {
-                Offer(row.Simplified, (double)row.Strength,
-                    () => $"{row.Main} → {row.Simplified} ({row.Reason} {Format(row.Strength)})");
+                Offer(row.Simplified, (double)row.Similarity,
+                    () => $"{row.Main} → {row.Simplified} ({row.Reason} {Format(row.Similarity)})");
             }
-            // The key is a member: its main at its strength, and the other members at the product.
+            // The key is a member: its main at its similarity, and the other members at the product.
             foreach (var mine in Rows(_byMember, key)) {
-                Offer(mine.Main, (double)mine.Strength,
-                    () => $"{mine.Main} → {mine.Simplified} ({mine.Reason} {Format(mine.Strength)})");
+                Offer(mine.Main, (double)mine.Similarity,
+                    () => $"{mine.Main} → {mine.Simplified} ({mine.Reason} {Format(mine.Similarity)})");
                 foreach (var other in Rows(_byMain, mine.Main)) {
                     if (other.Simplified == key) continue;
-                    Offer(other.Simplified, (double)(other.Strength * mine.Strength),
-                        () => $"{other.Simplified} ↔ {key} = {Format(other.Strength * mine.Strength)} "
-                            + $"({Format(other.Strength)} × {Format(mine.Strength)}), both in {mine.Main}");
+                    Offer(other.Simplified, (double)(other.Similarity * mine.Similarity),
+                        () => $"{other.Simplified} ↔ {key} = {Format(other.Similarity * mine.Similarity)} "
+                            + $"({Format(other.Similarity)} × {Format(mine.Similarity)}), both in {mine.Main}");
                 }
             }
             return links;

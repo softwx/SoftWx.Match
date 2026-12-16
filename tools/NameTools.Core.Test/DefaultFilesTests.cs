@@ -89,7 +89,7 @@ namespace SoftWx.Match {
             string data = Path.Combine(_root, "Data");
             Directory.CreateDirectory(data);
             File.WriteAllText(Path.Combine(data, "groups.csv"),
-                "main,simplified,strength,reason,main_example,example,note\r\nmichel,mike,0.90,Nickname,michael,mike,\r\n");
+                "main,simplified,similarity,reason,main_example,example,note\r\nmichel,mike,0.90,Nickname,michael,mike,\r\n");
             WriteConfig($$"""
                 {
                   "WordCounts": {{JsonSerializer.Serialize(TestData.CensusPath)}},

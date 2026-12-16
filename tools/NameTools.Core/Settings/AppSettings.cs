@@ -50,6 +50,10 @@ namespace SoftWx.Match {
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public int? CodeLength { get; set; }
 
+        /// <summary>The Amphone code length the Word Match Visualizer uses. Empty means its default.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int? AmphoneLength { get; set; }
+
         /// <summary>The match methods the Word Match Visualizer leaves out of its list (unchecked), by
         /// <see cref="MatchMethod"/> name. Empty means all are included; unknown names are ignored.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

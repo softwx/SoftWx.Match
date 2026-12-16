@@ -5,6 +5,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Text;
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Running;
@@ -898,6 +900,155 @@ namespace SoftWx.Match.Benchmark {
                 sum += (int)DoubleMetaphone.Match(this.left[i], this.right[i]);
             }
             return sum;
+        }
+    }
+
+    /// <summary>Benchmarks <see cref="Amphone"/> on person names.</summary>
+    [MemoryDiagnoser]
+    public class AmphoneBenchmarks {
+        private const int PairCount = 16;
+        private string[] left = null!;
+        private string[] right = null!;
+
+        /// <summary>Initializes 16 similar person-name pairs.</summary>
+        [GlobalSetup]
+        public void Setup() {
+            this.left = new string[PairCount];
+            this.right = new string[PairCount];
+            for (int i = 0; i < PairCount; i++) {
+                (this.left[i], this.right[i]) = JaroWinklerNameBenchmarks.SimilarPairs[i];
+            }
+        }
+
+        /// <summary>Benchmarks encoding a name to a code string.</summary>
+        [Benchmark(OperationsPerInvoke = PairCount)]
+        public int Encode() {
+            int sum = 0;
+            for (int i = 0; i < PairCount; i++) {
+                sum += Amphone.Encode(this.left[i]).Length;
+            }
+            return sum;
+        }
+
+        /// <summary>Benchmarks encoding a name to a character span, without allocating.</summary>
+        [Benchmark(OperationsPerInvoke = PairCount)]
+        public int EncodeSpan() {
+            Span<char> code = stackalloc char[Amphone.DefaultMaxLength];
+            int sum = 0;
+            for (int i = 0; i < PairCount; i++) {
+                sum += Amphone.Encode(this.left[i], code);
+            }
+            return sum;
+        }
+
+        /// <summary>Benchmarks comparing two names, which encodes both.</summary>
+        [Benchmark(OperationsPerInvoke = PairCount)]
+        public int Match() {
+            int sum = 0;
+            for (int i = 0; i < PairCount; i++) {
+                sum += Amphone.Match(this.left[i], this.right[i]) ? 1 : 0;
+            }
+            return sum;
+        }
+    }
+
+    /// <summary>Benchmarks <see cref="Amphone"/> across 256 shuffled person-name pairs mixing in-order, transposed, and dissimilar inputs.</summary>
+    [MemoryDiagnoser]
+    public class AmphoneShuffledNameBenchmarks {
+        private string[] left = null!;
+        private string[] right = null!;
+
+        /// <summary>Initializes 256 shuffled mixed person-name pairs.</summary>
+        [GlobalSetup]
+        public void Setup() {
+            (this.left, this.right) = JaroWinklerShuffledNameBenchmarks.BuildShuffledNamePairs();
+        }
+
+        /// <summary>Benchmarks encoding shuffled names to code strings.</summary>
+        [Benchmark(OperationsPerInvoke = JaroWinklerShuffledNameBenchmarks.PairCount)]
+        public int Encode() {
+            int sum = 0;
+            for (int i = 0; i < JaroWinklerShuffledNameBenchmarks.PairCount; i++) {
+                sum += Amphone.Encode(this.left[i]).Length;
+            }
+            return sum;
+        }
+
+        /// <summary>Benchmarks encoding shuffled names to a character span, without allocating.</summary>
+        [Benchmark(OperationsPerInvoke = JaroWinklerShuffledNameBenchmarks.PairCount)]
+        public int EncodeSpan() {
+            Span<char> code = stackalloc char[Amphone.DefaultMaxLength];
+            int sum = 0;
+            for (int i = 0; i < JaroWinklerShuffledNameBenchmarks.PairCount; i++) {
+                sum += Amphone.Encode(this.left[i], code);
+            }
+            return sum;
+        }
+
+        /// <summary>Benchmarks comparing shuffled name pairs, which encodes both.</summary>
+        [Benchmark(OperationsPerInvoke = JaroWinklerShuffledNameBenchmarks.PairCount)]
+        public int Match() {
+            int sum = 0;
+            for (int i = 0; i < JaroWinklerShuffledNameBenchmarks.PairCount; i++) {
+                sum += Amphone.Match(this.left[i], this.right[i]) ? 1 : 0;
+            }
+            return sum;
+        }
+    }
+
+    /// <summary>Compares <see cref="Amphone"/> with <see cref="DoubleMetaphone"/> on thousands of different names
+    /// from the unit tests' sample. The other phonetic benchmarks repeat a few names, which the processor's branch
+    /// predictor learns, so they show shorter times than varied names take.</summary>
+    [MemoryDiagnoser]
+    public class PhoneticNameListBenchmarks {
+        private const int NameCount = 4096;
+        private string[] names = null!;
+
+        /// <summary>Picks the names, in a random order that is the same each run.</summary>
+        [GlobalSetup]
+        public void Setup() {
+            string folder = FindNameDataFolder();
+            string[] files = ["givennames.txt", "familynames.txt"];
+            string[] all = files
+                .SelectMany(file => File.ReadLines(Path.Combine(folder, file)))
+                .SelectMany(line => Transform.NormalizeString(line.Split('\t')[0]).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                .Distinct()
+                .ToArray();
+            new Random(42).Shuffle(all);
+            this.names = all[..NameCount];
+        }
+
+        /// <summary>Benchmarks encoding names with Double Metaphone (primary and alternate codes).</summary>
+        [Benchmark(Baseline = true, OperationsPerInvoke = NameCount)]
+        public int DoubleMetaphoneEncodeSpan() {
+            Span<char> primary = stackalloc char[DoubleMetaphone.DefaultMaxLength];
+            Span<char> alternate = stackalloc char[DoubleMetaphone.DefaultMaxLength];
+            int sum = 0;
+            foreach (string name in this.names) {
+                DoubleMetaphone.Encode(name, primary, alternate, out _, out int alternateLength);
+                sum += alternateLength;
+            }
+            return sum;
+        }
+
+        /// <summary>Benchmarks encoding names with Amphone.</summary>
+        [Benchmark(OperationsPerInvoke = NameCount)]
+        public int AmphoneEncodeSpan() {
+            Span<char> code = stackalloc char[Amphone.DefaultMaxLength];
+            int sum = 0;
+            foreach (string name in this.names) {
+                sum += Amphone.Encode(name, code);
+            }
+            return sum;
+        }
+
+        // The unit tests' sample names. BenchmarkDotNet runs from a folder of its own below this project's.
+        private static string FindNameDataFolder() {
+            for (DirectoryInfo? folder = new(AppContext.BaseDirectory); folder != null; folder = folder.Parent) {
+                string path = Path.Combine(folder.FullName, "SoftWx.Match.Test", "NameData");
+                if (Directory.Exists(path)) return path;
+            }
+            throw new DirectoryNotFoundException("SoftWx.Match.Test/NameData was not found above " + AppContext.BaseDirectory);
         }
     }
 }

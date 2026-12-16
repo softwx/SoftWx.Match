@@ -118,23 +118,23 @@ groupings path opens another groupings file, like **File > Open Groupings**.
 - Type a **Primary Name** and a **Name to Group**. Each shows its simplified key and its bucket's
   words by popularity (total, given and family counts), and the groups the key is in. The primary
   list also shows each group the key heads, with that group's words, ordered by reason (Spelling,
-  Nickname, Cultural, Abbreviation), then strength, then the group's population.
+  Nickname, Cultural, Abbreviation), then similarity, then the group's population.
 - If the Name to Group key is a member of one of those groups, each other member shows, in blue
-  italics, the strength the two match with through the main key: for example
+  italics, the similarity the two have through the main key: for example
   `bil ↔ wilaim = 0.855  (0.90 × 0.95)`.
 - The edit area on the right follows the two names. If their keys are already grouped, it edits
   that row (**Save** and **Delete**). Otherwise it adds a new row (**Add**). Choosing a reason when
-  adding fills in its default strength: Spelling 0.95, Nickname 0.90, Cultural 0.85, Abbreviation
-  0.85. Editing keeps the saved strength. Type a strength, or use the up/down arrows just to its
+  adding fills in its default similarity: Spelling 0.95, Nickname 0.90, Cultural 0.85, Abbreviation
+  0.85. Editing keeps the saved similarity. Type a similarity, or use the up/down arrows just to its
   right, the Up/Down keys or the mouse wheel over it: each changes it by 0.05, up to 1.00 and down to
   0.05 (the arrows hold to repeat; a second press within 0.3 s, as in a double click, is ignored).
 - **Reviewing**: each mapping records the day a person last reviewed it. Saving or adding a mapping
   in the Grouper counts as reviewing it, and stamps today's date. The edit area shows *Reviewed
   2026-12-10* or *Not reviewed*. When the row is unchanged, its Save button reads **Reviewed** and
   just stamps the date (greyed out if the row is already reviewed). Ctrl+Enter does the same from
-  anywhere in the window, even while typing a strength. A second Save or Reviewed within 0.4 s of the last is ignored, so a double click doesn't also review the next mapping.
+  anywhere in the window, even while typing a similarity. A second Save or Reviewed within 0.4 s of the last is ignored, so a double click doesn't also review the next mapping.
 - **View > Review List** (Ctrl+R; hidden until you first turn it on) shows a list of the mappings on the left, sorted by their example
-  words (such as *andrew → andy*), with the keys, reason, strength and any review date under each.
+  words (such as *andrew → andy*), with the keys, reason, similarity and any review date under each.
   **Unreviewed** (the default) lists only mappings not yet reviewed, so the list is what is left to
   do; **All** lists every mapping, with ✓ on reviewed ones. Click a mapping (or move with the arrow
   keys) to edit it. With the list shown, Save, Reviewed or Delete moves straight on to the next
@@ -153,9 +153,9 @@ groupings path opens another groupings file, like **File > Open Groupings**.
   already grouped the other way round, the warning says that instead of suggesting it. Other warnings,
   such as the primary already being a member of another group, still show on their own lines.
 - **⇄ Switch** (beside Primary Name, shown only when the two names are grouped by a Spelling row)
-  makes the name to group the primary. Their row is reversed (strength, reason and note kept, the
+  makes the name to group the primary. Their row is reversed (similarity, reason and note kept, the
   examples swapped, stamped reviewed today), and every other row of the group, of any reason, moves
-  to the new primary with its strength, reason, note and review date. Rows where either name is a
+  to the new primary with its similarity, reason, note and review date. Rows where either name is a
   member of some other group are not changed. It asks first, and when the new primary's canonical
   word is not the group's most popular, the question says so and gives both populations. It is
   refused if the new primary already heads a row for a member of the group: delete or regroup that
@@ -190,9 +190,10 @@ groupings path opens another groupings file, like **File > Open Groupings**.
   Counts**, goes back to following the defaults file.
 - **Groupings**: by default `../Data/namegroups.csv`. **File > Open Groupings** opens
   any other file, and **File > New Groupings** creates an empty one. Format: UTF-8 with BOM, CRLF (LF is read too, as git may check the file out with LF), header row, RFC 4180 quoting; columns
-  `main,simplified,strength,reason,main_example,example,note,reviewed`, found by name. `reviewed` is
+  `main,simplified,similarity,reason,main_example,example,note,reviewed`, found by name. `reviewed` is
   the review date as `yyyy-MM-dd` (such as `2026-12-10`), or empty if not reviewed; files without
-  the column are read as unreviewed, and the column is added on the next save. Other columns (such
+  the column are read as unreviewed, and the column is added on the next save. Files whose `similarity` column has its old name, `strength`,
+  are read too, and the next save renames it. Other columns (such
   as the old `bucket_people` and `bucket_words`) are ignored and left out when saving.
 - A file with invalid rows is not opened. A dialog lists each problem with the row's line number and
   raw text, and the previously open file stays open.
@@ -210,15 +211,15 @@ if it does not exist, otherwise append to it); the Grouper adds them to `namegro
 person reviews them there.
 
 - Same format as the groupings file: UTF-8, a header row, RFC 4180 quoting, columns
-  `main,simplified,strength,reason,main_example,example,note` (a `reviewed` column is ignored).
-- `main` and `simplified` are `Transform.SimplifiedWord` keys and must differ; `strength` is above 0
+  `main,simplified,similarity,reason,main_example,example,note` (a `reviewed` column is ignored).
+- `main` and `simplified` are `Transform.SimplifiedWord` keys and must differ; `similarity` is above 0
   and up to 1 with at most two decimals; `reason` is Spelling, Nickname, Cultural or Abbreviation;
   `main_example` and `example` are common words with those keys. No two rows for the same keys.
-- Start from the default strength for the reason: Spelling 0.95, Nickname 0.90, Cultural 0.85,
+- Start from the default similarity for the reason: Spelling 0.95, Nickname 0.90, Cultural 0.85,
   Abbreviation 0.85 (the Grouper's defaults). Go lower for a weaker link. Use 1.00 only when the two
-  keys should score as one name; never go above 1.00.
-- Don't raise a strength because a key is short (1 to 3 letters): the Visualizer's short-key penalties
-  lower those links on purpose. Set the strength for how well the names match.
+  keys should count as one name; never go above 1.00.
+- Don't raise a similarity because a key is short (1 to 3 letters): the Visualizer's short-key penalties
+  lower those links on purpose. Set the similarity for how alike the names are.
 - To change an existing mapping, write its whole row, changed, to the new-mappings file. The person
   ingesting is asked whether to replace the existing mapping.
 - Mappings cannot be deleted this way; a person deletes them in the Grouper.
@@ -228,31 +229,33 @@ person reviews them there.
 
 Shows which name words best match a typed word, and why. Type a **Name Word**: it is normalized the
 way the word counts file was, and its simplified key and counts are shown. The list fills with the
-best-matching words (the typed word itself is left out), each with its score, the method that gave
+best-matching words (the typed word itself is left out), each with its similarity, the method that gave
 it, its simplified key and its popularity. **Show up to** under the list sets how many: pick a
 number or type any from 1 to 10,000 (default 100, remembered between sessions; an invalid entry is
 outlined in red and the last valid number stays in use). The search runs on every keystroke over
 every word in the counts file (about 0.3 s for the ~195,000 words of the Census file in a debug build); a new keystroke
 cancels the search in progress.
 
-Every word is scored by each method, and that method's **confidence penalty** is subtracted from its
-raw score (0 to 1); a result below 0 counts as 0. A penalty takes the same amount off every score, so
-a method can score at most 1 − its penalty, and its scores keep the same spacing. The highest score
+Every word is compared by each method, and that method's **confidence penalty** is subtracted from its
+**raw similarity** (0 to 1), which gives the **similarity** shown; a result below 0 counts as 0. Only the raw
+similarity is what the library returns or the groupings file holds. A penalty takes the same amount off every one, so
+a method can give at most 1 − its penalty, and its similarities keep the same spacing. The highest similarity
 wins; a tie between methods goes to the one listed first below, and a tie between words goes to the
 more popular word. The list, the detail panel and the penalties editor all use this order.
 
 The penalties below are the built-in defaults, which the **Defaults** button restores. The
 `matchadjustments.csv` that comes with the apps has the same values until you save your own.
 
-| Method | Raw score | Default penalty |
+| Method | Raw similarity | Default penalty |
 |---|---|---|
 | Simplified name | 1.0 when both words have the same simplified key | 0.04 |
-| Name group | From the groupings file (not chained further): one key heads a group and the other is a member: the member's strength. Both keys are members of the same group: the product of their strengths. | 0.05 |
+| Name group | From the groupings file (not chained further): one key heads a group and the other is a member: the member's similarity. Both keys are members of the same group: the product of their similarities. | 0.05 |
 | Bigram | `Similarity.BigramDice`: 2 × shared adjacent pairs / total pairs | 0.12 |
 | Sorted bigram | `new BigramDice(sortPairs: true)`: as Bigram, but each pair's letters are sorted (so `th` matches `ht`) and the first letter counts as a pair of its own | 0.12 |
 | Jaro-Winkler | `Similarity.JaroWinkler`: matching letters within a window, transpositions, and a boost for a common prefix of up to 4 letters | 0.22 |
 | Damerau | `Similarity.DamerauOSA`: 1 − edits / longer length | 0.15 |
-| Editex | `Similarity.Editex` (Zobel & Dart): 1 − cost / (2 × longer length), counting a run of the same letter once in each length (`llamma` counts as 4). Swapping letters in the same sound group (such as `c k q`, `m n`, `d t`) costs 1, other swaps cost 2. Inserting or deleting a letter costs 0 if it repeats the letter before it (so `allan` and `alan` score 1.0), 1 if it is in the same sound group as that letter or follows h or w, and 2 otherwise | 0.15 |
+| Editex | `Similarity.Editex` (Zobel & Dart): 1 − cost / (2 × longer length), counting a run of the same letter once in each length (`llamma` counts as 4). Swapping letters in the same sound group (such as `c k q`, `m n`, `d t`) costs 1, other swaps cost 2. Inserting or deleting a letter costs 0 if it repeats the letter before it (so `allan` and `alan` get 1.0), 1 if it is in the same sound group as that letter or follows h or w, and 2 otherwise | 0.15 |
+| Amphone | `Amphone.Match` on codes of up to 5 characters (see **Amphone length** below): 1.0 if the codes are equal | 0.20 |
 | Double Metaphone | `DoubleMetaphone.Match` on codes of up to 6 characters: 1.0 if the primary codes are equal (strong), 0.9 if one word's primary equals the other's alternate (normal), 0.8 if only the alternates are equal (minimal) | 0.25 |
 
 **Short-key penalties.** Buckets with short simplified keys hold together less well: nearly every
@@ -260,24 +263,24 @@ The penalties below are the built-in defaults, which the **Defaults** button res
 don't belong together (`an`: Ann, Anh, Ahn). So a key of 1, 2 or 3 letters adds a penalty (defaults
 0.20, 0.10 and 0.05; none from 4 letters up):
 
-- Simplified name: added once, for the shared key. Ann → An (key `an`) scores 1.0 − (0.04 + 0.10) = 0.86.
+- Simplified name: added once, for the shared key. Ann → An (key `an`) gets 1.0 − (0.04 + 0.10) = 0.86.
 - Name group: added for each short key the link joins, since a poor fit in a short key's bucket is
   just as likely a poor fit for whatever that key is linked to. Al → Ed through a 0.80 link (keys `al`
-  and `ed`) scores 0.80 − (0.05 + 0.10 + 0.10) = 0.55.
+  and `ed`) gets 0.80 − (0.05 + 0.10 + 0.10) = 0.55.
 
-- Click a word to see every method's score, penalty (such as `0.9000 − 0.15 = 0.7500`) and how it was reached: both simplified keys,
+- Click a word to see every method's raw similarity, penalty and similarity (such as `0.9000 − 0.15 = 0.7500`) and how it was reached: both simplified keys,
   the group link (such as `wilaim ↔ bil = 0.855 (0.95 × 0.90), both in wiliam`), the edit count, the
-  shared bigrams (for sorted bigrams, `^` marks the first letter), the Jaro-Winkler matches, transpositions and prefix boost, the Editex cost, and both words' Double Metaphone codes. The bold method is the one
-  that gave the score. An unchecked method is still scored here, dimmed and marked *(not in list)*,
+  shared bigrams (for sorted bigrams, `^` marks the first letter), the Jaro-Winkler matches, transpositions and prefix boost, the Editex cost, and both words' Amphone and Double Metaphone codes. The bold method is the one
+  that gave the similarity. An unchecked method is still shown here, dimmed and marked *(not in list)*,
   so you can see what it would have given. The detail stays while the typed word is unchanged, even if new penalties
   drop the word from the list.
 - **Confidence Penalties** (0 to 1) take effect as you type them; the list and detail update at once.
   The checkbox before each method's name includes it in the match list (all are checked at first).
   Unchecking a method leaves it out of the list but keeps its penalty, and dims its name and penalty
   (still editable); checking it again brings it back with the same penalty. Which methods are checked is
-  remembered between sessions, like **DM Code length**, and is not part of the penalties file, so it
-  doesn't affect Save or Revert. A penalty of 1 also stops a method scoring. Editex has a row to itself,
-  just above Double Metaphone. The short-key penalties (**1 letter**, **2 letters** and
+  remembered between sessions, like the code lengths, and is not part of the penalties file, so it
+  doesn't affect Save or Revert. A penalty of 1 also stops a method matching. Editex has a row to itself,
+  just above Amphone. The short-key penalties (**1 letter**, **2 letters** and
   **3 letters**) share one row below the methods, under *Simple Name short word penalties*, with no checkbox; the detail panel shows how they add up,
   such as `Penalty 0.04 + 0.10 for the 2-letter key an = 0.14.` A changed value is marked *changed*, and an invalid one is outlined in
   red. **Save** copies the previous penalties file to `<file>.bak` first and writes the current values,
@@ -290,6 +293,9 @@ don't belong together (`an`: Ann, Anh, Ahn). So a key of 1, 2 or 3 letters adds 
   with ~500 words; at 6, with ~40) but change nothing for short words, whose codes are shorter anyway.
   Every word's codes are worked out when the word counts load and when the length changes (well under
   a second, even for the NC file), so a search only compares numbers.
+- **Amphone length** (beside the Amphone penalty) does the same for Amphone codes: pick or type 1 to 16 (default 5).
+  4 matches a few more variants (delores and dolores), but also many more unrelated names (christopher
+  and christine); above 6 almost nothing changes.
 - The groupings file is read only here; edit it with the Grouper, then **File > Reload** (F5).
 - **Files**: the groupings, word counts and theme work as in the Grouper. The penalties file is
   by default `../Data/matchadjustments.csv` (set in `NameTools.defaults.json`), with columns `method,penalty`

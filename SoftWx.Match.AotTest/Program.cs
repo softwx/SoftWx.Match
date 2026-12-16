@@ -124,6 +124,15 @@ namespace SoftWx.Match.AotTest {
             AssertEqual((int)DoubleMetaphoneMatch.Strong, (int)DoubleMetaphone.Match(DoubleMetaphone.Encode("kathryn"), DoubleMetaphone.Encode("catherine")), "DoubleMetaphone Match codes");
             AssertEqual(150, DoubleMetaphone.Encode(new string('b', 300).Replace("bb", "ba"), 1000).Primary.Length, "DoubleMetaphone ArrayPool 300-char");
 
+            // Amphone (string, span, maxLength, Match, ArrayPool beyond the 128-char stack buffer)
+            AssertEqualString("KTRNA", Amphone.Encode("catherine"), "Amphone string");
+            AssertEqualString("KRSTFR", Amphone.Encode("CHRISTOPHER".AsSpan(), 6), "Amphone span maxLength");
+            AssertEqualString("", Amphone.Encode(null), "Amphone null");
+            Span<char> amphoneCode = stackalloc char[Amphone.DefaultMaxLength];
+            AssertEqualString("JNO", amphoneCode.Slice(0, Amphone.Encode("john", amphoneCode)).ToString(), "Amphone span code");
+            if (!Amphone.Match("stephen", "steven") || Amphone.Match("john", "jane")) throw new InvalidOperationException("Amphone.Match failed.");
+            AssertEqual(151, Amphone.Encode(new string('b', 300).Replace("bb", "ba"), 1000).Length, "Amphone ArrayPool 300-char");
+
             // Transform.SimplifiedWord (string, span, TrySimplifiedWord, oversized ArrayPool path beyond the 512-char per-thread buffer)
             AssertEqualString("ashly", Transform.SimplifiedWord("ashleigh"), "Transform.SimplifiedWord string");
             AssertEqualString("shnider", "schneider".SimplifiedWord(), "Transform.SimplifiedWord extension");

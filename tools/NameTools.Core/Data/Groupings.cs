@@ -123,9 +123,9 @@ namespace SoftWx.Match {
                 .Concat(Exists(newMain, oldMain) ? [oldMain] : [])];
 
         /// <summary>Makes a member the head of its group, then saves once. The row linking the two is
-        /// reversed (its examples swapped, keeping its strength, reason and note) and stamped
+        /// reversed (its examples swapped, keeping its similarity, reason and note) and stamped
         /// <paramref name="reviewed"/>. Every other row headed by <paramref name="oldMain"/> moves to
-        /// <paramref name="newMain"/>, keeping its strength, reason, note and review date. Rows that have
+        /// <paramref name="newMain"/>, keeping its similarity, reason, note and review date. Rows that have
         /// either key as a member of another group are not changed.</summary>
         /// <param name="oldMain">The key that heads the group now.</param>
         /// <param name="newMain">The member key that will head it.</param>
@@ -230,7 +230,7 @@ namespace SoftWx.Match {
             }
         }
 
-        // Ensures required keys, valid strength, and defined reason before writing.
+        // Ensures required keys, valid similarity, and defined reason before writing.
         private static void Validate(GroupingRow row) {
             if (string.IsNullOrWhiteSpace(row.Main) || string.IsNullOrWhiteSpace(row.Simplified)) {
                 throw new ArgumentException("The main and simplified keys are required.", nameof(row));
@@ -238,8 +238,8 @@ namespace SoftWx.Match {
             if (string.Equals(row.Main, row.Simplified, StringComparison.Ordinal)) {
                 throw new ArgumentException("The main and simplified keys must differ.", nameof(row));
             }
-            if (!GroupingRow.IsValidStrength(row.Strength)) {
-                throw new ArgumentException("The strength must be above 0 and up to 1, with at most two decimals.", nameof(row));
+            if (!GroupingRow.IsValidSimilarity(row.Similarity)) {
+                throw new ArgumentException("The similarity must be above 0 and up to 1, with at most two decimals.", nameof(row));
             }
             if (!Enum.IsDefined(row.Reason)) {
                 throw new ArgumentException("The reason is not valid.", nameof(row));

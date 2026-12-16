@@ -7,16 +7,17 @@ using System;
 using System.Threading.Tasks;
 
 namespace SoftWx.Match {
-    /// <summary>The Double Metaphone codes of every word in a <see cref="WordCounts"/>, worked out once so a
-    /// search only compares numbers.</summary>
-    /// <remarks>Each code is packed into a <see cref="ulong"/>, 4 bits per character, so two codes are equal
+    /// <summary>The Double Metaphone and Amphone codes of every word in a <see cref="WordCounts"/>, worked out
+    /// once so a search only compares numbers.</summary>
+    /// <remarks>Each Double Metaphone code is packed into a <see cref="ulong"/>, 4 bits per character, so two codes are equal
     /// exactly when their numbers are, and an empty code is 0. That limits codes to
-    /// <see cref="MaxCodeLength"/> characters.</remarks>
+    /// <see cref="MaxCodeLength"/> characters. Amphone codes use more letters, so they are packed 8 bits per
+    /// character into a <see cref="UInt128"/>, which has the same limit.</remarks>
     public sealed class PhoneticCodes {
-        /// <summary>The code length used until the user picks another.</summary>
+        /// <summary>The Double Metaphone code length used until the user picks another.</summary>
         public const int DefaultCodeLength = 6;
 
-        /// <summary>The longest code length that can be packed.</summary>
+        /// <summary>The longest code length that can be packed, for either algorithm.</summary>
         public const int MaxCodeLength = 16;
 
         // Index + 1 is a character's 4-bit value; 0 marks the end of a code.
@@ -24,19 +25,25 @@ namespace SoftWx.Match {
 
         private readonly ulong[] _primary;
         private readonly ulong[] _alternate;
+        private readonly UInt128[] _amphone;
 
-        private PhoneticCodes(WordCounts counts, int codeLength, ulong[] primary, ulong[] alternate) {
+        private PhoneticCodes(WordCounts counts, int codeLength, int amphoneLength, ulong[] primary, ulong[] alternate, UInt128[] amphone) {
             Counts = counts;
             CodeLength = codeLength;
+            AmphoneLength = amphoneLength;
             _primary = primary;
             _alternate = alternate;
+            _amphone = amphone;
         }
 
         /// <summary>The words the codes are for, in the same order as <see cref="WordCounts.Words"/>.</summary>
         public WordCounts Counts { get; }
 
-        /// <summary>The maximum code length.</summary>
+        /// <summary>The maximum Double Metaphone code length.</summary>
         public int CodeLength { get; }
+
+        /// <summary>The maximum Amphone code length.</summary>
+        public int AmphoneLength { get; }
 
         /// <summary>Whether a number is a usable code length: from 1 to <see cref="MaxCodeLength"/>.</summary>
         /// <param name="length">The length.</param>
@@ -52,20 +59,38 @@ namespace SoftWx.Match {
 
         /// <summary>Works out the codes of every word.</summary>
         /// <param name="counts">The words.</param>
-        /// <param name="codeLength">The maximum code length, from 1 to <see cref="MaxCodeLength"/>.</param>
+        /// <param name="codeLength">The maximum Double Metaphone code length, from 1 to <see cref="MaxCodeLength"/>.</param>
+        /// <param name="amphoneLength">The maximum Amphone code length, from 1 to <see cref="MaxCodeLength"/>.</param>
         /// <returns>The codes.</returns>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="codeLength"/> is out of range.</exception>
-        public static PhoneticCodes Create(WordCounts counts, int codeLength = DefaultCodeLength) {
+        /// <exception cref="ArgumentOutOfRangeException">A code length is out of range.</exception>
+        public static PhoneticCodes Create(WordCounts counts, int codeLength = DefaultCodeLength,
+                int amphoneLength = Amphone.DefaultMaxLength) {
             ArgumentNullException.ThrowIfNull(counts);
             ValidateCodeLength(codeLength);
+            ValidateCodeLength(amphoneLength);
             var words = counts.Words;
             var primary = new ulong[words.Count];
             var alternate = new ulong[words.Count];
+            var amphone = new UInt128[words.Count];
             Parallel.For(0, words.Count, () => new char[codeLength * 2], (i, _, buffer) => {
                 (primary[i], alternate[i]) = Encode(words[i].Word, codeLength, buffer);
+                amphone[i] = EncodeAmphone(words[i].Word, amphoneLength);
                 return buffer;
             }, _ => { });
-            return new PhoneticCodes(counts, codeLength, primary, alternate);
+            return new PhoneticCodes(counts, codeLength, amphoneLength, primary, alternate, amphone);
+        }
+
+        /// <summary>Gets a word's packed Amphone code.</summary>
+        /// <param name="word">The word.</param>
+        /// <param name="codeLength">The maximum code length, from 1 to <see cref="MaxCodeLength"/>.</param>
+        /// <returns>The packed code, 0 if the word has none.</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="codeLength"/> is out of range.</exception>
+        public static UInt128 EncodeAmphone(string word, int codeLength) {
+            ValidateCodeLength(codeLength);
+            Span<char> code = stackalloc char[codeLength];
+            UInt128 packed = 0;
+            foreach (char c in code[..Amphone.Encode(word, code)]) packed = packed << 8 | c;
+            return packed;
         }
 
         /// <summary>Gets a word's packed primary and alternate codes.</summary>
@@ -95,7 +120,12 @@ namespace SoftWx.Match {
             return packed;
         }
 
-        /// <summary>Gets the packed codes of the word at an index of <see cref="WordCounts.Words"/>.</summary>
+        /// <summary>Gets the packed Amphone code of the word at an index of <see cref="WordCounts.Words"/>.</summary>
+        /// <param name="index">The index.</param>
+        /// <returns>The packed code, 0 if the word has none.</returns>
+        public UInt128 AmphoneCode(int index) => _amphone[index];
+
+        /// <summary>Gets the packed Double Metaphone codes of the word at an index of <see cref="WordCounts.Words"/>.</summary>
         /// <param name="index">The index.</param>
         /// <returns>The packed codes.</returns>
         public (ulong Primary, ulong Alternate) this[int index] => (_primary[index], _alternate[index]);
@@ -114,10 +144,10 @@ namespace SoftWx.Match {
             return DoubleMetaphoneMatch.None;
         }
 
-        /// <summary>The raw score of a match level: 1.0 strong, 0.9 normal, 0.8 minimal, 0 none.</summary>
+        /// <summary>The raw similarity of a match level: 1.0 strong, 0.9 normal, 0.8 minimal, 0 none.</summary>
         /// <param name="level">The level.</param>
-        /// <returns>The raw score.</returns>
-        public static double Score(DoubleMetaphoneMatch level) => level switch {
+        /// <returns>The raw similarity.</returns>
+        public static double RawSimilarity(DoubleMetaphoneMatch level) => level switch {
             DoubleMetaphoneMatch.Strong => 1.0,
             DoubleMetaphoneMatch.Normal => 0.9,
             DoubleMetaphoneMatch.Minimal => 0.8,

@@ -55,7 +55,7 @@
     <Setter Property="Opacity" Value="0.75" />
   </Style>
 
-  <!-- List lines worked out from other rows, such as the strength between two group members. -->
+  <!-- List lines worked out from other rows, such as the similarity between two group members. -->
   <Style Selector="TextBlock.derived">
     <Setter Property="Foreground" Value="{DynamicResource DerivedLineBrush}" />
     <Setter Property="FontStyle" Value="Italic" />

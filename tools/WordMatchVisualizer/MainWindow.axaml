@@ -130,10 +130,10 @@
         <!-- Results -->
         <Grid RowDefinitions="Auto,*,Auto">
           <!-- The header and every row use the same column widths. -->
-          <Grid ColumnDefinitions="40,140,64,128,110,*" Margin="7,0,0,3">
+          <Grid ColumnDefinitions="40,140,80,128,110,*" Margin="7,0,0,3">
             <TextBlock Classes="columnHeader number" Text="#" />
             <TextBlock Grid.Column="1" Classes="columnHeader" Text="Word" />
-            <TextBlock Grid.Column="2" Classes="columnHeader number" Text="Score" />
+            <TextBlock Grid.Column="2" Classes="columnHeader number" Text="Similarity" />
             <TextBlock Grid.Column="3" Classes="columnHeader" Text="Method" />
             <TextBlock Grid.Column="4" Classes="columnHeader" Text="Simple Name" />
             <TextBlock Grid.Column="5" Classes="columnHeader number" Text="Popularity" />
@@ -142,10 +142,10 @@
                    ItemsSource="{Binding Results}" SelectedItem="{Binding SelectedResult}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="m:MatchRow">
-                <Grid ColumnDefinitions="40,140,64,128,110,*">
+                <Grid ColumnDefinitions="40,140,80,128,110,*">
                   <TextBlock Classes="number dim" Text="{Binding Rank}" />
                   <TextBlock Grid.Column="1" Text="{Binding Word}" FontWeight="SemiBold" />
-                  <TextBlock Grid.Column="2" Classes="number" Text="{Binding Score}" />
+                  <TextBlock Grid.Column="2" Classes="number" Text="{Binding Similarity}" />
                   <TextBlock Grid.Column="3" Text="{Binding Method}" />
                   <TextBlock Grid.Column="4" Text="{Binding Key}" FontStyle="Italic" />
                   <TextBlock Grid.Column="5" Classes="number dim" Text="{Binding Popularity}" />
@@ -173,7 +173,7 @@
                   Background="{DynamicResource InfoPanelBackgroundBrush}">
             <ScrollViewer HorizontalScrollBarVisibility="Disabled">
               <Panel Margin="0,0,14,0">
-                <TextBlock Text="Select a match to see how each method scored it." Classes="dim" TextWrapping="Wrap"
+                <TextBlock Text="Select a match to see how similar each method finds it." Classes="dim" TextWrapping="Wrap"
                            IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNull}}" />
                 <StackPanel DataContext="{Binding Detail}" x:DataType="m:MatchDetailView" Spacing="2"
                             IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -207,9 +207,8 @@
             <StackPanel Spacing="4">
               <TextBlock Text="Confidence Penalties" Classes="sectionHeader" />
               <!-- Two methods per row, filled across then down, in MatchMethod order (one cell per method:
-                   add a cell if a method is added). Editex has its row to itself (an empty cell beside it), so Double
-                   Metaphone starts the last row and its code length fills the last cell,
-                   beside the Double Metaphone penalty. -->
+                   add a cell if a method is added). Editex has its row to itself (an empty cell beside it), so
+                   Amphone and Double Metaphone each start a row, with the code length beside the penalty. -->
               <UniformGrid Columns="2">
                 <ContentControl Content="{Binding Adjustments[0]}" ContentTemplate="{StaticResource AdjustmentTemplate}" />
                 <ContentControl Content="{Binding Adjustments[1]}" ContentTemplate="{StaticResource AdjustmentTemplate}" />
@@ -218,10 +217,21 @@
                 <ContentControl Content="{Binding Adjustments[4]}" ContentTemplate="{StaticResource AdjustmentTemplate}" />
                 <ContentControl Content="{Binding Adjustments[5]}" ContentTemplate="{StaticResource AdjustmentTemplate}" />
                 <ContentControl Content="{Binding Adjustments[6]}" ContentTemplate="{StaticResource AdjustmentTemplate}" />
-                <Panel /> <!-- Editex has its row to itself, just above Double Metaphone. -->
+                <Panel /> <!-- beside Editex -->
                 <ContentControl Content="{Binding Adjustments[7]}" ContentTemplate="{StaticResource AdjustmentTemplate}" />
-                <!-- Not part of the adjustments file: it takes effect at once and is remembered per user.
+                <!-- Not part of the adjustments file: a code length takes effect at once and is remembered per user.
                      It has no checkbox; its label and box line up with the names and penalty boxes above it. -->
+                <Grid ColumnDefinitions="28,135,64,*" Margin="0,0,4,3">
+                  <TextBlock Grid.Column="1" Text="Amphone length" VerticalAlignment="Center"
+                             ToolTip.Tip="The Amphone code length" />
+                  <ComboBox x:Name="AmphoneLengthBox" Grid.Column="2" IsEditable="True" MinWidth="0"
+                            HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                            ItemsSource="{x:Static m:VisualizerViewModel.CodeLengthChoices}"
+                            Text="{Binding AmphoneLengthText}"
+                            Classes.invalid="{Binding !AmphoneLengthValid}"
+                            ToolTip.Tip="The most characters in each Amphone code (1 to 16). Longer codes tell more words apart. Takes effect at once." />
+                </Grid>
+                <ContentControl Content="{Binding Adjustments[8]}" ContentTemplate="{StaticResource AdjustmentTemplate}" />
                 <Grid ColumnDefinitions="28,135,64,*" Margin="0,0,4,3">
                   <TextBlock Grid.Column="1" Text="DM Code length" VerticalAlignment="Center"
                              ToolTip.Tip="The Double Metaphone code length" />

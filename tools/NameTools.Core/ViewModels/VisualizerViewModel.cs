@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 
 namespace SoftWx.Match {
     /// <summary>The Word Match Visualizer's main window: type a name word to see the words that match it
-    /// best, and how each match method scored a chosen word. Holds no UI types, so any UI framework
+    /// best, and how each match method rates a chosen word. Holds no UI types, so any UI framework
     /// can bind to it.</summary>
     public sealed class VisualizerViewModel : ObservableObject, IDisposable {
         /// <summary>The app's display name.</summary>
@@ -59,6 +59,8 @@ namespace SoftWx.Match {
         private string _maxResultsText;
         private int _codeLength;
         private string _codeLengthText;
+        private int _amphoneLength;
+        private string _amphoneLengthText;
         private readonly DefaultFiles? _fixedDefaults;
         private readonly AdjustmentRow[] _allAdjustments;
         private DefaultFiles _defaults;
@@ -80,7 +82,9 @@ namespace SoftWx.Match {
             _maxResultsText = _maxResults.ToString(CultureInfo.CurrentCulture);
             _codeLength = _settings.CodeLength is int length && PhoneticCodes.IsValidLength(length) ? length : PhoneticCodes.DefaultCodeLength;
             _codeLengthText = _codeLength.ToString(CultureInfo.CurrentCulture);
-            _codes = PhoneticCodes.Create(_counts, _codeLength);
+            _amphoneLength = _settings.AmphoneLength is int amphone && PhoneticCodes.IsValidLength(amphone) ? amphone : Amphone.DefaultMaxLength;
+            _amphoneLengthText = _amphoneLength.ToString(CultureInfo.CurrentCulture);
+            _codes = PhoneticCodes.Create(_counts, _codeLength, _amphoneLength);
             var excluded = _settings.ExcludedMethods ?? [];
             Adjustments = [.. MatchAdjustments.Methods.Select(m => new AdjustmentRow(m, OnAdjustmentEdited, OnIncludedChanged,
                 isIncluded: !excluded.Contains(m.ToString(), StringComparer.OrdinalIgnoreCase)))];
@@ -165,8 +169,7 @@ namespace SoftWx.Match {
             get => _codeLengthText;
             set {
                 if (!SetProperty(ref _codeLengthText, value ?? "")) return;
-                bool valid = int.TryParse(_codeLengthText.Trim(), NumberStyles.None, CultureInfo.CurrentCulture, out int length)
-                    && PhoneticCodes.IsValidLength(length);
+                bool valid = TryParseCodeLength(_codeLengthText, out int length);
                 if (valid != CodeLengthValid) {
                     CodeLengthValid = valid;
                     OnPropertyChanged(nameof(CodeLengthValid));
@@ -183,20 +186,48 @@ namespace SoftWx.Match {
         /// <summary>Whether <see cref="CodeLengthText"/> is a usable length.</summary>
         public bool CodeLengthValid { get; private set; } = true;
 
-        /// <summary>The code lengths offered in the list; any other from 1 to
+        private static bool TryParseCodeLength(string text, out int length) =>
+            int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.CurrentCulture, out length) && PhoneticCodes.IsValidLength(length);
+
+        /// <summary>The Amphone code length in use, remembered between sessions.</summary>
+        public int AmphoneLength => _amphoneLength;
+
+        /// <summary>The Amphone code length as typed. It works as <see cref="CodeLengthText"/> does.</summary>
+        public string AmphoneLengthText {
+            get => _amphoneLengthText;
+            set {
+                if (!SetProperty(ref _amphoneLengthText, value ?? "")) return;
+                bool valid = TryParseCodeLength(_amphoneLengthText, out int length);
+                if (valid != AmphoneLengthValid) {
+                    AmphoneLengthValid = valid;
+                    OnPropertyChanged(nameof(AmphoneLengthValid));
+                }
+                if (!valid || length == _amphoneLength) return;
+                _amphoneLength = length;
+                OnPropertyChanged(nameof(AmphoneLength));
+                _settings.AmphoneLength = length == Amphone.DefaultMaxLength ? null : length;
+                SaveSettings();
+                CodesCompletion = RecodeAsync();
+            }
+        }
+
+        /// <summary>Whether <see cref="AmphoneLengthText"/> is a usable length.</summary>
+        public bool AmphoneLengthValid { get; private set; } = true;
+
+        /// <summary>The code lengths offered in both lists; any other from 1 to
         /// <see cref="PhoneticCodes.MaxCodeLength"/> can be typed.</summary>
         public static IReadOnlyList<int> CodeLengthChoices { get; } = [4, 5, 6, 7, 8, 10, 12];
 
-        /// <summary>The latest change of code length, for tests.</summary>
+        /// <summary>The latest change of either code length, for tests.</summary>
         internal Task CodesCompletion { get; private set; } = Task.CompletedTask;
 
         // Works out every word's codes again for a new length, off the UI thread. The old codes stay in use
         // until then, and a result is dropped if the length or the words changed meanwhile.
         private async Task RecodeAsync() {
             var counts = _counts;
-            int length = _codeLength;
-            var codes = await Task.Run(() => PhoneticCodes.Create(counts, length));
-            if (counts != _counts || length != _codeLength) return;
+            int length = _codeLength, amphoneLength = _amphoneLength;
+            var codes = await Task.Run(() => PhoneticCodes.Create(counts, length, amphoneLength));
+            if (counts != _counts || length != _codeLength || amphoneLength != _amphoneLength) return;
             _codes = codes;
             RebuildMatcher();
         }
@@ -207,7 +238,7 @@ namespace SoftWx.Match {
         /// <summary>The typed word's own counts, such as <c>william: 3,456 given / 12 family</c>.</summary>
         public string InputCounts { get => _inputCounts; private set => SetProperty(ref _inputCounts, value); }
 
-        /// <summary>The best matches, highest score first.</summary>
+        /// <summary>The best matches, highest similarity first.</summary>
         public IReadOnlyList<MatchRow> Results { get => _results; private set => SetProperty(ref _results, value); }
 
         /// <summary>The match whose details are shown.</summary>
@@ -221,7 +252,7 @@ namespace SoftWx.Match {
             }
         }
 
-        /// <summary>How every method scored the selected match, or <see langword="null"/> if none is selected.
+        /// <summary>How similar every method finds the selected match, or <see langword="null"/> if none is selected.
         /// It stays while the typed word is unchanged, even if new adjustments drop the word from the list.</summary>
         public MatchDetailView? Detail { get => _detail; private set => SetProperty(ref _detail, value); }
 
@@ -340,21 +371,21 @@ namespace SoftWx.Match {
             IsBusy = true;
             try {
                 if (path.Length == 0 || !File.Exists(path)) {
-                    SetCounts(WordCounts.Empty, PhoneticCodes.Create(WordCounts.Empty, _codeLength));
+                    SetCounts(WordCounts.Empty, PhoneticCodes.Create(WordCounts.Empty, _codeLength, _amphoneLength));
                     return DataNotes.MissingCounts(path) + " There is nothing to search until you choose one with File > Open Word Counts.";
                 }
                 SetStatus($"Loading word counts from {Path.GetFileName(path)}…", StatusKind.None);
-                int length = _codeLength;
+                int length = _codeLength, amphoneLength = _amphoneLength;
                 var (counts, codes) = await Task.Run(() => {
                     var loaded = WordCounts.Load(path);
-                    return (loaded, PhoneticCodes.Create(loaded, length));
+                    return (loaded, PhoneticCodes.Create(loaded, length, amphoneLength));
                 });
-                // The length may have changed while loading; RecodeAsync then catches up.
+                // A length may have changed while loading; RecodeAsync then catches up.
                 SetCounts(counts, codes);
-                if (length != _codeLength) CodesCompletion = RecodeAsync();
+                if (length != _codeLength || amphoneLength != _amphoneLength) CodesCompletion = RecodeAsync();
                 return null;
             } catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) {
-                SetCounts(WordCounts.Empty, PhoneticCodes.Create(WordCounts.Empty, _codeLength));
+                SetCounts(WordCounts.Empty, PhoneticCodes.Create(WordCounts.Empty, _codeLength, _amphoneLength));
                 return $"Could not load word counts: {ex.Message}";
             } finally {
                 IsBusy = false;
@@ -625,7 +656,7 @@ namespace SoftWx.Match {
             }
         }
 
-        internal static string FormatScore(double value) => value.ToString("0.0000", CultureInfo.InvariantCulture);
+        internal static string FormatSimilarity(double value) => value.ToString("0.0000", CultureInfo.InvariantCulture);
     }
 
     /// <summary>One line of the results list.</summary>
@@ -638,20 +669,20 @@ namespace SoftWx.Match {
         /// <summary>The word's simplified key.</summary>
         public string Key => Match.Word.Key;
 
-        /// <summary>The adjusted score, such as <c>0.9600</c>.</summary>
-        public string Score => VisualizerViewModel.FormatScore(Match.Score);
+        /// <summary>The similarity after penalties, such as <c>0.9600</c>.</summary>
+        public string Similarity => VisualizerViewModel.FormatSimilarity(Match.Similarity);
 
-        /// <summary>The method that gave the score.</summary>
+        /// <summary>The method that gave the similarity.</summary>
         public string Method => Match.Method.DisplayName();
 
         /// <summary>The word's popularity (given plus family count).</summary>
         public string Popularity => Match.Word.Popularity.ToString("N0", CultureInfo.CurrentCulture);
     }
 
-    /// <summary>How every method scored the selected match, ready to show.</summary>
+    /// <summary>How similar every method finds the selected match, ready to show.</summary>
     public sealed class MatchDetailView {
         /// <summary>Creates the view from a <see cref="MatchDetail"/>.</summary>
-        /// <param name="detail">The scores.</param>
+        /// <param name="detail">The similarities.</param>
         public MatchDetailView(MatchDetail detail) {
             ArgumentNullException.ThrowIfNull(detail);
             var c = detail.Candidate;
@@ -659,7 +690,7 @@ namespace SoftWx.Match {
             Keys = $"Simplified: {Show(detail.InputKey)} → {Show(c.Key)}";
             Counts = $"{c.Word}: {c.Given:N0} given / {c.Family:N0} family";
             Methods = [.. detail.Methods.Select(m => new MethodLine(m, m == detail.Best))];
-            Best = detail.Best is { } best ? $"Best: {best.Method.DisplayName()} {VisualizerViewModel.FormatScore(best.Score)}"
+            Best = detail.Best is { } best ? $"Best: {best.Method.DisplayName()} {VisualizerViewModel.FormatSimilarity(best.Similarity)}"
                 : "Best: none (every method is unchecked)";
         }
 
@@ -672,32 +703,32 @@ namespace SoftWx.Match {
         /// <summary>The matching word's counts.</summary>
         public string Counts { get; }
 
-        /// <summary>Each method's score and explanation.</summary>
+        /// <summary>Each method's similarity and explanation.</summary>
         public IReadOnlyList<MethodLine> Methods { get; }
 
-        /// <summary>The winning method and score.</summary>
+        /// <summary>The winning method and similarity.</summary>
         public string Best { get; }
 
         private static string Show(string key) => key.Length > 0 ? key : "{none}";
     }
 
     /// <summary>One method's line in the detail panel.</summary>
-    /// <param name="Score">The method's score.</param>
-    /// <param name="IsBest">Whether this method gave the match's score.</param>
-    public sealed record MethodLine(MethodScore Score, bool IsBest) {
+    /// <param name="Result">The method's result.</param>
+    /// <param name="IsBest">Whether this method gave the match's similarity.</param>
+    public sealed record MethodLine(MethodSimilarity Result, bool IsBest) {
         /// <summary>The method's name.</summary>
-        public string Name => Score.Method.DisplayName();
+        public string Name => Result.Method.DisplayName();
 
         /// <summary>The calculation, such as <c>0.9000 − 0.15 = 0.7500</c>, marked <c>(not in list)</c> if the
         /// method is unchecked.</summary>
-        public string Calculation => $"{VisualizerViewModel.FormatScore(Score.Raw)} − {MatchAdjustments.Format(Score.Penalty)} = {VisualizerViewModel.FormatScore(Score.Score)}"
-            + (Score.Included ? "" : " (not in list)");
+        public string Calculation => $"{VisualizerViewModel.FormatSimilarity(Result.RawSimilarity)} − {MatchAdjustments.Format(Result.Penalty)} = {VisualizerViewModel.FormatSimilarity(Result.Similarity)}"
+            + (Result.Included ? "" : " (not in list)");
 
         /// <summary>Whether the method is included in the list.</summary>
-        public bool IsIncluded => Score.Included;
+        public bool IsIncluded => Result.Included;
 
-        /// <summary>How the raw score was reached.</summary>
-        public string Explanation => Score.Explanation;
+        /// <summary>How the raw similarity was reached.</summary>
+        public string Explanation => Result.Explanation;
     }
 
     /// <summary>An editable confidence penalty.</summary>
@@ -738,7 +769,7 @@ namespace SoftWx.Match {
         public bool HasCheckBox => ShortKeyLength == 0;
 
         /// <summary>The penalty box's tooltip.</summary>
-        public string PenaltyTip => ShortKeyLength == 0 ? "A number from 0 up to 1, subtracted from the method's raw score."
+        public string PenaltyTip => ShortKeyLength == 0 ? "A number from 0 up to 1, subtracted from the method's raw similarity."
             : $"A number from 0 up to 1, added to the Simplified name penalty when the simplified key has {Letters}, "
               + $"and to the Name group penalty for each key of {Letters} the link joins.";
 

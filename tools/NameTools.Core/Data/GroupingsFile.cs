@@ -45,6 +45,7 @@ namespace SoftWx.Match {
     /// <summary>Reads, validates and writes groupings files.</summary>
     /// <remarks>Files are UTF-8 with a BOM and CRLF line endings, with a header row and RFC 4180 quoting.
     /// Columns are found by name. The <c>reviewed</c> column (a <c>yyyy-MM-dd</c> date, or empty) is optional.
+    /// A <c>strength</c> column, the old name of <c>similarity</c>, is read too, and written as <c>similarity</c>.
     /// Unknown columns (such as the old <c>bucket_people</c> and <c>bucket_words</c>) are ignored on reading
     /// and left out on writing.</remarks>
     public static class GroupingsFile {
@@ -53,14 +54,17 @@ namespace SoftWx.Match {
 
         /// <summary>The columns written, in order.</summary>
         public static IReadOnlyList<string> Header { get; } =
-            ["main", "simplified", "strength", "reason", "main_example", "example", "note", "reviewed"];
+            ["main", "simplified", "similarity", "reason", "main_example", "example", "note", "reviewed"];
 
-        private static readonly string[] RequiredColumns = ["main", "simplified", "strength", "reason"];
+        private static readonly string[] RequiredColumns = ["main", "simplified", "similarity", "reason"];
+
+        // The similarity column's name before v5.
+        private const string OldSimilarityColumn = "strength";
 
         // Column indexes aligned with Header.
         private const int MainCol = 0;
         private const int SimplifiedCol = 1;
-        private const int StrengthCol = 2;
+        private const int SimilarityCol = 2;
         private const int ReasonCol = 3;
         private const int MainExampleCol = 4;
         private const int ExampleCol = 5;
@@ -86,13 +90,13 @@ namespace SoftWx.Match {
             if (records.Count == 0) return rows;
 
             var header = records[0].Fields;
-            var missing = RequiredColumns.Where(c => WordCounts.FindColumn(header, c) < 0).ToList();
+            var missing = RequiredColumns.Where(c => FindColumn(header, c) < 0).ToList();
             if (missing.Count > 0) {
                 throw new GroupingsFileException(
                     $"The groupings file has no {string.Join(", ", missing.Select(c => $"'{c}'"))} column "
                     + "in its header (line 1).");
             }
-            int[] cols = Header.Select(c => WordCounts.FindColumn(header, c)).ToArray();
+            int[] cols = Header.Select(c => FindColumn(header, c)).ToArray();
 
             var errors = new List<GroupingRowError>();
             var lineByKeys = new Dictionary<(string, string), int>();
@@ -104,13 +108,13 @@ namespace SoftWx.Match {
                 var problems = new List<string>();
                 string main = Field(MainCol);
                 string simplified = Field(SimplifiedCol);
-                string strengthText = Field(StrengthCol);
+                string similarityText = Field(SimilarityCol);
                 string reasonText = Field(ReasonCol);
                 if (main.Length == 0) problems.Add("The main key is empty.");
                 if (simplified.Length == 0) problems.Add("The simplified key is empty.");
                 if (main.Length > 0 && main == simplified) problems.Add("The main and simplified keys are the same.");
-                if (!GroupingRow.TryParseStrength(strengthText, out decimal strength)) {
-                    problems.Add($"The strength '{strengthText}' is not a number above 0 and up to 1 with at most two decimals.");
+                if (!GroupingRow.TryParseSimilarity(similarityText, out decimal similarity)) {
+                    problems.Add($"The similarity '{similarityText}' is not a number above 0 and up to 1 with at most two decimals.");
                 }
                 if (!GroupingRow.TryParseReason(reasonText, out var reason)) {
                     problems.Add($"The reason '{reasonText}' is not one of {string.Join(", ", GroupingRow.Reasons)}.");
@@ -126,7 +130,7 @@ namespace SoftWx.Match {
                 if (problems.Count > 0) {
                     errors.Add(new GroupingRowError(record.LineNumber, string.Join(" ", problems), record.RawText));
                 } else {
-                    rows.Add(new GroupingRow(main, simplified, strength, reason, Field(MainExampleCol), Field(ExampleCol), Field(NoteCol), reviewed));
+                    rows.Add(new GroupingRow(main, simplified, similarity, reason, Field(MainExampleCol), Field(ExampleCol), Field(NoteCol), reviewed));
                 }
             }
 
@@ -134,6 +138,12 @@ namespace SoftWx.Match {
                 throw new GroupingsFileException($"The groupings file has {InvalidRows(errors.Count)}.", errors);
             }
             return rows;
+        }
+
+        // Finds a column by name, or the similarity column by its old name.
+        private static int FindColumn(IReadOnlyList<string> header, string name) {
+            int index = WordCounts.FindColumn(header, name);
+            return index < 0 && name == Header[SimilarityCol] ? WordCounts.FindColumn(header, OldSimilarityColumn) : index;
         }
 
         /// <summary>Writes rows to a groupings file, first copying any existing file to
@@ -148,7 +158,7 @@ namespace SoftWx.Match {
             string tempPath = path + ".tmp";
             try {
                 CsvCodec.WriteFile(tempPath, rows.Select(r => (IReadOnlyList<string>)[r.Main, r.Simplified,
-                    GroupingRow.FormatStrength(r.Strength), r.Reason.ToString(), r.MainExample, r.Example, r.Note,
+                    GroupingRow.FormatSimilarity(r.Similarity), r.Reason.ToString(), r.MainExample, r.Example, r.Note,
                     GroupingRow.FormatReviewed(r.Reviewed)])
                     .Prepend(Header));
                 if (File.Exists(path)) File.Copy(path, path + ".bak", overwrite: true);

@@ -23,7 +23,7 @@ namespace SoftWx.Match {
             Directory.CreateDirectory(_dir);
             string groupings = Path.Combine(_dir, "groups.csv");
             File.WriteAllText(groupings,
-                "main,simplified,strength,reason,main_example,example,note\r\n"
+                "main,simplified,similarity,reason,main_example,example,note\r\n"
                 + "michel,mike,0.90,Nickname,michael,mike,\r\n"
                 + "michel,mikel,0.95,Spelling,michael,mikel,\r\n");
             _adjustmentsPath = Path.Combine(_dir, "adjust.csv");
@@ -51,10 +51,10 @@ namespace SoftWx.Match {
             Assert.AreEqual("michel", vm.InputHeader.Key);
             StringAssert.StartsWith(vm.InputCounts, "michael: ");
             Assert.AreEqual(VisualizerViewModel.DefaultMaxResults, vm.Results.Count);
-            Assert.AreEqual("0.9600", vm.Results[0].Score);
+            Assert.AreEqual("0.9600", vm.Results[0].Similarity);
             Assert.AreEqual("Simplified name", vm.Results[0].Method);
             var mikel = vm.Results.First(r => r.Key == "mikel");
-            Assert.AreEqual("0.9000", mikel.Score, "0.95 − the default penalty of 0.05");
+            Assert.AreEqual("0.9000", mikel.Similarity, "0.95 − the default penalty of 0.05");
             Assert.AreEqual("Name group", mikel.Method);
             StringAssert.Contains(vm.SearchInfo, "words in");
         }
@@ -120,6 +120,38 @@ namespace SoftWx.Match {
         }
 
         [TestMethod]
+        public async Task AmphoneLengthCanBeChangedAndIsRemembered() {
+            static string Explanation(VisualizerViewModel vm) => vm.Detail!.Methods.Single(m => m.Name == "Amphone").Explanation;
+            using (var vm = await CreateAsync()) {
+                Assert.AreEqual(Amphone.DefaultMaxLength, vm.AmphoneLength);
+                Assert.AreEqual("5", vm.AmphoneLengthText);
+                vm.Input = "smith";
+                await vm.SearchCompletion;
+                vm.SelectedResult = vm.Results.First(r => r.Word == "smyth");
+                StringAssert.Contains(Explanation(vm), "up to 5 long");
+
+                foreach (string bad in new[] { "", "0", "17", "abc" }) {
+                    vm.AmphoneLengthText = bad;
+                    Assert.IsFalse(vm.AmphoneLengthValid, bad);
+                    Assert.AreEqual(5, vm.AmphoneLength, "An invalid entry keeps the last valid length: " + bad);
+                }
+                vm.AmphoneLengthText = "4";
+                await vm.CodesCompletion;
+                await vm.SearchCompletion;
+                Assert.IsTrue(vm.AmphoneLengthValid);
+                StringAssert.Contains(Explanation(vm), "up to 4 long");
+                Assert.AreEqual(PhoneticCodes.DefaultCodeLength, vm.CodeLength, "The Double Metaphone length is separate.");
+            }
+            using (var reopened = await CreateAsync()) {
+                Assert.AreEqual(4, reopened.AmphoneLength, "The length is remembered in the settings.");
+                reopened.AmphoneLengthText = "5";
+                await reopened.CodesCompletion;
+            }
+            StringAssert.DoesNotMatch(File.ReadAllText(Path.Combine(_dir, "settings.json")), new System.Text.RegularExpressions.Regex("AmphoneLength"),
+                "The default length is not written to the settings.");
+        }
+
+        [TestMethod]
         public async Task AMissingWordCountsFileLeavesNothingToSearchAndSaysHowToFixIt() {
             string missing = Path.Combine(_dir, "nowhere", "counts.csv");
             File.WriteAllText(Path.Combine(_dir, "settings.json"),
@@ -135,14 +167,14 @@ namespace SoftWx.Match {
         [TestMethod]
         public async Task SelectingAMatchShowsEveryMethod() {
             using var vm = await CreateAsync();
-            // List enough results to include mike, however many words score as well or better.
+            // List enough results to include mike, however many words match as well or better.
             vm.MaxResultsText = "1000";
             await vm.SearchCompletion;
             vm.SelectedResult = vm.Results.First(r => r.Word == "mike");
             var detail = vm.Detail!;
             Assert.AreEqual("michael → mike", detail.Heading);
             Assert.AreEqual("Simplified: michel → mike", detail.Keys);
-            Assert.AreEqual(8, detail.Methods.Count);
+            Assert.AreEqual(9, detail.Methods.Count);
             var best = detail.Methods.Single(m => m.IsBest);
             Assert.AreEqual("Name group", best.Name);
             Assert.AreEqual("0.9000 − 0.05 = 0.8500", best.Calculation);
@@ -150,13 +182,13 @@ namespace SoftWx.Match {
         }
 
         [TestMethod]
-        public async Task OtherMembersOfTheGroupScoreTheProduct() {
+        public async Task OtherMembersOfTheGroupHaveTheProduct() {
             using var vm = await CreateAsync("mike");
             // Short words share Double Metaphone codes with many others (mike is MK), so list more.
             vm.MaxResultsText = "1000";
             await vm.SearchCompletion;
             var mikel = vm.Results.First(r => r.Key == "mikel");
-            Assert.AreEqual("0.8050", mikel.Score, "0.95 × 0.90 − 0.05");
+            Assert.AreEqual("0.8050", mikel.Similarity, "0.95 × 0.90 − 0.05");
             Assert.AreEqual("Name group", mikel.Method);
         }
 

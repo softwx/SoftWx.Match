@@ -40,13 +40,29 @@ namespace SoftWx.Match {
 
     [TestClass]
     public sealed class GroupingsFileTests {
-        private const string Header = "main,simplified,strength,reason,main_example,example,note,bucket_people,bucket_words";
+        private const string Header = "main,simplified,similarity,reason,main_example,example,note,bucket_people,bucket_words";
 
         [TestMethod]
         public void ReadsByColumnNameIgnoringExtraColumns() {
             var rows = GroupingsFile.Parse(CsvCodec.Parse(
-                "note,reason,strength,simplified,main\r\nhi,nickname,0.9,mike,michel\r\n"));
+                "note,reason,similarity,simplified,main\r\nhi,nickname,0.9,mike,michel\r\n"));
             Assert.AreEqual(new GroupingRow("michel", "mike", 0.90m, GroupingReason.Nickname, "", "", "hi"), rows.Single());
+        }
+
+        [TestMethod]
+        public void AStrengthColumnIsReadAsSimilarityAndWrittenWithTheNewName() {
+            string path = Path.Combine(Path.GetTempPath(), $"groupings-{Guid.NewGuid():N}.csv");
+            try {
+                File.WriteAllText(path, "main,simplified,strength,reason\r\nmichel,mike,0.90,Nickname\r\n");
+                var rows = GroupingsFile.Read(path);
+                Assert.AreEqual(0.90m, rows.Single().Similarity);
+                GroupingsFile.Write(path, rows);
+                Assert.AreEqual("main,simplified,similarity,reason,main_example,example,note,reviewed", File.ReadLines(path).First());
+                CollectionAssert.AreEqual(rows, GroupingsFile.Read(path));
+            } finally {
+                File.Delete(path);
+                File.Delete(path + ".bak");
+            }
         }
 
         [TestMethod]
@@ -61,8 +77,8 @@ namespace SoftWx.Match {
                 + ",mik,0.80,Spelling,,,,,\r\n")));
             CollectionAssert.AreEqual(new[] { 3, 4, 5, 6, 7 }, ex.RowErrors.Select(e => e.LineNumber).ToArray());
             StringAssert.Contains(ex.RowErrors[0].Error, "are the same");
-            StringAssert.Contains(ex.RowErrors[1].Error, "strength '1.5'");
-            StringAssert.Contains(ex.RowErrors[2].Error, "strength '0.855'");
+            StringAssert.Contains(ex.RowErrors[1].Error, "similarity '1.5'");
+            StringAssert.Contains(ex.RowErrors[2].Error, "similarity '0.855'");
             StringAssert.Contains(ex.RowErrors[2].Error, "reason 'Kin'");
             StringAssert.Contains(ex.RowErrors[3].Error, "Line 2 already groups mike to michel");
             StringAssert.Contains(ex.RowErrors[4].Error, "main key is empty");
@@ -74,7 +90,7 @@ namespace SoftWx.Match {
             var ex = Assert.ThrowsException<GroupingsFileException>(() =>
                 GroupingsFile.Parse(CsvCodec.Parse("main,simplified\r\na,b\r\n")));
             Assert.AreEqual(0, ex.RowErrors.Count);
-            StringAssert.Contains(ex.Message, "'strength', 'reason'");
+            StringAssert.Contains(ex.Message, "'similarity', 'reason'");
         }
 
         [TestMethod]
@@ -92,7 +108,7 @@ namespace SoftWx.Match {
         public void Initialize() {
             _path = Path.Combine(Path.GetTempPath(), $"groupings-{Guid.NewGuid():N}.csv");
             File.WriteAllText(_path,
-                "﻿main,simplified,strength,reason,main_example,example,note,bucket_people\r\n"
+                "﻿main,simplified,similarity,reason,main_example,example,note,bucket_people\r\n"
                 + "jon,jony,0.80,Nickname,john,johnny,,5\r\n"
                 + "michel,mike,0.90,Nickname,michael,mike,,7\r\n"
                 + "jon,jak,0.70,Nickname,john,jack,\"often, alone\",9\r\n");
@@ -113,7 +129,7 @@ namespace SoftWx.Match {
             Assert.AreEqual(afterFirstAdd, File.ReadAllText(_path + ".bak"));
             string[] lines = File.ReadAllLines(_path);
             CollectionAssert.AreEqual(new[] {
-                "main,simplified,strength,reason,main_example,example,note,reviewed",
+                "main,simplified,similarity,reason,main_example,example,note,reviewed",
                 "jon,jony,0.80,Nickname,john,johnny,,",
                 "michel,mike,0.90,Nickname,michael,mike,,",
                 "michel,miky,0.75,Nickname,michael,mickey,,",
@@ -134,9 +150,9 @@ namespace SoftWx.Match {
         [TestMethod]
         public void UpdateReplacesTheRowWithTheSameKeys() {
             var groupings = Groupings.Open(_path);
-            groupings.Update(groupings.Rows[0] with { Strength = 0.95m, Reason = GroupingReason.Spelling });
+            groupings.Update(groupings.Rows[0] with { Similarity = 0.95m, Reason = GroupingReason.Spelling });
             var reread = Groupings.Open(_path).Rows[0];
-            Assert.AreEqual(0.95m, reread.Strength);
+            Assert.AreEqual(0.95m, reread.Similarity);
             Assert.AreEqual(GroupingReason.Spelling, reread.Reason);
         }
 
@@ -162,7 +178,7 @@ namespace SoftWx.Match {
             Assert.AreEqual(new DateOnly(2026, 12, 10), Groupings.Open(_path).Rows[0].Reviewed);
             Assert.IsNull(Groupings.Open(_path).Rows[1].Reviewed);
 
-            File.WriteAllText(_path, "main,simplified,strength,reason,reviewed\r\njon,jony,0.80,Nickname,12/10/2026\r\n");
+            File.WriteAllText(_path, "main,simplified,similarity,reason,reviewed\r\njon,jony,0.80,Nickname,12/10/2026\r\n");
             var error = Assert.ThrowsException<GroupingsFileException>(() => Groupings.Open(_path)).RowErrors.Single();
             StringAssert.Contains(error.Error, "reviewed date '12/10/2026'");
         }
@@ -180,8 +196,8 @@ namespace SoftWx.Match {
             Assert.IsNull(plan.Added.Single().Reviewed, "incoming review dates are ignored");
             Assert.AreEqual("mike", plan.Unchanged.Single().Simplified, "the same content, review date aside");
             var conflict = plan.Conflicts.Single();
-            Assert.AreEqual(0.80m, conflict.Existing.Strength);
-            Assert.AreEqual(0.85m, conflict.Incoming.Strength);
+            Assert.AreEqual(0.80m, conflict.Existing.Similarity);
+            Assert.AreEqual(0.85m, conflict.Incoming.Similarity);
         }
 
         [TestMethod]
@@ -195,7 +211,7 @@ namespace SoftWx.Match {
             var rows = Groupings.Open(_path).Rows;
             CollectionAssert.AreEqual(new[] { "jony", "mike", "jak", "jo", "any" }, rows.Select(r => r.Simplified).ToArray(),
                 "new rows go after the last row with the same main key, replaced rows stay in place");
-            Assert.AreEqual(0.75m, rows[0].Strength);
+            Assert.AreEqual(0.75m, rows[0].Similarity);
             Assert.IsNull(rows[0].Reviewed, "a replaced row needs review again");
 
             string before = File.ReadAllText(_path);
@@ -218,9 +234,9 @@ namespace SoftWx.Match {
             Assert.AreEqual(Path.Combine("x", "namegroups.new.csv"), NewMappingsFile.PathFor(Path.Combine("x", "namegroups.csv")));
             try {
                 Assert.IsFalse(NewMappingsFile.HasRows(newPath));
-                File.WriteAllText(newPath, "main,simplified,strength,reason\r\n\r\n");
+                File.WriteAllText(newPath, "main,simplified,similarity,reason\r\n\r\n");
                 Assert.IsFalse(NewMappingsFile.HasRows(newPath), "a header alone is nothing to ingest");
-                File.WriteAllText(newPath, "main,simplified,strength,reason,reviewed\r\nann,any,0.85,Nickname,2026-01-01\r\n");
+                File.WriteAllText(newPath, "main,simplified,similarity,reason,reviewed\r\nann,any,0.85,Nickname,2026-01-01\r\n");
                 Assert.IsTrue(NewMappingsFile.HasRows(newPath));
                 Assert.IsNull(NewMappingsFile.Read(newPath).Single().Reviewed);
                 NewMappingsFile.MarkIngested(newPath);
@@ -233,7 +249,7 @@ namespace SoftWx.Match {
         }
 
         [TestMethod]
-        public void RejectsDuplicatesSameKeysAndBadStrengths() {
+        public void RejectsDuplicatesSameKeysAndBadSimilarities() {
             var groupings = Groupings.Open(_path);
             Assert.ThrowsException<ArgumentException>(() =>
                 groupings.Add(new GroupingRow("jon", "jony", 0.80m, GroupingReason.Nickname, "", "", "")));

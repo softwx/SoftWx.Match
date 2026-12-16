@@ -4,7 +4,7 @@
     <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
     <Version>5.0.0</Version>
     <Authors>Steve Hatchett</Authors>
-    <Description>C# library to support text and person name fuzzy matching. Contains Levenshtein, Damerau-Levenshtein (optimal string alignment), and Editex phonetic edit distance and normalized similarity functions, and Jaro-Winkler and bigram (Sørensen-Dice) similarity, optimized for speed and reduced memory consumption, including bounded max-distance and min-similarity variants, plus Double Metaphone phonetic codes, text normalization, person name standardization, and pseudo-phonetic word simplification transforms.</Description>
+    <Description>C# library to support text and person name fuzzy matching. Contains Levenshtein, Damerau-Levenshtein (optimal string alignment), and Editex phonetic edit distance and normalized similarity functions, and Jaro-Winkler and bigram (Sørensen-Dice) similarity, optimized for speed and reduced memory consumption, including bounded max-distance and min-similarity variants, plus Double Metaphone and Amphone phonetic codes, text normalization, person name standardization, and pseudo-phonetic word simplification transforms.</Description>
     <Copyright>Copyright © 2015-2026 Steve Hatchett</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/softwx/SoftWx.Match</PackageProjectUrl>
@@ -17,6 +17,7 @@
 - BREAKING: Comparing single words no longer matches spaced and joined spellings such as "van dyke" and "vandyke"; compare adjacent words too (see the README for an example)
 - BREAKING: Small fixes to Arabic abd names ("abdur allah" gives "abdullah", "abd esh shakur" gives "abdul shakur", "abdieliz" stays whole), and standardizing a name twice now always gives the same result as once
 - BREAKING: Transform.OutputVersion is now 5: rebuild stored StandardizeName values
+- Added Amphone, a new phonetic algorithm for names in the United States, with one code per word, Match, configurable code length, ReadOnlySpan&lt;char&gt; overloads, and no allocations beyond the returned strings. Names that share a code are about 2.5 times as likely to be variants of one name as with Double Metaphone's primary codes
 
 v4.1.0
 - Added JaroWinkler (ISimilarity) and Similarity.JaroWinkler (Winkler's comparator, strcmp95) with configurable prefix scale, ReadOnlySpan&lt;char&gt; and minSimilarity overloads, and zero steady-state heap allocations (on .NET 10, about 2.2–2.8× as fast as a direct C# port of Winkler's strcmp95 C code on person names, and 1.8–10× as fast on longer strings)
@@ -81,7 +82,7 @@ v3.0.0
 - Fixed inverted null handling in Similarity.DamerauOSA and Helpers.NullSimilarityResults
 - Fixed fractional and NaN maxDistance handling in Levenshtein.Distance and DamerauOSA.Distance
 - Added missing ISimilarity interface declaration to DamerauOSA</PackageReleaseNotes>
-    <PackageTags>levenshtein;damerau;damerau-levenshtein;jaro;jaro-winkler;bigram;dice;sorensen-dice;editex;double-metaphone;metaphone;edit-distance;similarity;matching;fuzzy;normalization;names;phonetic;softwx</PackageTags>
+    <PackageTags>levenshtein;damerau;damerau-levenshtein;jaro;jaro-winkler;bigram;dice;sorensen-dice;editex;double-metaphone;metaphone;amphone;edit-distance;similarity;matching;fuzzy;normalization;names;phonetic;softwx</PackageTags>
 
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>

@@ -49,7 +49,7 @@ namespace SoftWx.Match {
             Directory.CreateDirectory(_dir);
             _groupingsPath = Path.Combine(_dir, "groups.csv");
             File.WriteAllText(_groupingsPath,
-                "main,simplified,strength,reason,main_example,example,note\r\n"
+                "main,simplified,similarity,reason,main_example,example,note\r\n"
                 + "michel,mike,0.90,Nickname,michael,mike,\r\n");
             // The tests expect the Census word counts, so they choose them rather than follow the default.
             File.WriteAllText(Path.Combine(_dir, "settings.json"), JsonSerializer.Serialize(new { WordCountsPath = TestData.CensusPath }));
@@ -108,7 +108,7 @@ namespace SoftWx.Match {
         }
 
         [TestMethod]
-        public async Task GroupsAreOrderedByReasonStrengthThenPopulation() {
+        public async Task GroupsAreOrderedByReasonSimilarityThenPopulation() {
             File.AppendAllText(_groupingsPath,
                 "michel,miguel,0.80,Cultural,michael,miguel,\r\n"
                 + "michel,mik,0.80,Nickname,michael,mick,\r\n"
@@ -117,13 +117,13 @@ namespace SoftWx.Match {
             var vm = await CreateAsync();
             vm.PrimaryInput = "michael";
             string[] order = vm.PrimaryLines.Where(l => l.Emphasis == TextEmphasis.Italic).Skip(1).Select(l => l.Emphasized).ToArray();
-            // Spelling first; then Nickname by strength (mike 0.90), then by population (miky > mik).
+            // Spelling first; then Nickname by similarity (mike 0.90), then by population (miky > mik).
             CollectionAssert.AreEqual(new[] { "mikel", "mike", "miky", "mik", "miguel" }, order);
             Assert.IsFalse(vm.PrimaryLines.Any(l => l.IsDerived), "no member of the group in the right pane");
         }
 
         [TestMethod]
-        public async Task SharedGroupStrengthIsShownUnderEachOtherMember() {
+        public async Task SharedGroupSimilarityIsShownUnderEachOtherMember() {
             File.AppendAllText(_groupingsPath,
                 "michel,mik,0.80,Nickname,michael,mick,\r\n"
                 + "michel,mikel,0.95,Spelling,michael,mikhail,\r\n");
@@ -136,7 +136,7 @@ namespace SoftWx.Match {
                 "  mike ↔ mik = 0.72  (0.90 × 0.80)",
             }, derived);
             int mikel = vm.PrimaryLines.ToList().FindIndex(l => l.Emphasized == "mikel" && l.Emphasis == TextEmphasis.Italic);
-            Assert.IsTrue(vm.PrimaryLines[mikel + 1].IsDerived, "the strength line follows its group line");
+            Assert.IsTrue(vm.PrimaryLines[mikel + 1].IsDerived, "the similarity line follows its group line");
             Assert.IsNull(vm.PrimaryLines[mikel + 1].Pick);
 
             vm.SecondaryInput = "michael";
@@ -144,32 +144,32 @@ namespace SoftWx.Match {
         }
 
         [TestMethod]
-        public async Task TheStrengthArrowsStepByPointZeroFiveWithinRange() {
+        public async Task TheSimilarityArrowsStepByPointZeroFiveWithinRange() {
             var vm = await CreateAsync();
             vm.Reason = GroupingReason.Nickname;
-            Assert.AreEqual("0.90", vm.StrengthText);
-            vm.StepStrength(up: true);
-            Assert.AreEqual("0.95", vm.StrengthText);
-            vm.StepStrength(up: true);
-            vm.StepStrength(up: true);
-            Assert.AreEqual("1.00", vm.StrengthText, "stops at 1.00");
-            vm.StrengthText = "0.87";
-            vm.StepStrength(up: false);
-            Assert.AreEqual("0.82", vm.StrengthText, "steps from the typed value");
-            vm.StrengthText = "0.08";
-            vm.StepStrength(up: false);
-            Assert.AreEqual("0.05", vm.StrengthText, "stops at 0.05");
-            vm.StepStrength(up: false);
-            Assert.AreEqual("0.05", vm.StrengthText);
-            vm.StrengthText = "0.03";
-            vm.StepStrength(up: false);
-            Assert.AreEqual("0.03", vm.StrengthText, "a strength below 0.05 is left alone going down");
-            vm.StrengthText = "0.876";
-            vm.StepStrength(up: true);
-            Assert.AreEqual("0.93", vm.StrengthText, "rounded to two decimals first");
-            vm.StrengthText = "abc";
-            vm.StepStrength(up: false);
-            Assert.AreEqual("0.85", vm.StrengthText, "invalid text steps from the reason's default");
+            Assert.AreEqual("0.90", vm.SimilarityText);
+            vm.StepSimilarity(up: true);
+            Assert.AreEqual("0.95", vm.SimilarityText);
+            vm.StepSimilarity(up: true);
+            vm.StepSimilarity(up: true);
+            Assert.AreEqual("1.00", vm.SimilarityText, "stops at 1.00");
+            vm.SimilarityText = "0.87";
+            vm.StepSimilarity(up: false);
+            Assert.AreEqual("0.82", vm.SimilarityText, "steps from the typed value");
+            vm.SimilarityText = "0.08";
+            vm.StepSimilarity(up: false);
+            Assert.AreEqual("0.05", vm.SimilarityText, "stops at 0.05");
+            vm.StepSimilarity(up: false);
+            Assert.AreEqual("0.05", vm.SimilarityText);
+            vm.SimilarityText = "0.03";
+            vm.StepSimilarity(up: false);
+            Assert.AreEqual("0.03", vm.SimilarityText, "a similarity below 0.05 is left alone going down");
+            vm.SimilarityText = "0.876";
+            vm.StepSimilarity(up: true);
+            Assert.AreEqual("0.93", vm.SimilarityText, "rounded to two decimals first");
+            vm.SimilarityText = "abc";
+            vm.StepSimilarity(up: false);
+            Assert.AreEqual("0.85", vm.SimilarityText, "invalid text steps from the reason's default");
         }
 
         [TestMethod]
@@ -183,8 +183,8 @@ namespace SoftWx.Match {
             vm.PrimaryInput = "michael";
             vm.SecondaryInput = "Mickey";
             vm.Reason = GroupingReason.Cultural;
-            Assert.AreEqual("0.85", vm.StrengthText);
-            vm.StrengthText = "0.75";
+            Assert.AreEqual("0.85", vm.SimilarityText);
+            vm.SimilarityText = "0.75";
             vm.Note = " often alone ";
             await vm.AddCommand.ExecuteAsync();
 
@@ -206,7 +206,7 @@ namespace SoftWx.Match {
             Assert.IsTrue(vm.IsEditMode);
             Assert.AreEqual("Editing michel (michael) \u2192 mike (mike)", vm.EditHeading);
             Assert.AreEqual(GroupingReason.Nickname, vm.Reason);
-            Assert.AreEqual("0.90", vm.StrengthText);
+            Assert.AreEqual("0.90", vm.SimilarityText);
             Assert.AreEqual("Reviewed", vm.SaveButtonText);
             Assert.IsTrue(vm.SaveCommand.CanExecute(null), "an unreviewed row can be marked reviewed");
             Assert.AreEqual("Not reviewed", vm.ReviewedText);
@@ -236,12 +236,12 @@ namespace SoftWx.Match {
             vm.PrimaryInput = "michael";
             vm.SecondaryInput = "mike";
             vm.Reason = GroupingReason.Spelling;
-            Assert.AreEqual("0.90", vm.StrengthText, "editing keeps the strength when the reason changes");
+            Assert.AreEqual("0.90", vm.SimilarityText, "editing keeps the similarity when the reason changes");
             Assert.AreEqual("Save", vm.SaveButtonText);
             vm.Reason = GroupingReason.Nickname;
             Assert.AreEqual("Reviewed", vm.SaveButtonText, "back to the saved values");
 
-            vm.StrengthText = "0.95";
+            vm.SimilarityText = "0.95";
             vm.Note = "n";
             await vm.SaveCommand.ExecuteAsync();
             Assert.AreEqual(new GroupingRow("michel", "mike", 0.95m, GroupingReason.Nickname, "michael", "mike", "n", Today),
@@ -252,13 +252,13 @@ namespace SoftWx.Match {
             Assert.AreEqual("Reviewed 2026-12-10", vm.ReviewedText);
             Assert.AreEqual("Saved michel → mike reviewed 2026-12-10 (.bak saved).", vm.StatusText);
 
-            vm.StrengthText = "0.90";
+            vm.SimilarityText = "0.90";
             Assert.IsTrue(vm.SaveCommand.CanExecute(null), "a reviewed row can still be changed");
         }
 
         // groups.csv with five mappings, two of them reviewed.
         private void WriteReviewFile() => File.WriteAllText(_groupingsPath,
-            "main,simplified,strength,reason,main_example,example,note,reviewed\r\n"
+            "main,simplified,similarity,reason,main_example,example,note,reviewed\r\n"
             + "michel,mike,0.90,Nickname,michael,mike,,\r\n"
             + "michel,mik,0.80,Nickname,michael,mick,,2026-12-01\r\n"
             + "jon,jony,0.80,Nickname,john,johnny,,\r\n"
@@ -311,11 +311,11 @@ namespace SoftWx.Match {
             StringAssert.StartsWith(vm.StatusText, "Marked jon → jony reviewed 2026-12-10");
 
             // Changed: Save saves and reviews it, and the next unreviewed one (wrapping around) follows.
-            vm.StrengthText = "0.95";
+            vm.SimilarityText = "0.95";
             Assert.AreEqual("Save", vm.SaveButtonText);
             await vm.SaveCommand.ExecuteAsync();
             var mike = Groupings.Open(_groupingsPath).Find("michel", "mike")!;
-            Assert.AreEqual((0.95m, (DateOnly?)Today), (mike.Strength, mike.Reviewed));
+            Assert.AreEqual((0.95m, (DateOnly?)Today), (mike.Similarity, mike.Reviewed));
             Assert.AreEqual("john → jack", vm.CurrentReviewItem!.Names);
 
             await vm.SaveCommand.ExecuteAsync();
@@ -349,11 +349,11 @@ namespace SoftWx.Match {
             WriteReviewFile();
             var vm = await CreateAsync();
             await vm.SelectReviewItemCommand.ExecuteAsync(vm.ReviewItems[0]);
-            vm.StrengthText = "0.60";
+            vm.SimilarityText = "0.60";
             _dialogs.ConfirmResult = false;
             await vm.SelectReviewItemCommand.ExecuteAsync(vm.ReviewItems[2]);
             Assert.AreEqual("jack", vm.SecondaryInput);
-            Assert.AreEqual("0.60", vm.StrengthText);
+            Assert.AreEqual("0.60", vm.SimilarityText);
             Assert.AreEqual("john → jack", vm.CurrentReviewItem!.Names);
         }
 
@@ -361,7 +361,7 @@ namespace SoftWx.Match {
         public async Task NewMappingsAreIngestedAtStartupAskingBeforeReplacing() {
             WriteReviewFile();
             File.WriteAllText(NewMappingsPath,
-                "main,simplified,strength,reason,main_example,example,note\r\n"
+                "main,simplified,similarity,reason,main_example,example,note\r\n"
                 + "jon,jo,0.85,Nickname,john,jo,\r\n"                // new
                 + "michel,mike,0.90,Nickname,michael,mike,\r\n"      // already present
                 + "michel,mik,0.75,Nickname,michael,mick,\r\n"       // changes a reviewed row: replace
@@ -378,8 +378,8 @@ namespace SoftWx.Match {
             var rows = Groupings.Open(_groupingsPath);
             Assert.AreEqual(6, rows.Rows.Count);
             Assert.IsNull(rows.Find("jon", "jo")!.Reviewed);
-            Assert.AreEqual((0.75m, (DateOnly?)null), (rows.Find("michel", "mik")!.Strength, rows.Find("michel", "mik")!.Reviewed));
-            Assert.AreEqual((0.90m, (DateOnly?)new DateOnly(2026, 12, 2)), (rows.Find("wiliam", "bil")!.Strength, rows.Find("wiliam", "bil")!.Reviewed));
+            Assert.AreEqual((0.75m, (DateOnly?)null), (rows.Find("michel", "mik")!.Similarity, rows.Find("michel", "mik")!.Reviewed));
+            Assert.AreEqual((0.90m, (DateOnly?)new DateOnly(2026, 12, 2)), (rows.Find("wiliam", "bil")!.Similarity, rows.Find("wiliam", "bil")!.Reviewed));
             Assert.IsFalse(File.Exists(NewMappingsPath));
             Assert.IsTrue(File.Exists(NewMappingsPath + ".bak"));
             Assert.AreEqual(StatusKind.Success, vm.StatusKind, vm.StatusText);
@@ -392,7 +392,7 @@ namespace SoftWx.Match {
         public async Task IngestNewMappingsIsEnabledOnlyWhenThereAreSome() {
             var vm = await CreateAsync();
             Assert.IsFalse(vm.IngestNewMappingsCommand.CanExecute(null));
-            File.WriteAllText(NewMappingsPath, "main,simplified,strength,reason,main_example,example,note\r\n");
+            File.WriteAllText(NewMappingsPath, "main,simplified,similarity,reason,main_example,example,note\r\n");
             vm.RefreshNewMappingsAvailable();
             Assert.IsFalse(vm.IngestNewMappingsCommand.CanExecute(null), "only a header");
 
@@ -410,7 +410,7 @@ namespace SoftWx.Match {
         public async Task AnInvalidNewMappingsFileIsNotIngested() {
             var vm = await CreateAsync();
             string before = File.ReadAllText(_groupingsPath);
-            File.WriteAllText(NewMappingsPath, "main,simplified,strength,reason\r\nmichel,miky,0.85,Nickname\r\njon,jon,0.85,Nickname\r\n");
+            File.WriteAllText(NewMappingsPath, "main,simplified,similarity,reason\r\nmichel,miky,0.85,Nickname\r\njon,jon,0.85,Nickname\r\n");
             vm.RefreshNewMappingsAvailable();
             await vm.IngestNewMappingsCommand.ExecuteAsync();
             Assert.AreEqual(3, _dialogs.RowErrorDialogs.Single().Single().LineNumber);
@@ -605,7 +605,7 @@ namespace SoftWx.Match {
             Assert.AreEqual(0, Groupings.Open(_groupingsPath).Rows.Count);
             Assert.IsTrue(vm.IsAddMode);
             Assert.AreEqual(GroupingReason.Spelling, vm.Reason);
-            Assert.AreEqual("0.95", vm.StrengthText);
+            Assert.AreEqual("0.95", vm.SimilarityText);
         }
 
         [TestMethod]
@@ -613,13 +613,13 @@ namespace SoftWx.Match {
             var vm = await CreateAsync();
             vm.PrimaryInput = "michael";
             vm.SecondaryInput = "mike";
-            vm.StrengthText = "0.70";
+            vm.SimilarityText = "0.70";
 
             _dialogs.ConfirmResult = false;
             vm.SecondaryInput = "mikey";
             Assert.AreEqual(1, _dialogs.ConfirmCount);
             Assert.AreEqual("mike", vm.SecondaryInput, "canceling undoes the typing");
-            Assert.AreEqual("0.70", vm.StrengthText, "and keeps the edits");
+            Assert.AreEqual("0.70", vm.SimilarityText, "and keeps the edits");
             Assert.IsTrue(vm.HasUnsavedEdits);
 
             // Typing a name that triggers a warning and canceling discard clears the stale warning.
@@ -634,8 +634,8 @@ namespace SoftWx.Match {
             Assert.AreEqual(3, _dialogs.ConfirmCount);
             Assert.AreEqual("john", vm.PrimaryInput);
             Assert.IsTrue(vm.IsAddMode);
-            Assert.AreEqual("0.95", vm.StrengthText);
-            Assert.AreEqual(0.90m, Groupings.Open(_groupingsPath).Rows[0].Strength, "nothing was saved");
+            Assert.AreEqual("0.95", vm.SimilarityText);
+            Assert.AreEqual(0.90m, Groupings.Open(_groupingsPath).Rows[0].Similarity, "nothing was saved");
         }
 
         [TestMethod]
@@ -661,14 +661,14 @@ namespace SoftWx.Match {
         }
 
         [TestMethod]
-        public async Task AddRejectsBadStrengthAndSameKeys() {
+        public async Task AddRejectsBadSimilarityAndSameKeys() {
             var vm = await CreateAsync();
             vm.PrimaryInput = "michael";
             vm.SecondaryInput = "mickey";
-            vm.StrengthText = "1.2";
+            vm.SimilarityText = "1.2";
             await vm.AddCommand.ExecuteAsync();
             Assert.AreEqual(StatusKind.Error, vm.StatusKind);
-            vm.StrengthText = "0.80";
+            vm.SimilarityText = "0.80";
             vm.SecondaryInput = "michel";
             await vm.AddCommand.ExecuteAsync();
             Assert.AreEqual(StatusKind.Error, vm.StatusKind);
@@ -679,7 +679,7 @@ namespace SoftWx.Match {
         public async Task InvalidFileShowsRowErrorsAndKeepsThePreviousFileOpen() {
             var vm = await CreateAsync();
             string bad = Path.Combine(_dir, "bad.csv");
-            File.WriteAllText(bad, "main,simplified,strength,reason\r\njon,jony,0.80,Nickname\r\njon,jak,x,Nickname\r\n");
+            File.WriteAllText(bad, "main,simplified,similarity,reason\r\njon,jony,0.80,Nickname\r\njon,jak,x,Nickname\r\n");
             _dialogs.FileToPick = bad;
             await vm.OpenGroupingsCommand.ExecuteAsync();
 

@@ -13,14 +13,14 @@ using System.Threading;
 namespace SoftWx.Match {
     /// <summary>One word found by a search.</summary>
     /// <param name="Word">The matching word.</param>
-    /// <param name="Score">The best score after penalties.</param>
-    /// <param name="Method">The method that gave <paramref name="Score"/>.</param>
-    public sealed record WordMatch(NameWord Word, double Score, MatchMethod Method);
+    /// <param name="Similarity">The best similarity after penalties.</param>
+    /// <param name="Method">The method that gave <paramref name="Similarity"/>.</param>
+    public sealed record WordMatch(NameWord Word, double Similarity, MatchMethod Method);
 
     /// <summary>The result of a search.</summary>
     /// <param name="Input">The normalized search word.</param>
     /// <param name="Key">The search word's simplified key.</param>
-    /// <param name="Matches">The best matches, highest score first (ties: most popular first).</param>
+    /// <param name="Matches">The best matches, highest similarity first (ties: most popular first).</param>
     /// <param name="WordsSearched">How many words were compared.</param>
     /// <param name="Elapsed">How long the search took.</param>
     public sealed record WordSearchResult(string Input, string Key, IReadOnlyList<WordMatch> Matches,
@@ -29,37 +29,37 @@ namespace SoftWx.Match {
         public static WordSearchResult Empty { get; } = new("", "", [], 0, TimeSpan.Zero);
     }
 
-    /// <summary>How one method scored a pair of words.</summary>
+    /// <summary>How similar one method finds a pair of words.</summary>
     /// <param name="Method">The method.</param>
-    /// <param name="Raw">The method's own score, 0 to 1.</param>
+    /// <param name="RawSimilarity">The method's own similarity, 0 to 1, before its penalty.</param>
     /// <param name="Penalty">The method's confidence penalty.</param>
-    /// <param name="Explanation">How the raw score was reached.</param>
-    /// <param name="Included">Whether the method is included in searches; an excluded method is still scored
+    /// <param name="Explanation">How the raw similarity was reached.</param>
+    /// <param name="Included">Whether the method is included in searches; an excluded method is still worked out
     /// here, to show what it would give, but cannot be <see cref="MatchDetail.Best"/>.</param>
-    public sealed record MethodScore(MatchMethod Method, double Raw, double Penalty, string Explanation, bool Included = true) {
-        /// <summary>The score: <see cref="Raw"/> − <see cref="Penalty"/>, or 0 if that is below 0.</summary>
-        public double Score => MatchAdjustments.Apply(Raw, Penalty);
+    public sealed record MethodSimilarity(MatchMethod Method, double RawSimilarity, double Penalty, string Explanation, bool Included = true) {
+        /// <summary>The similarity after the penalty: <see cref="RawSimilarity"/> − <see cref="Penalty"/>, or 0 if that is below 0.</summary>
+        public double Similarity => MatchAdjustments.Apply(RawSimilarity, Penalty);
     }
 
-    /// <summary>How every method scored a pair of words.</summary>
+    /// <summary>How similar every method finds a pair of words.</summary>
     /// <param name="Input">The normalized search word.</param>
     /// <param name="InputKey">The search word's simplified key.</param>
     /// <param name="Candidate">The word it was compared with.</param>
-    /// <param name="Methods">Each method's score, in <see cref="MatchMethod"/> order.</param>
-    /// <param name="Best">The included method with the highest score after penalties, or <see langword="null"/>
+    /// <param name="Methods">Each method's similarity, in <see cref="MatchMethod"/> order.</param>
+    /// <param name="Best">The included method with the highest similarity after penalties, or <see langword="null"/>
     /// if every method is excluded.</param>
     public sealed record MatchDetail(string Input, string InputKey, NameWord Candidate,
-        IReadOnlyList<MethodScore> Methods, MethodScore? Best);
+        IReadOnlyList<MethodSimilarity> Methods, MethodSimilarity? Best);
 
-    /// <summary>Finds the name words that best match a search word, scoring each word by every
-    /// <see cref="MatchMethod"/> and keeping the highest score after each method's penalty.</summary>
+    /// <summary>Finds the name words that best match a search word, comparing it with each word by every
+    /// <see cref="MatchMethod"/> and keeping the highest similarity after each method's penalty.</summary>
     /// <remarks>Instances are immutable, so a search can run on a background thread.</remarks>
     /// <param name="counts">The words to search.</param>
     /// <param name="groups">The name groups.</param>
     /// <param name="adjustments">The confidence penalties (copied, so later changes do not affect this matcher).</param>
-    /// <param name="codes">The words' Double Metaphone codes, or <see langword="null"/> to work them out now with
+    /// <param name="codes">The words' phonetic codes, or <see langword="null"/> to work them out now with
     /// the default code length.</param>
-    /// <param name="excluded">Methods left out of searches (they are still scored by <see cref="Explain"/>), or
+    /// <param name="excluded">Methods left out of searches (they are still worked out by <see cref="Explain"/>), or
     /// <see langword="null"/> for none.</param>
     /// <exception cref="ArgumentException"><paramref name="codes"/> are for other word counts.</exception>
     public sealed class WordMatcher(WordCounts counts, NameGroupIndex groups, MatchAdjustments adjustments, PhoneticCodes? codes = null,
@@ -89,14 +89,14 @@ namespace SoftWx.Match {
         /// <summary>The name groups.</summary>
         public NameGroupIndex Groups { get; } = groups;
 
-        /// <summary>The words' Double Metaphone codes.</summary>
+        /// <summary>The words' Double Metaphone and Amphone codes.</summary>
         public PhoneticCodes Codes { get; } = codes == null ? PhoneticCodes.Create(counts)
             : codes.Counts == counts ? codes
             : throw new ArgumentException("The codes are for other word counts.", nameof(codes));
 
         private double Penalty(MatchMethod method) => _penalty[(int)method];
 
-        // The penalty a search uses: an excluded method gets 1, so it can never score and is skipped.
+        // The penalty a search uses: an excluded method gets 1, so it can never match and is skipped.
         private double SearchPenalty(MatchMethod method) => _included[(int)method] ? _penalty[(int)method] : 1;
 
         /// <summary>Finds the best matches for a word. The word itself is not listed.</summary>
@@ -111,8 +111,8 @@ namespace SoftWx.Match {
             string word = WordCounts.NormalizeInput(input);
             if (word.Length == 0) return WordSearchResult.Empty;
             string key = Counts.GetKey(word);
-            // A method's score is its raw score minus its penalty, so it can be at most 1 − penalty. A method
-            // that cannot score above 0 (a penalty of 1, or excluded) is not tried at all.
+            // A method's similarity is its raw similarity minus its penalty, so it can be at most 1 − penalty. A method
+            // that cannot get above 0 (a penalty of 1, or excluded) is not tried at all.
             double penSame = SearchPenalty(MatchMethod.SimplifiedName);
             double penGroup = SearchPenalty(MatchMethod.NameGroup);
             double penDamerau = SearchPenalty(MatchMethod.Damerau);
@@ -120,17 +120,20 @@ namespace SoftWx.Match {
             double penSorted = SearchPenalty(MatchMethod.SortedBigram);
             double penJaro = SearchPenalty(MatchMethod.JaroWinkler);
             double penEditex = SearchPenalty(MatchMethod.Editex);
+            double penAmphone = SearchPenalty(MatchMethod.Amphone);
             double penPhonetic = SearchPenalty(MatchMethod.DoubleMetaphone);
             // A short key adds its penalty: once to a same-key match, and to a name group link once for each
             // short key it joins (the search word's here, the candidate's below).
             double keyPen = ShortKey(key);
-            double sameScore = MatchAdjustments.Apply(NameGroupIndex.SameKeyStrength, penSame + keyPen);
-            bool useSame = sameScore > 0 && key.Length > 0, useGroup = penGroup < 1, usePhonetic = penPhonetic < 1;
+            double sameSimilarity = MatchAdjustments.Apply(NameGroupIndex.SameKeySimilarity, penSame + keyPen);
+            bool useSame = sameSimilarity > 0 && key.Length > 0, useGroup = penGroup < 1, usePhonetic = penPhonetic < 1;
             var links = useGroup ? Groups.LinksFrom(key) : null;
             var (inPrimary, inAlternate) = usePhonetic ? PhoneticCodes.Encode(word, Codes.CodeLength) : (0UL, 0UL);
+            UInt128 inAmphone = penAmphone < 1 ? PhoneticCodes.EncodeAmphone(word, Codes.AmphoneLength) : 0;   // 0 matches nothing
+            double amphoneSimilarity = MatchAdjustments.Apply(1.0, penAmphone);
 
             // A min-heap of the best so far. Words come most popular first, so a later word with an
-            // equal score never displaces an earlier one.
+            // equal similarity never displaces an earlier one.
             var best = new PriorityQueue<WordMatch, double>(maxResults + 1);
             double cutoff = 0;
             var words = Counts.Words;
@@ -138,29 +141,30 @@ namespace SoftWx.Match {
                 if ((i & 0xFFF) == 0) cancellationToken.ThrowIfCancellationRequested();
                 var candidate = words[i];
                 if (candidate.Word == word) continue;
-                double score = 0;
+                double similarity = 0;
                 var method = MatchMethod.SimplifiedName;
                 void Offer(MatchMethod m, double s) {
-                    if (s > score) { score = s; method = m; }
+                    if (s > similarity) { similarity = s; method = m; }
                 }
-                if (useSame && candidate.Key == key) Offer(MatchMethod.SimplifiedName, sameScore);
+                if (useSame && candidate.Key == key) Offer(MatchMethod.SimplifiedName, sameSimilarity);
                 if (useGroup && links!.TryGetValue(candidate.Key, out var link)) {
-                    Offer(MatchMethod.NameGroup, MatchAdjustments.Apply(link.Strength, penGroup + keyPen + ShortKey(candidate.Key)));
+                    Offer(MatchMethod.NameGroup, MatchAdjustments.Apply(link.Similarity, penGroup + keyPen + ShortKey(candidate.Key)));
                 }
-                // Double Metaphone is last in MatchMethod order but costs almost nothing, so it is scored
+                // The phonetic codes are last in MatchMethod order but cost almost nothing, so they are compared
                 // now to raise the floor, and offered last so that a tie goes to an earlier method.
+                double amphone = inAmphone != 0 && Codes.AmphoneCode(i) == inAmphone ? amphoneSimilarity : 0;
                 double phonetic = 0;
                 if (usePhonetic) {
                     var (primary, alternate) = Codes[i];
-                    phonetic = MatchAdjustments.Apply(PhoneticCodes.Score(PhoneticCodes.Match(inPrimary, inAlternate, primary, alternate)), penPhonetic);
+                    phonetic = MatchAdjustments.Apply(PhoneticCodes.RawSimilarity(PhoneticCodes.Match(inPrimary, inAlternate, primary, alternate)), penPhonetic);
                 }
                 // Methods are tried in MatchMethod order, so a tie goes to the earlier method. Each only
-                // needs to beat the floor (the best so far and the list's cutoff), so its raw score must
-                // beat floor + penalty, which lets it stop early. A method whose best possible score
+                // needs to beat the floor (the best so far and the list's cutoff), so its raw similarity must
+                // beat floor + penalty, which lets it stop early. A method whose best possible similarity
                 // (1 − penalty) cannot beat the floor is skipped; the floor is never below 0, so that
                 // includes a penalty of 1. That check also means floor + penalty can never round to more than 1,
                 // which the similarity methods would reject.
-                double Floor() => Math.Max(Math.Max(cutoff, score), phonetic);
+                double Floor() => Math.Max(Math.Max(cutoff, similarity), Math.Max(amphone, phonetic));
                 double floor = Floor();
                 if (1 - penBigram > floor) {
                     double sim = Similarity.BigramDice(word, candidate.Word, floor + penBigram);
@@ -186,30 +190,31 @@ namespace SoftWx.Match {
                     double sim = Similarity.Editex(word, candidate.Word, floor + penEditex);
                     if (sim > 0) Offer(MatchMethod.Editex, MatchAdjustments.Apply(sim, penEditex));
                 }
+                Offer(MatchMethod.Amphone, amphone);
                 Offer(MatchMethod.DoubleMetaphone, phonetic);
-                if (score <= cutoff || score <= 0) continue;
-                best.Enqueue(new WordMatch(candidate, score, method), score);
+                if (similarity <= cutoff || similarity <= 0) continue;
+                best.Enqueue(new WordMatch(candidate, similarity, method), similarity);
                 if (best.Count > maxResults) best.Dequeue();
-                if (best.Count == maxResults) cutoff = best.Peek().Score;
+                if (best.Count == maxResults) cutoff = best.Peek().Similarity;
             }
             var matches = best.UnorderedItems.Select(x => x.Element)
-                .OrderByDescending(m => m.Score)
+                .OrderByDescending(m => m.Similarity)
                 .ThenByDescending(m => m.Word.Popularity)
                 .ThenBy(m => m.Word.Word, StringComparer.Ordinal)
                 .ToList();
             return new WordSearchResult(word, key, matches, words.Count, watch.Elapsed);
         }
 
-        /// <summary>Scores a pair of words by every method, excluded ones too, and explains each score.</summary>
+        /// <summary>Compares a pair of words by every method, excluded ones too, and explains each similarity.</summary>
         /// <param name="input">The text typed; it is normalized as the counts file was.</param>
         /// <param name="candidate">The word to compare it with.</param>
-        /// <returns>The scores.</returns>
+        /// <returns>The similarities.</returns>
         public MatchDetail Explain(string? input, NameWord candidate) {
             ArgumentNullException.ThrowIfNull(candidate);
             string word = WordCounts.NormalizeInput(input);
             string key = Counts.GetKey(word);
             string other = candidate.Word, otherKey = candidate.Key;
-            var scores = new List<MethodScore>();
+            var methods = new List<MethodSimilarity>();
             void Add(MatchMethod m, double raw, string explanation, params string[] shortKeys) {
                 // A short key adds its penalty to the method's (once per key); the explanation shows the sum.
                 double penalty = Penalty(m);
@@ -222,20 +227,23 @@ namespace SoftWx.Match {
                         + string.Join(" + ", parts.Select(k => $"{MatchAdjustments.Format(ShortKey(k))} for the {k.Length}-letter key {k}"))
                         + $" = {MatchAdjustments.Format(penalty)}.";
                 }
-                scores.Add(new MethodScore(m, raw, penalty, explanation, IsIncluded(m)));
+                methods.Add(new MethodSimilarity(m, raw, penalty, explanation, IsIncluded(m)));
             }
 
             bool sameKey = key.Length > 0 && key == otherKey;
-            if (sameKey) Add(MatchMethod.SimplifiedName, NameGroupIndex.SameKeyStrength, $"Both simplify to {key}.", key);
+            if (sameKey) Add(MatchMethod.SimplifiedName, NameGroupIndex.SameKeySimilarity, $"Both simplify to {key}.", key);
             else Add(MatchMethod.SimplifiedName, 0, $"{word} simplifies to {Show(key)}; {other} simplifies to {Show(otherKey)}.");
 
             var link = sameKey ? null : Groups.Link(key, otherKey);
-            if (link != null) Add(MatchMethod.NameGroup, link.Strength, link.Description, key, otherKey);
-            else Add(MatchMethod.NameGroup, 0, sameKey ? "Same key, so scored as a simplified name match."
+            if (link != null) Add(MatchMethod.NameGroup, link.Similarity, link.Description, key, otherKey);
+            else Add(MatchMethod.NameGroup, 0, sameKey ? "Same key, so compared as a simplified name match."
                 : $"No name group links {Show(key)} and {Show(otherKey)}.");
 
+            bool sameAmphone = Amphone.Match(word, other, Codes.AmphoneLength);
+            Add(MatchMethod.Amphone, sameAmphone ? 1.0 : 0, ExplainAmphone(word, other, Codes.AmphoneLength, sameAmphone));
+
             var level = DoubleMetaphone.Match(word, other, Codes.CodeLength);
-            Add(MatchMethod.DoubleMetaphone, PhoneticCodes.Score(level), ExplainPhonetic(word, other, Codes.CodeLength, level));
+            Add(MatchMethod.DoubleMetaphone, PhoneticCodes.RawSimilarity(level), ExplainPhonetic(word, other, Codes.CodeLength, level));
 
             int edits = word.DamerauOSA(other);
             int maxLen = Math.Max(word.Length, other.Length);
@@ -257,10 +265,17 @@ namespace SoftWx.Match {
 
             Add(MatchMethod.JaroWinkler, Similarity.JaroWinkler(word, other), ExplainJaroWinkler(word, other));
 
-            scores.Sort((a, b) => a.Method.CompareTo(b.Method));
-            MethodScore? bestScore = null;
-            foreach (var s in scores) if (s.Included && (bestScore == null || s.Score > bestScore.Score)) bestScore = s;
-            return new MatchDetail(word, key, candidate, scores, bestScore);
+            methods.Sort((a, b) => a.Method.CompareTo(b.Method));
+            MethodSimilarity? bestMethod = null;
+            foreach (var s in methods) if (s.Included && (bestMethod == null || s.Similarity > bestMethod.Similarity)) bestMethod = s;
+            return new MatchDetail(word, key, candidate, methods, bestMethod);
+        }
+
+        // Shows both words' Amphone codes and whether they are equal.
+        internal static string ExplainAmphone(string word1, string word2, int codeLength, bool match) {
+            string Code(string word) => Amphone.Encode(word, codeLength) is { Length: > 0 } code ? code : "(no code)";
+            return $"{word1}: {Code(word1)}; {word2}: {Code(word2)}. The codes are {(match ? "equal" : "not equal")}. "
+                + $"Codes are up to {codeLength} long.";
         }
 
         // Shows both words' codes and which of them are equal.
@@ -271,11 +286,11 @@ namespace SoftWx.Match {
                 : $"{Show(c.Primary)}, alternate {Show(c.Alternate)}";
             string codes = $"{word1}: {Codes(DoubleMetaphone.Encode(word1, codeLength))}; "
                 + $"{word2}: {Codes(DoubleMetaphone.Encode(word2, codeLength))}";
-            string score = F(PhoneticCodes.Score(level));
+            string similarity = F(PhoneticCodes.RawSimilarity(level));
             return codes + level switch {
-                DoubleMetaphoneMatch.Strong => $". The primary codes are equal: strong = {score}.",
-                DoubleMetaphoneMatch.Normal => $". A primary code equals the other's alternate: normal = {score}.",
-                DoubleMetaphoneMatch.Minimal => $". Only the alternate codes are equal: minimal = {score}.",
+                DoubleMetaphoneMatch.Strong => $". The primary codes are equal: strong = {similarity}.",
+                DoubleMetaphoneMatch.Normal => $". A primary code equals the other's alternate: normal = {similarity}.",
+                DoubleMetaphoneMatch.Minimal => $". Only the alternate codes are equal: minimal = {similarity}.",
                 _ => ". No codes are equal.",
             } + $" Codes are up to {codeLength} long.";
         }

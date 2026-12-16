@@ -12,8 +12,8 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace SoftWx.Match {
     [TestClass]
     public sealed class NameGroupIndexTests {
-        private static GroupingRow Row(string main, string member, decimal strength) =>
-            new(main, member, strength, GroupingReason.Nickname, "", "", "");
+        private static GroupingRow Row(string main, string member, decimal similarity) =>
+            new(main, member, similarity, GroupingReason.Nickname, "", "", "");
 
         private static readonly NameGroupIndex Index = new([
             Row("wiliam", "bil", 0.90m), Row("wiliam", "wilaim", 0.95m), Row("wiliam", "wm", 0.75m),
@@ -21,18 +21,18 @@ namespace SoftWx.Match {
         ]);
 
         [TestMethod]
-        public void MainToMemberIsTheMembersStrength() {
-            Assert.AreEqual(0.90, Index.Link("wiliam", "bil")!.Strength, 1e-9);
-            Assert.AreEqual(0.90, Index.Link("bil", "wiliam")!.Strength, 1e-9);
+        public void MainToMemberIsTheMembersSimilarity() {
+            Assert.AreEqual(0.90, Index.Link("wiliam", "bil")!.Similarity, 1e-9);
+            Assert.AreEqual(0.90, Index.Link("bil", "wiliam")!.Similarity, 1e-9);
         }
 
         [TestMethod]
-        public void TwoMembersScoreTheProductOfTheirStrengths() {
+        public void TwoMembersHaveTheProductOfTheirSimilarities() {
             var link = Index.Link("bil", "wilaim")!;
-            Assert.AreEqual(0.855, link.Strength, 1e-9);
+            Assert.AreEqual(0.855, link.Similarity, 1e-9);
             Assert.AreEqual("wilaim ↔ bil = 0.855 (0.95 × 0.90), both in wiliam", link.Description);
-            Assert.AreEqual(0.7125, Index.Link("wm", "wilaim")!.Strength, 1e-9);
-            Assert.AreEqual(0.675, Index.Link("wm", "bil")!.Strength, 1e-9);
+            Assert.AreEqual(0.7125, Index.Link("wm", "wilaim")!.Similarity, 1e-9);
+            Assert.AreEqual(0.675, Index.Link("wm", "bil")!.Similarity, 1e-9);
         }
 
         [TestMethod]
@@ -47,7 +47,7 @@ namespace SoftWx.Match {
         public void TheStrongestOfSeveralLinksWins() {
             var index = new NameGroupIndex([Row("a", "b", 0.60m), Row("a", "c", 0.90m), Row("c", "b", 0.80m)]);
             // b–c: product in a's group is 0.54; c heads a group with b at 0.80.
-            Assert.AreEqual(0.80, index.Link("b", "c")!.Strength, 1e-9);
+            Assert.AreEqual(0.80, index.Link("b", "c")!.Similarity, 1e-9);
         }
     }
 
@@ -60,13 +60,14 @@ namespace SoftWx.Match {
             Assert.AreEqual(0.05, adjustments[MatchMethod.NameGroup]);
             Assert.AreEqual(0.12, adjustments[MatchMethod.Bigram]);
             Assert.AreEqual(0.15, adjustments[MatchMethod.Damerau]);
+            Assert.AreEqual(0.20, adjustments[MatchMethod.Amphone]);
             Assert.AreEqual(0.25, adjustments[MatchMethod.DoubleMetaphone]);
             Assert.AreEqual(0.12, adjustments[MatchMethod.SortedBigram]);
             Assert.AreEqual(0.15, adjustments[MatchMethod.Editex]);
             Assert.AreEqual(0.22, adjustments[MatchMethod.JaroWinkler]);
             CollectionAssert.AreEqual(new[] { MatchMethod.SimplifiedName, MatchMethod.NameGroup, MatchMethod.Bigram,
                 MatchMethod.SortedBigram, MatchMethod.JaroWinkler, MatchMethod.Damerau, MatchMethod.Editex,
-                MatchMethod.DoubleMetaphone },
+                MatchMethod.Amphone, MatchMethod.DoubleMetaphone },
                 MatchAdjustments.Methods.ToArray());
         }
 
@@ -157,7 +158,7 @@ namespace SoftWx.Match {
             Assert.AreEqual(0.55, MatchAdjustments.Apply(0.7, 0.15), 1e-12);
             Assert.AreEqual(0, MatchAdjustments.Apply(0.1, 0.15));
             Assert.AreEqual(MatchAdjustments.Apply(1.0, 0.10), MatchAdjustments.Apply(0.95, 0.05), "no floating-point near-miss");
-            Assert.AreEqual(0.85, new MethodScore(MatchMethod.Bigram, 1.0, 0.15, "").Score, 1e-12);
+            Assert.AreEqual(0.85, new MethodSimilarity(MatchMethod.Bigram, 1.0, 0.15, "").Similarity, 1e-12);
         }
 
         [TestMethod]
@@ -199,41 +200,41 @@ namespace SoftWx.Match {
             adjustments ?? new MatchAdjustments());
 
         [TestMethod]
-        public void ResultsAreRankedByScoreThenPopularityAndExcludeTheInput() {
+        public void ResultsAreRankedBySimilarityThenPopularityAndExcludeTheInput() {
             var result = Matcher().Search(" William ", 100);
             Assert.AreEqual("william", result.Input);
             Assert.AreEqual(100, result.Matches.Count);
             Assert.IsFalse(result.Matches.Any(m => m.Word.Word == "william"));
             for (int i = 1; i < result.Matches.Count; i++) {
                 var (a, b) = (result.Matches[i - 1], result.Matches[i]);
-                Assert.IsTrue(a.Score > b.Score || (a.Score == b.Score && a.Word.Popularity >= b.Word.Popularity));
+                Assert.IsTrue(a.Similarity > b.Similarity || (a.Similarity == b.Similarity && a.Word.Popularity >= b.Word.Popularity));
             }
-            // Over 100 words outscore bill's 0.80, so look further down.
+            // Over 100 words rank above bill's 0.80, so look further down.
             var bill = Matcher().Search("william", 1000).Matches.Single(m => m.Word.Word == "bill");
             Assert.AreEqual(MatchMethod.NameGroup, bill.Method);
-            Assert.AreEqual(0.80, bill.Score, 1e-9, "0.90 − the default penalty of 0.05 − 0.05 for bill's 3-letter key bil");
+            Assert.AreEqual(0.80, bill.Similarity, 1e-9, "0.90 − the default penalty of 0.05 − 0.05 for bill's 3-letter key bil");
         }
 
         [TestMethod]
-        public void SameKeyScoresPointNineSix() {
+        public void SameKeyIsPointNineSix() {
             var result = Matcher().Search("michael", 50);
             var michel = result.Matches.Single(m => m.Word.Word == "michel");
             Assert.AreEqual(MatchMethod.SimplifiedName, michel.Method);
-            Assert.AreEqual(0.96, michel.Score, 1e-9);
+            Assert.AreEqual(0.96, michel.Similarity, 1e-9);
         }
 
         [TestMethod]
         public void AShortKeyAddsItsPenaltyToASameKeyMatch() {
             Assert.AreEqual(2, Key("ann").Length);
             Assert.AreEqual(Key("ann"), Key("an"));
-            // Only the simplified name method, so nothing else (Double Metaphone's 0.90) outscores it.
+            // Only the simplified name method, so nothing else (Double Metaphone's 0.90) beats it.
             var matcher = new WordMatcher(Counts.Value, NameGroupIndex.Empty, new MatchAdjustments(),
                 excluded: MatchAdjustments.Methods.Where(m => m != MatchMethod.SimplifiedName));
             var ana = matcher.Search("ann", 1000).Matches.Single(m => m.Word.Word == "an");
             Assert.AreEqual(MatchMethod.SimplifiedName, ana.Method);
-            Assert.AreEqual(1.0 - 0.04 - 0.10, ana.Score, 1e-9);
+            Assert.AreEqual(1.0 - 0.04 - 0.10, ana.Similarity, 1e-9);
             var detail = matcher.Explain("ann", ana.Word).Methods[(int)MatchMethod.SimplifiedName];
-            Assert.AreEqual(ana.Score, detail.Score, 1e-12);
+            Assert.AreEqual(ana.Similarity, detail.Similarity, 1e-12);
             StringAssert.Contains(detail.Explanation, $"Penalty 0.04 + {MatchAdjustments.Format(MatchAdjustments.DefaultShortKey(Key("ann").Length))} for the {Key("ann").Length}-letter key {Key("ann")}");
         }
 
@@ -245,7 +246,7 @@ namespace SoftWx.Match {
                     MatchMethod.Damerau, MatchMethod.Editex, MatchMethod.DoubleMetaphone]);
             var ed = matcher.Search("al", 10_000).Matches.Single(m => m.Word.Word == "ed");
             Assert.AreEqual(MatchMethod.NameGroup, ed.Method);
-            Assert.AreEqual(0.80 - 0.05 - 0.10 - 0.10, ed.Score, 1e-9, "two 2-letter keys each add 0.10");
+            Assert.AreEqual(0.80 - 0.05 - 0.10 - 0.10, ed.Similarity, 1e-9, "two 2-letter keys each add 0.10");
             var group = matcher.Explain("al", ed.Word).Methods[(int)MatchMethod.NameGroup];
             Assert.AreEqual(0.25, group.Penalty, 1e-12);
             StringAssert.EndsWith(group.Explanation, "Penalty 0.05 + 0.10 for the 2-letter key al + 0.10 for the 2-letter key ed = 0.25.");
@@ -256,73 +257,94 @@ namespace SoftWx.Match {
         }
 
         [TestMethod]
-        public void SearchMatchesABruteForceScoreForAShortWord() {
+        public void SearchMatchesABruteForceSimilarityForAShortWord() {
             var matcher = Matcher();
             var result = matcher.Search("al", 60);
             var expected = Counts.Value.Words.Where(w => w.Word != "al")
-                .Select(w => (Word: w, Score: matcher.Explain("al", w).Best!.Score))
-                .OrderByDescending(x => x.Score).ThenByDescending(x => x.Word.Popularity)
+                .Select(w => (Word: w, Similarity: matcher.Explain("al", w).Best!.Similarity))
+                .OrderByDescending(x => x.Similarity).ThenByDescending(x => x.Word.Popularity)
                 .Take(60).ToList();
-            CollectionAssert.AreEqual(expected.Select(x => Math.Round(x.Score, 9)).ToArray(),
-                result.Matches.Select(m => Math.Round(m.Score, 9)).ToArray());
+            CollectionAssert.AreEqual(expected.Select(x => Math.Round(x.Similarity, 9)).ToArray(),
+                result.Matches.Select(m => Math.Round(m.Similarity, 9)).ToArray());
         }
 
         [TestMethod]
-        public void SearchMatchesABruteForceScoreOfEveryWord() {
+        public void SearchMatchesABruteForceSimilarityOfEveryWord() {
             var adjustments = new MatchAdjustments { [MatchMethod.SimplifiedName] = 0.5, [MatchMethod.Bigram] = 0.95 };
             var matcher = Matcher(adjustments);
             var result = matcher.Search("katherine", 40);
             var expected = Counts.Value.Words.Where(w => w.Word != "katherine")
-                .Select(w => (Word: w, Score: matcher.Explain("katherine", w).Best!.Score))
-                .OrderByDescending(x => x.Score).ThenByDescending(x => x.Word.Popularity)
+                .Select(w => (Word: w, Similarity: matcher.Explain("katherine", w).Best!.Similarity))
+                .OrderByDescending(x => x.Similarity).ThenByDescending(x => x.Word.Popularity)
                 .Take(40).ToList();
-            CollectionAssert.AreEqual(expected.Select(x => Math.Round(x.Score, 9)).ToArray(),
-                result.Matches.Select(m => Math.Round(m.Score, 9)).ToArray());
+            CollectionAssert.AreEqual(expected.Select(x => Math.Round(x.Similarity, 9)).ToArray(),
+                result.Matches.Select(m => Math.Round(m.Similarity, 9)).ToArray());
         }
 
         [TestMethod]
         public void ExplainDescribesEveryMethod() {
             var detail = Matcher().Explain("Wilaim", Counts.Value.Words.First(w => w.Word == "bill"));
-            Assert.AreEqual(8, detail.Methods.Count);
+            Assert.AreEqual(9, detail.Methods.Count);
             var group = detail.Methods.Single(m => m.Method == MatchMethod.NameGroup);
-            Assert.AreEqual(0, group.Raw);
+            Assert.AreEqual(0, group.RawSimilarity);
             var bigram = detail.Methods.Single(m => m.Method == MatchMethod.Bigram);
-            Assert.AreEqual(Similarity.BigramDice("wilaim", "bill"), bigram.Raw, 1e-9);
+            Assert.AreEqual(Similarity.BigramDice("wilaim", "bill"), bigram.RawSimilarity, 1e-9);
             StringAssert.Contains(bigram.Explanation, "(il)");
             var damerau = detail.Methods.Single(m => m.Method == MatchMethod.Damerau);
             StringAssert.StartsWith(damerau.Explanation, $"{"wilaim".DamerauOSA("bill")} edits over 6 letters");
             var phonetic = detail.Methods.Single(m => m.Method == MatchMethod.DoubleMetaphone);
-            Assert.AreEqual(0, phonetic.Raw);
+            Assert.AreEqual(0, phonetic.RawSimilarity);
             Assert.AreEqual("wilaim: ALM, alternate FLM; bill: PL. No codes are equal. Codes are up to 6 long.", phonetic.Explanation);
             var jaro = detail.Methods.Single(m => m.Method == MatchMethod.JaroWinkler);
-            Assert.AreEqual(Similarity.JaroWinkler("wilaim", "bill"), jaro.Raw, 1e-9);
+            Assert.AreEqual(Similarity.JaroWinkler("wilaim", "bill"), jaro.RawSimilarity, 1e-9);
             Assert.AreEqual(0.22, jaro.Penalty);
         }
 
         [TestMethod]
-        public void DoubleMetaphoneScoresEachLevelAndShowsTheCodes() {
+        public void AmphoneMatchesEqualCodesAndShowsThem() {
+            var matcher = Matcher();
+            var smyth = Counts.Value.Words.First(w => w.Word == "smyth");
+            var same = matcher.Explain("smith", smyth).Methods.Single(m => m.Method == MatchMethod.Amphone);
+            Assert.AreEqual(1.0, same.RawSimilarity);
+            Assert.AreEqual(0.20, same.Penalty);
+            Assert.AreEqual("smith: SMTE; smyth: SMTE. The codes are equal. Codes are up to 5 long.", same.Explanation);
+            var other = matcher.Explain("jane", smyth).Methods.Single(m => m.Method == MatchMethod.Amphone);
+            Assert.AreEqual(0, other.RawSimilarity);
+            Assert.AreEqual("jane: JNA; smyth: SMTE. The codes are not equal. Codes are up to 5 long.", other.Explanation);
+            // With every other method off, a search lists exactly the words the library matches.
+            var adjustments = new MatchAdjustments();
+            foreach (var m in MatchAdjustments.Methods) adjustments[m] = m == MatchMethod.Amphone ? 0.3 : 1;
+            var matches = Matcher(adjustments).Search("smith", 5000).Matches;
+            Assert.IsTrue(matches.All(m => m.Method == MatchMethod.Amphone && m.Similarity == 0.7));
+            CollectionAssert.AreEquivalent(
+                Counts.Value.Words.Where(w => w.Word != "smith" && Amphone.Match("smith", w.Word)).Select(w => w.Word).ToArray(),
+                matches.Select(m => m.Word.Word).ToArray());
+        }
+
+        [TestMethod]
+        public void DoubleMetaphoneRatesEachLevelAndShowsTheCodes() {
             var matcher = Matcher();
             var schmidt = Counts.Value.Words.First(w => w.Word == "schmidt");
             var normal = matcher.Explain("smith", schmidt).Methods.Single(m => m.Method == MatchMethod.DoubleMetaphone);
-            Assert.AreEqual(0.9, normal.Raw);
+            Assert.AreEqual(0.9, normal.RawSimilarity);
             Assert.AreEqual(0.25, normal.Penalty);
             Assert.AreEqual("smith: SM0, alternate XMT; schmidt: XMT, alternate SMT. A primary code equals the other's alternate: normal = 0.9. Codes are up to 6 long.",
                 normal.Explanation);
             var kathryn = Counts.Value.Words.First(w => w.Word == "kathryn");
             var strong = matcher.Explain("catherine", kathryn).Methods.Single(m => m.Method == MatchMethod.DoubleMetaphone);
-            Assert.AreEqual(1.0, strong.Raw);
+            Assert.AreEqual(1.0, strong.RawSimilarity);
             StringAssert.Contains(strong.Explanation, "strong = 1.0");
-            Assert.AreEqual(0.8, PhoneticCodes.Score(DoubleMetaphoneMatch.Minimal));
-            Assert.AreEqual(0, PhoneticCodes.Score(DoubleMetaphoneMatch.None));
+            Assert.AreEqual(0.8, PhoneticCodes.RawSimilarity(DoubleMetaphoneMatch.Minimal));
+            Assert.AreEqual(0, PhoneticCodes.RawSimilarity(DoubleMetaphoneMatch.None));
         }
 
         [TestMethod]
-        public void EditexScoresSoundAlikesAndExplainsTheCost() {
+        public void EditexRatesSoundAlikesAndExplainsTheCost() {
             var smyth = Counts.Value.Words.First(w => w.Word == "smyth");
             var detail = Matcher().Explain("smith", smyth);
             var editex = detail.Methods.Single(m => m.Method == MatchMethod.Editex);
-            Assert.AreEqual(Similarity.Editex("smith", "smyth"), editex.Raw, 1e-12);
-            Assert.AreEqual(0.9, editex.Raw, 1e-12);
+            Assert.AreEqual(Similarity.Editex("smith", "smyth"), editex.RawSimilarity, 1e-12);
+            Assert.AreEqual(0.9, editex.RawSimilarity, 1e-12);
             Assert.AreEqual(0.15, editex.Penalty);
             StringAssert.StartsWith(editex.Explanation, "Cost 1 ");
             StringAssert.EndsWith(editex.Explanation, "over 5 letters: 1 − 1/(2 × 5) = 0.9.");
@@ -330,14 +352,14 @@ namespace SoftWx.Match {
             var allen = Matcher().Explain("allan", Counts.Value.Words.First(w => w.Word == "allen"))
                 .Methods.Single(m => m.Method == MatchMethod.Editex);
             int cost = "allan".Editex("allen");
-            Assert.AreEqual(1 - cost / 8.0, allen.Raw, 1e-12);
+            Assert.AreEqual(1 - cost / 8.0, allen.RawSimilarity, 1e-12);
             StringAssert.Contains(allen.Explanation, $"over 4 letters (a repeated letter counted once): 1 − {cost}/(2 × 4) = ");
-            // Ranked by Editex alone, words differing only in doubled letters score 1 − the penalty.
+            // Ranked by Editex alone, words differing only in doubled letters get 1 − the penalty.
             var adjustments = new MatchAdjustments();
             foreach (var m in MatchAdjustments.Methods) adjustments[m] = m == MatchMethod.Editex ? 0.15 : 1;
             var matches = Matcher(adjustments).Search("allan", 50).Matches;
             Assert.IsTrue(matches.All(m => m.Method == MatchMethod.Editex));
-            Assert.AreEqual(0.85, matches.Single(m => m.Word.Word == "alan").Score, 1e-12);
+            Assert.AreEqual(0.85, matches.Single(m => m.Word.Word == "alan").Similarity, 1e-12);
         }
 
         [TestMethod]
@@ -345,18 +367,24 @@ namespace SoftWx.Match {
             var words = Counts.Value.Words;
             var sample = Enumerable.Range(0, words.Count).Where(i => i % 997 == 0 || i < 150).ToList();
             foreach (int length in new[] { 1, 4, 6, PhoneticCodes.MaxCodeLength }) {
-                var codes = PhoneticCodes.Create(Counts.Value, length);
+                var codes = PhoneticCodes.Create(Counts.Value, length, length);
                 Assert.AreEqual(length, codes.CodeLength);
+                Assert.AreEqual(length, codes.AmphoneLength);
                 foreach (int a in sample) {
                     var (p1, a1) = PhoneticCodes.Encode(words[a].Word, length);
+                    var amphone = PhoneticCodes.EncodeAmphone(words[a].Word, length);
                     foreach (int b in sample) {
                         var (p2, a2) = codes[b];
+                        Assert.AreEqual(Amphone.Match(words[a].Word, words[b].Word, length), amphone != 0 && amphone == codes.AmphoneCode(b),
+                            $"Amphone {words[a].Word} / {words[b].Word} at length {length}");
                         Assert.AreEqual(DoubleMetaphone.Match(words[a].Word, words[b].Word, length), PhoneticCodes.Match(p1, a1, p2, a2),
                             $"{words[a].Word} / {words[b].Word} at length {length}");
                     }
                 }
             }
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PhoneticCodes.Create(Counts.Value, 0));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PhoneticCodes.Create(Counts.Value, amphoneLength: 0));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PhoneticCodes.EncodeAmphone("smith", PhoneticCodes.MaxCodeLength + 1));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PhoneticCodes.Create(Counts.Value, PhoneticCodes.MaxCodeLength + 1));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PhoneticCodes.Encode("smith", 0));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PhoneticCodes.Encode("smith", PhoneticCodes.MaxCodeLength + 1));
@@ -370,9 +398,9 @@ namespace SoftWx.Match {
             var result = Matcher(adjustments).Search("smith", 5000);
             Assert.IsTrue(result.Matches.Count > 0);
             Assert.IsTrue(result.Matches.All(m => m.Method == MatchMethod.DoubleMetaphone));
-            Assert.AreEqual(0.7, result.Matches.Single(m => m.Word.Word == "smyth").Score, 1e-9);
-            Assert.AreEqual(0.6, result.Matches.Single(m => m.Word.Word == "schmidt").Score, 1e-9);
-            // An earlier method with the same score keeps the match (0.96 − 0.26 is exactly 1.0 − 0.3).
+            Assert.AreEqual(0.7, result.Matches.Single(m => m.Word.Word == "smyth").Similarity, 1e-9);
+            Assert.AreEqual(0.6, result.Matches.Single(m => m.Word.Word == "schmidt").Similarity, 1e-9);
+            // An earlier method with the same similarity keeps the match (0.96 − 0.26 is exactly 1.0 − 0.3).
             adjustments[MatchMethod.SimplifiedName] = 0.26;
             var smyth = Matcher(adjustments).Search("smith", 5000).Matches.Single(m => m.Word.Word == "smyth");
             Assert.AreEqual(MatchMethod.SimplifiedName, smyth.Method);
@@ -407,10 +435,10 @@ namespace SoftWx.Match {
             var detail = matcher.Explain("smith", smyth);
             var same = detail.Methods.Single(m => m.Method == MatchMethod.SimplifiedName);
             Assert.IsFalse(same.Included);
-            Assert.AreEqual(0.96, same.Score, 1e-12, "an excluded method still shows its score");
+            Assert.AreEqual(0.96, same.Similarity, 1e-12, "an excluded method still shows its similarity");
             Assert.IsTrue(detail.Best!.Included);
             Assert.AreNotEqual(MatchMethod.SimplifiedName, detail.Best.Method);
-            Assert.AreEqual(matches.Single(m => m.Word.Word == "smyth").Score, detail.Best.Score, 1e-12);
+            Assert.AreEqual(matches.Single(m => m.Word.Word == "smyth").Similarity, detail.Best.Similarity, 1e-12);
 
             var none = new WordMatcher(Counts.Value, NameGroupIndex.Empty, adjustments, null, MatchAdjustments.Methods);
             Assert.AreEqual(0, none.Search("smith", 100).Matches.Count);
@@ -438,8 +466,8 @@ namespace SoftWx.Match {
             var john = Counts.Value.Words.First(w => w.Word == "john");
             var detail = Matcher(adjustments).Explain("jhon", john);
             var sorted = detail.Methods.Single(m => m.Method == MatchMethod.SortedBigram);
-            Assert.AreEqual(new BigramDice(sortPairs: true).Similarity("jhon", "john"), sorted.Raw, 1e-9);
-            Assert.IsTrue(sorted.Raw > detail.Methods.Single(m => m.Method == MatchMethod.Bigram).Raw);
+            Assert.AreEqual(new BigramDice(sortPairs: true).Similarity("jhon", "john"), sorted.RawSimilarity, 1e-9);
+            Assert.IsTrue(sorted.RawSimilarity > detail.Methods.Single(m => m.Method == MatchMethod.Bigram).RawSimilarity);
             Assert.AreEqual(0.1, sorted.Penalty);
             StringAssert.StartsWith(sorted.Explanation, "2 shared of 4 + 4 (^j ho)");
         }
@@ -455,7 +483,7 @@ namespace SoftWx.Match {
                     StringAssert.StartsWith(text, "No letters match", words[i]);
                     continue;
                 }
-                // The explanation's last number is the final score.
+                // The explanation's last number is the final similarity.
                 string last = System.Text.RegularExpressions.Regex.Matches(text, @"\d+\.\d+")[^1].Value;
                 Assert.AreEqual(Math.Round(expected, 4), double.Parse(last, System.Globalization.CultureInfo.InvariantCulture), 1e-9, text);
             }

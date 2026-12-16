@@ -30,7 +30,7 @@ namespace SoftWx.Match {
     /// <param name="Pick">The names clicking the line puts in the name boxes, or <see langword="null"/> if
     /// clicking it does nothing.</param>
     /// <param name="IsDerived">Whether the line shows a value worked out from other rows (such as the
-    /// strength between two members of a group), which the view draws distinctly.</param>
+    /// similarity between two members of a group), which the view draws distinctly.</param>
     public sealed record ListLine(string Prefix, string Emphasized, string Suffix,
             TextEmphasis Emphasis = TextEmphasis.None, NamePick? Pick = null, bool IsDerived = false) {
 

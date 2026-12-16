@@ -21,7 +21,7 @@
       </TextBlock>
     </DataTemplate>
     <!-- One mapping in the review list: a check mark if reviewed, the example words, then the keys,
-         reason, strength and review date. -->
+         reason, similarity and review date. -->
     <DataTemplate x:Key="ReviewItemTemplate" x:DataType="m:ReviewItem">
       <Grid ColumnDefinitions="18,*">
         <TextBlock Text="✓" IsVisible="{Binding IsReviewed}" VerticalAlignment="Top" />
@@ -34,7 +34,7 @@
   </Window.Resources>
 
   <Window.Styles>
-    <!-- The strength's up/down arrows: half the box's height each, never focused. -->
+    <!-- The similarity's up/down arrows: half the box's height each, never focused. -->
     <Style Selector="RepeatButton.spin">
       <Setter Property="Padding" Value="0" />
       <Setter Property="MinHeight" Value="0" />
@@ -56,7 +56,7 @@
   </Window.Styles>
 
   <Window.KeyBindings>
-    <!-- Save, or mark the unchanged row reviewed, from anywhere (such as while typing a strength). -->
+    <!-- Save, or mark the unchanged row reviewed, from anywhere (such as while typing a similarity). -->
     <KeyBinding Gesture="Ctrl+Enter" Command="{Binding SaveCommand}" />
     <!-- Here rather than as the menu item's HotKey, which does not fire for a toggle menu item. -->
     <KeyBinding Gesture="Ctrl+R" Command="{Binding ToggleReviewListCommand}" />
@@ -220,19 +220,19 @@
             <TextBlock Text="{Binding EditHeading}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" />
             <TextBlock Grid.Row="1" Text="Reason" Margin="0,0,0,3" />
             <ComboBox x:Name="ReasonBox" Grid.Row="2" HorizontalAlignment="Stretch" ItemsSource="{Binding Reasons}" SelectedItem="{Binding Reason}" />
-            <TextBlock Grid.Row="3" Text="Strength" Margin="0,10,0,3" />
-            <!-- The strength with up/down arrows stacked just to its right; each click (held, it repeats), the
+            <TextBlock Grid.Row="3" Text="Similarity" Margin="0,10,0,3" />
+            <!-- The similarity with up/down arrows stacked just to its right; each click (held, it repeats), the
                  Up/Down keys or the mouse wheel over the box change it by 0.05. The box is still typed in freely, and
                  the arrows never take focus from it. -->
-            <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Left" PointerWheelChanged="OnStrengthWheel">
-              <TextBox x:Name="StrengthBox" Width="80" Text="{Binding StrengthText}"
+            <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Left" PointerWheelChanged="OnSimilarityWheel">
+              <TextBox x:Name="SimilarityBox" Width="80" Text="{Binding SimilarityText}"
                        ToolTip.Tip="Above 0 and up to 1, at most two decimals. The arrows (or Up/Down keys) change it by 0.05."
-                       AutomationProperties.Name="Strength" />
+                       AutomationProperties.Name="Similarity" />
               <Grid RowDefinitions="*,*" Width="20" Margin="2,0,0,0">
-                <RepeatButton x:Name="StrengthUpButton" Classes="spin" Click="OnStrengthUp" ToolTip.Tip="Raise by 0.05" AutomationProperties.Name="Raise strength">
+                <RepeatButton x:Name="SimilarityUpButton" Classes="spin" Click="OnSimilarityUp" ToolTip.Tip="Raise by 0.05" AutomationProperties.Name="Raise similarity">
                   <Path Data="M0,5 L4,1 L8,5" />
                 </RepeatButton>
-                <RepeatButton x:Name="StrengthDownButton" Grid.Row="1" Classes="spin" Click="OnStrengthDown" ToolTip.Tip="Lower by 0.05" AutomationProperties.Name="Lower strength">
+                <RepeatButton x:Name="SimilarityDownButton" Grid.Row="1" Classes="spin" Click="OnSimilarityDown" ToolTip.Tip="Lower by 0.05" AutomationProperties.Name="Lower similarity">
                   <Path Data="M0,1 L4,5 L8,1" />
                 </RepeatButton>
               </Grid>

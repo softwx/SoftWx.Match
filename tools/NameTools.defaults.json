@@ -15,6 +15,6 @@
   // Name groupings, edited by the Simplified Name Grouper.
   "Groupings": "../Data/namegroups.csv",
 
-  // The Word Match Visualizer's strength adjustments (created when you first save, if missing).
+  // The Word Match Visualizer's confidence penalties (created when you first save, if missing).
   "Adjustments": "../Data/matchadjustments.csv"
 }

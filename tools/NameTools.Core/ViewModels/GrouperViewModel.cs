@@ -56,7 +56,7 @@ namespace SoftWx.Match {
         private IReadOnlyList<ListLine> _secondaryLines = [];
         private IReadOnlyList<ListLine> _secondaryMemberOf = [];
         private GroupingReason _reason = GroupingReason.Spelling;
-        private string _strengthText = DefaultStrengthText(GroupingReason.Spelling);
+        private string _similarityText = DefaultSimilarityText(GroupingReason.Spelling);
         private string _note = "";
         private string _statusText = "";
         private IReadOnlyList<ReviewItem> _reviewItems = [];
@@ -189,7 +189,7 @@ namespace SoftWx.Match {
         /// <summary>Whether the row being edited has changes that are not saved.</summary>
         public bool HasUnsavedEdits => _editingRow is { } row
             && (Reason != row.Reason || Note.Trim() != row.Note
-                || !GroupingRow.TryParseStrength(StrengthText, out decimal strength) || strength != row.Strength);
+                || !GroupingRow.TryParseSimilarity(SimilarityText, out decimal similarity) || similarity != row.Similarity);
 
         /// <summary>The text of the edit area's Save button: <c>Save</c> when the row has changes, otherwise
         /// <c>Reviewed</c> (which marks an unchanged row reviewed today; disabled if it already is).</summary>
@@ -267,43 +267,43 @@ namespace SoftWx.Match {
         /// <summary>The reasons to choose from.</summary>
         public IReadOnlyList<GroupingReason> Reasons { get; } = GroupingRow.Reasons;
 
-        /// <summary>The reason. When adding, choosing one fills in its default strength; when editing,
-        /// the strength is kept.</summary>
+        /// <summary>The reason. When adding, choosing one fills in its default similarity; when editing,
+        /// the similarity is kept.</summary>
         public GroupingReason Reason {
             get => _reason;
             set {
                 if (!SetProperty(ref _reason, value)) return;
-                if (IsAddMode) StrengthText = DefaultStrengthText(value);
+                if (IsAddMode) SimilarityText = DefaultSimilarityText(value);
                 OnEditFieldChanged();
                 // The population warning is for Spelling only. A success or error message is left alone.
                 if (IsAddMode && StatusKind is StatusKind.None or StatusKind.Warning) UpdateWarnings();
             }
         }
 
-        /// <summary>The strength, as typed.</summary>
-        public string StrengthText {
-            get => _strengthText;
+        /// <summary>The similarity, as typed.</summary>
+        public string SimilarityText {
+            get => _similarityText;
             set {
-                if (SetProperty(ref _strengthText, value)) OnEditFieldChanged();
+                if (SetProperty(ref _similarityText, value)) OnEditFieldChanged();
             }
         }
 
-        /// <summary>How much the strength's up and down arrows change it.</summary>
-        public const decimal StrengthStep = 0.05m;
+        /// <summary>How much the similarity's up and down arrows change it.</summary>
+        public const decimal SimilarityStep = 0.05m;
 
-        /// <summary>Raises or lowers the strength by <see cref="StrengthStep"/> (the strength box's arrows).
-        /// It stops at 1.00 going up, and going down it stops at 0.05 (a strength already below that is left
+        /// <summary>Raises or lowers the similarity by <see cref="SimilarityStep"/> (the similarity box's arrows).
+        /// It stops at 1.00 going up, and going down it stops at 0.05 (a similarity already below that is left
         /// alone). A number with more than two decimals is rounded first; text that is not a number above 0
-        /// and up to 1 starts from the reason's default strength.</summary>
+        /// and up to 1 starts from the reason's default similarity.</summary>
         /// <param name="up"><see langword="true"/> to raise it, <see langword="false"/> to lower it.</param>
-        public void StepStrength(bool up) {
-            decimal current = decimal.TryParse(StrengthText?.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal typed)
+        public void StepSimilarity(bool up) {
+            decimal current = decimal.TryParse(SimilarityText?.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal typed)
                 && typed > 0m && typed <= 1m ? Math.Round(typed, 2, MidpointRounding.AwayFromZero)
-                : GroupingRow.DefaultStrength(Reason);
-            // Floor at StrengthStep when stepping down from above it; leave values already below StrengthStep unchanged.
-            decimal next = up ? Math.Min(1m, current + StrengthStep)
-                : current > StrengthStep ? Math.Max(StrengthStep, current - StrengthStep) : current;
-            StrengthText = GroupingRow.FormatStrength(next);
+                : GroupingRow.DefaultSimilarity(Reason);
+            // Floor at SimilarityStep when stepping down from above it; leave values already below SimilarityStep unchanged.
+            decimal next = up ? Math.Min(1m, current + SimilarityStep)
+                : current > SimilarityStep ? Math.Max(SimilarityStep, current - SimilarityStep) : current;
+            SimilarityText = GroupingRow.FormatSimilarity(next);
         }
 
         /// <summary>The optional note.</summary>
@@ -555,7 +555,7 @@ namespace SoftWx.Match {
         // Formats the confirmation prompt comparing an existing mapping with an incoming replacement.
         private static string ConflictQuestion(string fileName, IngestConflict conflict) {
             static string Describe(GroupingRow r) =>
-                $"{r.Reason}, {GroupingRow.FormatStrength(r.Strength)}, examples {Show(r.MainExample)} → {Show(r.Example)}"
+                $"{r.Reason}, {GroupingRow.FormatSimilarity(r.Similarity)}, examples {Show(r.MainExample)} → {Show(r.Example)}"
                 + (r.Note.Length > 0 ? $", note \"{r.Note}\"" : "")
                 + (r.Reviewed is { } d ? $", reviewed {GroupingRow.FormatReviewed(d)}" : ", not reviewed");
             static string Show(string s) => s.Length > 0 ? s : "(none)";
@@ -623,8 +623,8 @@ namespace SoftWx.Match {
                 SetStatus("Open a groupings file first (File > Open Groupings).", StatusKind.Error);
                 return;
             }
-            if (!GroupingRow.TryParseStrength(StrengthText, out decimal strength)) {
-                SetStatus(InvalidStrengthMessage, StatusKind.Error);
+            if (!GroupingRow.TryParseSimilarity(SimilarityText, out decimal similarity)) {
+                SetStatus(InvalidSimilarityMessage, StatusKind.Error);
                 return;
             }
             string mainKey = _counts.GetKey(PrimaryInput);
@@ -644,7 +644,7 @@ namespace SoftWx.Match {
 
             string mainExample = _groupings.WithMain(mainKey).Select(r => r.MainExample).FirstOrDefault(e => e.Length > 0)
                 ?? ExampleWord(mainKey, PrimaryInput);
-            var row = new GroupingRow(mainKey, memberKey, strength, Reason, mainExample,
+            var row = new GroupingRow(mainKey, memberKey, similarity, Reason, mainExample,
                 ExampleWord(memberKey, SecondaryInput), Note.Trim(), Today());
             if (!await TrySaveAsync(() => _groupings.Add(row), "added")) return;
             RefreshReviewList();
@@ -656,12 +656,12 @@ namespace SoftWx.Match {
         // today. With the review list shown, then moves on to the next unreviewed mapping.
         private async Task SaveAsync() {
             if (_groupings == null || _editingRow is not { } row || IsRepeatClick()) return;
-            if (!GroupingRow.TryParseStrength(StrengthText, out decimal strength)) {
-                SetStatus(InvalidStrengthMessage, StatusKind.Error);
+            if (!GroupingRow.TryParseSimilarity(SimilarityText, out decimal similarity)) {
+                SetStatus(InvalidSimilarityMessage, StatusKind.Error);
                 return;
             }
             bool edited = HasUnsavedEdits;
-            var saved = row with { Strength = strength, Reason = Reason, Note = Note.Trim(), Reviewed = Today() };
+            var saved = row with { Similarity = similarity, Reason = Reason, Note = Note.Trim(), Reviewed = Today() };
             if (!await TrySaveAsync(() => _groupings.Update(saved), edited ? "saved" : "marked reviewed")) return;
             MarkCommitted();
             RefreshReviewList();
@@ -854,7 +854,7 @@ namespace SoftWx.Match {
         private void OnNamesTyped(Action undoTyping) {
             var leftRow = _editingRow;
             bool hadEdits = HasUnsavedEdits;
-            var edits = (Reason, StrengthText, Note);
+            var edits = (Reason, SimilarityText, Note);
             RefreshAll();
             UpdateWarnings();
             if (hadEdits && !SameKeys(leftRow, _editingRow)) {
@@ -863,14 +863,14 @@ namespace SoftWx.Match {
         }
 
         // Asks whether to discard unsaved edits after typing moved away from a row; restores typing and edits on cancel.
-        private async Task ConfirmOrRestoreAsync(GroupingRow leftRow, (GroupingReason Reason, string Strength, string Note) edits,
+        private async Task ConfirmOrRestoreAsync(GroupingRow leftRow, (GroupingReason Reason, string Similarity, string Note) edits,
                 Action undoTyping) {
             if (await _dialogs.ConfirmAsync("Discard Changes", $"Discard your unsaved changes to {leftRow.Main} → {leftRow.Simplified}?")) {
                 return;
             }
             undoTyping();
             RefreshAll(reloadFields: true);
-            SetEditFields(edits.Reason, edits.Strength, edits.Note);
+            SetEditFields(edits.Reason, edits.Similarity, edits.Note);
             OnEditFieldChanged();
             UpdateWarnings();
         }
@@ -885,9 +885,9 @@ namespace SoftWx.Match {
             string memberKey = _counts.GetKey(SecondaryInput);
             var row = mainKey.Length > 0 && memberKey.Length > 0 ? _groupings?.Find(mainKey, memberKey) : null;
             if (row != null && (reloadFields || !SameKeys(row, _editingRow))) {
-                SetEditFields(row.Reason, GroupingRow.FormatStrength(row.Strength), row.Note);
+                SetEditFields(row.Reason, GroupingRow.FormatSimilarity(row.Similarity), row.Note);
             } else if (row == null && _editingRow != null) {
-                SetEditFields(GroupingReason.Spelling, DefaultStrengthText(GroupingReason.Spelling), "");
+                SetEditFields(GroupingReason.Spelling, DefaultSimilarityText(GroupingReason.Spelling), "");
             }
             _editingRow = row;
             OnPropertyChanged(nameof(IsEditMode));
@@ -899,10 +899,10 @@ namespace SoftWx.Match {
             OnEditFieldChanged();
         }
 
-        // Sets the edit fields without the add-mode default strength that choosing a reason applies.
-        private void SetEditFields(GroupingReason reason, string strength, string note) {
+        // Sets the edit fields without the add-mode default similarity that choosing a reason applies.
+        private void SetEditFields(GroupingReason reason, string similarity, string note) {
             SetProperty(ref _reason, reason, nameof(Reason));
-            SetProperty(ref _strengthText, strength, nameof(StrengthText));
+            SetProperty(ref _similarityText, similarity, nameof(SimilarityText));
             SetProperty(ref _note, note, nameof(Note));
         }
 
@@ -950,12 +950,12 @@ namespace SoftWx.Match {
             AddBucketWords(lines, key, WordCounts.NormalizeInput(PrimaryInput), pickable: false);
             var groupRows = (_groupings?.WithMain(key) ?? [])
                 .OrderBy(r => r.Reason)
-                .ThenByDescending(r => r.Strength)
+                .ThenByDescending(r => r.Similarity)
                 .ThenByDescending(r => _counts.GetTotals(r.Simplified).Total)
                 .ThenBy(r => r.Simplified, StringComparer.Ordinal)
                 .ToList();
             // If the name to group's key is a member of this group, it matches every other member
-            // through the main key: show that strength under each of them.
+            // through the main key: show that similarity under each of them.
             string secondaryKey = _counts.GetKey(SecondaryInput);
             var secondaryRow = groupRows.Find(r => r.Simplified == secondaryKey);
             foreach (var row in groupRows) {
@@ -1032,23 +1032,23 @@ namespace SoftWx.Match {
                 var totals = _counts.GetTotals(row.Simplified);
                 counts = totals.Total > 0 ? $", {totals.Total:N0} ({totals.Given:N0}g / {totals.Family:N0}f)" : ", no count";
             }
-            string suffix = $"  ({row.Reason}, {GroupingRow.FormatStrength(row.Strength)}{example}{counts}){NotePart(row)}";
+            string suffix = $"  ({row.Reason}, {GroupingRow.FormatSimilarity(row.Similarity)}{example}{counts}){NotePart(row)}";
             return new ListLine("", row.Simplified, suffix, TextEmphasis.Italic, new NamePick(null, NameFor(row.Simplified, row.Example)));
         }
 
-        // The strength between two members of the same group: the product of their strengths to the
+        // The similarity between two members of the same group: the product of their similarities to the
         // main key. The listed member comes first, then the name to group's member, such as
         // "bil ↔ wilaim = 0.855  (0.90 × 0.95)".
         private static ListLine SharedGroupLine(GroupingRow from, GroupingRow to) {
             static string Format(decimal value) => value.ToString("0.00##", CultureInfo.InvariantCulture);
-            return new ListLine($"  {to.Simplified} ↔ {from.Simplified} = {Format(to.Strength * from.Strength)}"
-                + $"  ({Format(to.Strength)} × {Format(from.Strength)})", "", "", IsDerived: true);
+            return new ListLine($"  {to.Simplified} ↔ {from.Simplified} = {Format(to.Similarity * from.Similarity)}"
+                + $"  ({Format(to.Similarity)} × {Format(from.Similarity)})", "", "", IsDerived: true);
         }
 
         // The groups a key is a member of. Clicking one puts both of its names in the name boxes.
         private List<ListLine> MemberOfLines(string key) =>
             _groupings?.WithMember(key).Select(row => new ListLine("", Describe(row.Main, row.MainExample),
-                $" → {row.Simplified}  ({row.Reason}, {GroupingRow.FormatStrength(row.Strength)}){NotePart(row)}",
+                $" → {row.Simplified}  ({row.Reason}, {GroupingRow.FormatSimilarity(row.Similarity)}){NotePart(row)}",
                 TextEmphasis.Italic, new NamePick(NameFor(row.Main, row.MainExample), NameFor(row.Simplified, row.Example))))
                 .ToList() ?? [];
 
@@ -1079,7 +1079,7 @@ namespace SoftWx.Match {
             string mainName = mainWord?.Word ?? mainKey;
             if (mainKey.Length > 0 && _groupings?.Find(memberKey, mainKey) is { } reverse) {
                 // The pair is already grouped the other way: say that rather than suggest it.
-                warnings.Add($"Warning: {memberKey} → {mainKey} ({reverse.Reason}, {GroupingRow.FormatStrength(reverse.Strength)}) "
+                warnings.Add($"Warning: {memberKey} → {mainKey} ({reverse.Reason}, {GroupingRow.FormatSimilarity(reverse.Similarity)}) "
                     + "already exists: this pair the other way round (allowed).");
             } else if (memberHeads && morePopular) {
                 warnings.Add($"Warning: '{memberKey}' already heads a group and {memberWord!.Word} is more popular "
@@ -1098,11 +1098,11 @@ namespace SoftWx.Match {
                 warnings.Count > 0 ? StatusKind.Warning : StatusKind.None);
         }
 
-        private const string InvalidStrengthMessage =
-            "Invalid strength (must be above 0 and up to 1, with at most two decimals, e.g. 0.85).";
+        private const string InvalidSimilarityMessage =
+            "Invalid similarity (must be above 0 and up to 1, with at most two decimals, e.g. 0.85).";
 
-        private static string DefaultStrengthText(GroupingReason reason) =>
-            GroupingRow.FormatStrength(GroupingRow.DefaultStrength(reason));
+        private static string DefaultSimilarityText(GroupingReason reason) =>
+            GroupingRow.FormatSimilarity(GroupingRow.DefaultSimilarity(reason));
 
         private void SetStatus(string text, StatusKind kind) {
             StatusText = text;
@@ -1134,9 +1134,9 @@ namespace SoftWx.Match {
         /// <summary>The example words, such as <c>michael → mike</c> (the keys when a row has none).</summary>
         public string Names => $"{(Row.MainExample.Length > 0 ? Row.MainExample : Row.Main)} → {(Row.Example.Length > 0 ? Row.Example : Row.Simplified)}";
 
-        /// <summary>The keys, reason and strength, and the review date if any, such as
+        /// <summary>The keys, reason and similarity, and the review date if any, such as
         /// <c>michel → mike · Nickname 0.90 · reviewed 2026-12-10</c>.</summary>
-        public string Details => $"{Row.Main} → {Row.Simplified} · {Row.Reason} {GroupingRow.FormatStrength(Row.Strength)}"
+        public string Details => $"{Row.Main} → {Row.Simplified} · {Row.Reason} {GroupingRow.FormatSimilarity(Row.Similarity)}"
             + (Row.Reviewed is { } d ? $" · reviewed {GroupingRow.FormatReviewed(d)}" : "");
 
         /// <summary>Whether the mapping has been reviewed.</summary>

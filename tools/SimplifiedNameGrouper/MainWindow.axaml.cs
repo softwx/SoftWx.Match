@@ -26,23 +26,23 @@ namespace SoftWx.Match {
             // Tab goes across, then down, through the two panes (names, upper lists, lower lists), then
             // through the edit area on the right.
             _tabOrder = [BrowseButton, ReviewList, PrimaryNameBox, SecondaryNameBox, PrimaryList, SecondaryList,
-                PrimaryMemberOfList, SecondaryMemberOfList, ReasonBox, StrengthBox, NoteBox, AddButton, SaveButton, DeleteButton];
+                PrimaryMemberOfList, SecondaryMemberOfList, ReasonBox, SimilarityBox, NoteBox, AddButton, SaveButton, DeleteButton];
             AddHandler(KeyDownEvent, OnTabKey, RoutingStrategies.Tunnel);
-            // Tunnel, so the box's Up/Down step the strength before the text box uses them to move the caret.
-            StrengthBox.AddHandler(KeyDownEvent, OnStrengthKeyDown, RoutingStrategies.Tunnel);
+            // Tunnel, so the box's Up/Down step the similarity before the text box uses them to move the caret.
+            SimilarityBox.AddHandler(KeyDownEvent, OnSimilarityKeyDown, RoutingStrategies.Tunnel);
             // Tunnel, so a press is seen before the repeat button acts on it.
-            foreach (var arrow in new[] { StrengthUpButton, StrengthDownButton }) {
-                arrow.AddHandler(PointerPressedEvent, OnStrengthArrowPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+            foreach (var arrow in new[] { SimilarityUpButton, SimilarityDownButton }) {
+                arrow.AddHandler(PointerPressedEvent, OnSimilarityArrowPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
             }
         }
 
-        // A press of a strength arrow this soon after the last one is taken as a double click or a bouncing
+        // A press of a similarity arrow this soon after the last one is taken as a double click or a bouncing
         // mouse button, and its clicks are ignored. Holding an arrow still repeats.
         private const int ArrowRepeatPressMilliseconds = 300;
         private long _lastArrowPress = long.MinValue / 2;
         private bool _ignoreArrowPress;
 
-        private void OnStrengthArrowPressed(object? sender, PointerPressedEventArgs e) {
+        private void OnSimilarityArrowPressed(object? sender, PointerPressedEventArgs e) {
             long now = Environment.TickCount64;
             _ignoreArrowPress = now - _lastArrowPress < ArrowRepeatPressMilliseconds;
             _lastArrowPress = now;
@@ -78,29 +78,29 @@ namespace SoftWx.Match {
 
         private void OnExitClick(object? sender, RoutedEventArgs e) => Close();
 
-        // The strength box's arrows, Up/Down keys and mouse wheel step the strength by 0.05.
-        private void StepStrength(bool up) {
-            if (DataContext is GrouperViewModel vm) vm.StepStrength(up);
-            StrengthBox.CaretIndex = StrengthBox.Text?.Length ?? 0;
+        // The similarity box's arrows, Up/Down keys and mouse wheel step the similarity by 0.05.
+        private void StepSimilarity(bool up) {
+            if (DataContext is GrouperViewModel vm) vm.StepSimilarity(up);
+            SimilarityBox.CaretIndex = SimilarityBox.Text?.Length ?? 0;
         }
 
-        private void OnStrengthUp(object? sender, RoutedEventArgs e) {
-            if (!_ignoreArrowPress) StepStrength(up: true);
+        private void OnSimilarityUp(object? sender, RoutedEventArgs e) {
+            if (!_ignoreArrowPress) StepSimilarity(up: true);
         }
 
-        private void OnStrengthDown(object? sender, RoutedEventArgs e) {
-            if (!_ignoreArrowPress) StepStrength(up: false);
+        private void OnSimilarityDown(object? sender, RoutedEventArgs e) {
+            if (!_ignoreArrowPress) StepSimilarity(up: false);
         }
 
-        private void OnStrengthKeyDown(object? sender, KeyEventArgs e) {
+        private void OnSimilarityKeyDown(object? sender, KeyEventArgs e) {
             if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Up or Key.Down)) return;
-            StepStrength(e.Key == Key.Up);
+            StepSimilarity(e.Key == Key.Up);
             e.Handled = true;
         }
 
-        private void OnStrengthWheel(object? sender, PointerWheelEventArgs e) {
+        private void OnSimilarityWheel(object? sender, PointerWheelEventArgs e) {
             if (e.Delta.Y == 0) return;
-            StepStrength(e.Delta.Y > 0);
+            StepSimilarity(e.Delta.Y > 0);
             e.Handled = true;
         }
 
