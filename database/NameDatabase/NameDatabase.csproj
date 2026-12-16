@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>SoftWx.Match.NameDatabase</AssemblyName>
+  </PropertyGroup>
+
+  <!-- No database packages here: PersonNameDatabase works with any ADO.NET connection to SQLite or SQL Server.
+       Your application adds Microsoft.Data.Sqlite or Microsoft.Data.SqlClient. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\SoftWx.Match\SoftWx.Match.csproj" />
+  </ItemGroup>
+
+</Project>

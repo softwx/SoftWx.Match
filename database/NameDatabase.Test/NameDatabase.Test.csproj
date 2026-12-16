@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>SoftWx.Match.NameDatabase.Test</AssemblyName>
+    <IsTestProject>true</IsTestProject>
+    <!-- Inline expected-value arrays read better in tests. -->
+    <NoWarn>$(NoWarn);CA1861</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.2" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="MSTest" Version="3.8.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NameDatabase\NameDatabase.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\lowweightwords.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\sqlite\*.sql" Link="sqlite\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\sqlserver\*.sql" Link="sqlserver\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
