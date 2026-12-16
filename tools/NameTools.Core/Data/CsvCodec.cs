@@ -15,9 +15,8 @@ namespace SoftWx.Match {
     /// <param name="RawText">The record's text exactly as it appears in the file, without its line ending.</param>
     public sealed record CsvRecord(int LineNumber, IReadOnlyList<string> Fields, string RawText);
 
-    /// <summary>Reads and writes RFC 4180 CSV. Writes UTF-8 with a BOM and CRLF line endings.</summary>
+    /// <summary>Reads and writes RFC 4180 CSV. Writes UTF-8 without a BOM, with CRLF line endings.</summary>
     public static class CsvCodec {
-        private static readonly UTF8Encoding Utf8WithBom = new(encoderShouldEmitUTF8Identifier: true);
         private static readonly char[] CharsNeedingQuotes = [',', '"', '\r', '\n'];
 
         /// <summary>Reads every record in a CSV file. Blank lines are skipped.</summary>
@@ -82,12 +81,12 @@ namespace SoftWx.Match {
             return records;
         }
 
-        /// <summary>Writes rows to a CSV file as UTF-8 with a BOM and CRLF line endings, quoting fields
+        /// <summary>Writes rows to a CSV file as UTF-8 without a BOM, with CRLF line endings, quoting fields
         /// only where needed.</summary>
         /// <param name="path">The file to create or overwrite.</param>
         /// <param name="rows">The rows to write, the header row included.</param>
         public static void WriteFile(string path, IEnumerable<IReadOnlyList<string>> rows) {
-            using var writer = new StreamWriter(path, append: false, Utf8WithBom);
+            using var writer = new StreamWriter(path, append: false, new UTF8Encoding(false));
             writer.NewLine = "\r\n";
             foreach (var row in rows) {
                 for (int i = 0; i < row.Count; i++) {

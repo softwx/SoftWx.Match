@@ -24,14 +24,25 @@ namespace SoftWx.Match {
         }
 
         [TestMethod]
-        public void WriteThenReadRoundTripsWithBomAndCrlf() {
+        public void WriteThenReadRoundTripsWithCrlfAndNoBom() {
             string path = Path.GetTempFileName();
             try {
                 CsvCodec.WriteFile(path, [["h1", "h2"], ["a,b", "say \"hi\""]]);
-                byte[] bytes = File.ReadAllBytes(path);
-                CollectionAssert.AreEqual(new byte[] { 0xEF, 0xBB, 0xBF }, bytes[..3]);
-                Assert.AreEqual("h1,h2\r\n\"a,b\",\"say \"\"hi\"\"\"\r\n", Encoding.UTF8.GetString(bytes[3..]));
+                Assert.AreEqual("h1,h2\r\n\"a,b\",\"say \"\"hi\"\"\"\r\n", Encoding.UTF8.GetString(File.ReadAllBytes(path)));
                 CollectionAssert.AreEqual(new[] { "a,b", "say \"hi\"" }, CsvCodec.ReadFile(path)[1].Fields.ToArray());
+            } finally {
+                File.Delete(path);
+            }
+        }
+
+        // Earlier versions wrote a BOM, and Excel can too. It must not become part of the first column's name.
+        [TestMethod]
+        public void ReadSkipsABom() {
+            string path = Path.GetTempFileName();
+            try {
+                File.WriteAllText(path, "h1,h2\r\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+                Assert.AreEqual((byte)0xEF, File.ReadAllBytes(path)[0], "The test file has a BOM.");
+                CollectionAssert.AreEqual(new[] { "h1", "h2" }, CsvCodec.ReadFile(path)[0].Fields.ToArray());
             } finally {
                 File.Delete(path);
             }

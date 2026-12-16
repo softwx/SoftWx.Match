@@ -189,7 +189,7 @@ groupings path opens another groupings file, like **File > Open Groupings**.
   and used instead of the default. Opening the default file itself, or **File > Use Default Word
   Counts**, goes back to following the defaults file.
 - **Groupings**: by default `../Data/namegroups.csv`. **File > Open Groupings** opens
-  any other file, and **File > New Groupings** creates an empty one. Format: UTF-8 with BOM, CRLF (LF is read too, as git may check the file out with LF), header row, RFC 4180 quoting; columns
+  any other file, and **File > New Groupings** creates an empty one. Format: UTF-8 without a BOM (one is read too), CRLF (LF is read too, as git may check the file out with LF), header row, RFC 4180 quoting; columns
   `main,simplified,similarity,reason,main_example,example,note,reviewed`, found by name. `reviewed` is
   the review date as `yyyy-MM-dd` (such as `2026-12-10`), or empty if not reviewed; files without
   the column are read as unreviewed, and the column is added on the next save. Files whose `similarity` column has its old name, `strength`,

@@ -43,7 +43,7 @@ namespace SoftWx.Match {
     }
 
     /// <summary>Reads, validates and writes groupings files.</summary>
-    /// <remarks>Files are UTF-8 with a BOM and CRLF line endings, with a header row and RFC 4180 quoting.
+    /// <remarks>Files are UTF-8 with CRLF line endings, a header row and RFC 4180 quoting. A BOM is read but not written.
     /// Columns are found by name. The <c>reviewed</c> column (a <c>yyyy-MM-dd</c> date, or empty) is optional.
     /// A <c>strength</c> column, the old name of <c>similarity</c>, is read too, and written as <c>similarity</c>.
     /// Unknown columns (such as the old <c>bucket_people</c> and <c>bucket_words</c>) are ignored on reading
