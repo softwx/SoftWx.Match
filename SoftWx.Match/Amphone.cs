@@ -115,7 +115,7 @@ namespace SoftWx.Match {
                         if (firstVowel == '\0' && !IsSilentVowel(word, i)) firstVowel = VowelClass(word, i);
                         continue;
                     case 'b': sound = 'B'; break;
-                    // Copy i so non-inlined EncodeC/EncodeG don't address-expose i onto the stack across the loop.
+                    // Pass the EncodeX methods a copy of i: a ref to i itself can keep i on the stack for the whole loop.
                     case 'c': { int pos = i; sound = EncodeC(word, ref pos); i = pos; break; }
                     case 'ç': sound = 'S'; break;
                     case 'd':
@@ -148,8 +148,8 @@ namespace SoftWx.Match {
                         }
                         break;
                     case 'r': sound = 'R'; break;
-                    case 's': sound = EncodeS(word, ref i); break;
-                    case 't': sound = EncodeT(word, ref i); break;
+                    case 's': { int pos = i; sound = EncodeS(word, ref pos); i = pos; break; }
+                    case 't': { int pos = i; sound = EncodeT(word, ref pos); i = pos; break; }
                     case 'x':
                         if (next == 'x') continue;
                         // Silent at the end in French: breaux, roux, but not hux
