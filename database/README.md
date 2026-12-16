@@ -348,7 +348,8 @@ SELECT main, simplified, similarity, reason, reviewed
 FROM #GroupCsv;
 ```
 
-Both load columns by position, so they work regardless of header column names.
+Both load columns by position, so they work regardless of header column names. With SQL Server `BULK INSERT`, add
+`ROWTERMINATOR = '0x0a'` if the CSV file uses LF line endings.
 
 ### Finding candidate people (stage 1)
 

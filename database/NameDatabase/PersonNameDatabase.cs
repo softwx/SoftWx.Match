@@ -235,10 +235,7 @@ namespace SoftWx.Match.NameDatabase {
                 """));
 
         // Computes a word's SimplifiedWord key, capped at MaxSimplifiedLength.
-        private static string SimplifiedKey(string word) {
-            string simplified = word.SimplifiedWord()!;
-            return simplified.Length > MaxSimplifiedLength ? simplified[..MaxSimplifiedLength] : simplified;
-        }
+        private static string SimplifiedKey(string word) => Truncate(word.SimplifiedWord()!, MaxSimplifiedLength);
 
         // To use another phonetic algorithm, change this, PhoneticVersion, and PhoneticMaxLength. Returns null,
         // not empty, for a word that has no code, so that such words don't match each other.
@@ -308,9 +305,16 @@ namespace SoftWx.Match.NameDatabase {
         private static string[] SplitWords(string name) {
             string[] words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             for (int i = 0; i < words.Length; i++) {
-                if (words[i].Length > MaxWordLength) words[i] = words[i][..MaxWordLength];
+                words[i] = Truncate(words[i], MaxWordLength);
             }
             return words;
+        }
+
+        // Caps text to at most maxLength UTF-16 code units without splitting a surrogate pair.
+        private static string Truncate(string text, int maxLength) {
+            if (text.Length <= maxLength) return text;
+            int length = char.IsHighSurrogate(text[maxLength - 1]) ? maxLength - 1 : maxLength;
+            return text[..length];
         }
 
         // Returns the existing word's ID and weight, or inserts the word safely under concurrent writers.

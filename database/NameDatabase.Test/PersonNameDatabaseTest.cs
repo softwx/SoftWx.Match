@@ -146,6 +146,19 @@ namespace SoftWx.Match.NameDatabase.Test {
                 Rows($"SELECT LENGTH(Simplified) FROM NameWord WHERE Word = '{xWord}'".Replace("LENGTH", Kind == DatabaseKind.SqlServer ? "LEN" : "LENGTH")));
 
             Assert.ThrowsException<ArgumentException>(() => names.SetWordWeight(new string('a', PersonNameDatabase.MaxWordLength + 1), 0.5));
+
+            // Capping never splits a UTF-16 surrogate pair in either NameWord.Word (256) or NameWord.Simplified (128).
+            string surrogateWord = "a" + new string('\uFB03', 60) + string.Concat(Enumerable.Repeat("\U00010428\U00010429", 20));
+            string surrogateSimplified = "a" + string.Concat(Enumerable.Repeat("\U00010428\U00010429", 35));
+            int surrogateNameId = names.AddPerson(null, surrogateWord, surrogateSimplified).PersonNameId;
+            foreach (string stored in Rows($"""
+                    SELECT w.Word, w.Simplified FROM PersonNameToNameWord nw
+                    JOIN NameWord w ON w.NameWordId = nw.NameWordId WHERE nw.PersonNameId = {surrogateNameId}
+                    """)) {
+                foreach (string part in stored.Split('|')) {
+                    Assert.IsFalse(char.IsHighSurrogate(part[^1]), $"Dangling high surrogate in length-{part.Length} value.");
+                }
+            }
         }
 
         [TestMethod]
