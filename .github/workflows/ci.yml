@@ -206,6 +206,27 @@ jobs:
           '@ | Set-Content (Join-Path $mDir 'Program.cs')
             dotnet run --project (Join-Path $mDir 'copytest.csproj') -c Release
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+            # Verify Amphone.cs compiles and runs standalone on .NET 8 (no Helpers.cs)
+            $aDir = Join-Path $root 'Amphone'
+            New-Item -ItemType Directory -Path $aDir -Force | Out-Null
+            Copy-Item "SoftWx.Match/Amphone.cs" $aDir
+            Copy-Item (Join-Path $tDir 'copytest.csproj') $aDir
+            @'
+          using System;
+          using SoftWx.Match;
+          Span<char> code = stackalloc char[Amphone.DefaultMaxLength];
+          int nCode = Amphone.Encode("schneider".AsSpan(), code);
+          if (Amphone.Encode("catherine") != "KTRNA"
+              || !code.Slice(0, nCode).SequenceEqual("XNTRE".AsSpan())
+              || !Amphone.Match("stephen", "steven")
+              || Amphone.Match("john", "jane")) {
+              throw new InvalidOperationException("Amphone standalone copy check failed.");
+          }
+          Console.WriteLine("Amphone standalone copy check passed.");
+          '@ | Set-Content (Join-Path $aDir 'Program.cs')
+            dotnet run --project (Join-Path $aDir 'copytest.csproj') -c Release
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } finally {
             Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
           }
@@ -253,3 +274,29 @@ jobs:
 
       - name: Test tools
         run: dotnet test tools/NameTools.Core.Test/NameTools.Core.Test.csproj --configuration Release --no-build --verbosity normal
+
+
+  database:
+    # The example person-matching database (database/) and its tests, built separately so the
+    # library build has no ADO.NET dependencies. Not part of the NuGet package.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, windows-latest ]
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build database example
+        run: dotnet build database/SoftWx.Match.Database.sln --configuration Release
+
+      - name: Test database example
+        run: dotnet test database/NameDatabase.Test/NameDatabase.Test.csproj --configuration Release --no-build --verbosity normal

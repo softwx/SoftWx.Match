@@ -545,6 +545,13 @@ The groups most worth adding are those for the names your data contains most oft
 
 Pairs of records you already know are the same person are another good source: look for name words that differ between the two and aren't linked yet.
 
+## Database Example
+
+The [`database/`](https://github.com/softwx/SoftWx.Match/tree/master/database) folder shows how to store person names
+so that they can be searched and compared with this library: tables for SQLite and SQL Server, a small SQLite example
+database, and a C# class that keeps the tables up to date. It is not part of the NuGet package. See
+[database/README.md](https://github.com/softwx/SoftWx.Match/blob/master/database/README.md) for the details.
+
 ## Background
 
 Years ago, I developed a complete person-matching algorithm for lookup and record linkage in a large system. It stored each person's name in two fields, givenNames and familyNames, each of which could hold multiple name words. I found that normalizing and standardizing names made name matching much more successful. The matching itself used a combination of simplified names (an improved version of that function is included here as `SimplifiedWord`), Damerau-Levenshtein distance, sorted bigrams, and a more traditional phonetic algorithm (not Soundex). Simplified names were also paired with a weighted grouping mechanism that connected buckets: spelling variants of the same canonical name that were spread across more than one bucket, nicknames, non-English names translated to English (Guillermo → William), and name abbreviations. This grouping made it easy to link variant spellings of a nickname to the variant spellings of the canonical name. This worked much better than a simple nickname lookup table, which typically only considers the most common spelling. This focus on name variants was needed because it seems common for people to be given extremely creative spellings of common given names. For example, our database held over 100 legal name spellings of Jacqueline, and many of them did not match well at all using distance functions like Damerau-Levenshtein or phonetic algorithms like Double Metaphone.
@@ -564,6 +571,7 @@ Name grouping is supported by a data file and the [companion tools](#companion-t
 - Added [`Amphone`](#amphone), a new phonetic algorithm for names in the United States, with one code per word, `Match`, configurable code length, `ReadOnlySpan<char>` overloads, and no allocations beyond the returned strings. Names that share a code are about 2.5 times as likely to be variants of one name as with Double Metaphone's primary codes
 - The Word Match Visualizer also matches by `Amphone` codes, with its own confidence penalty and code length
 - The [companion tools](#companion-tools) and the North Carolina word counts use the new `StandardizeName` rules
+- Added a [database example](https://github.com/softwx/SoftWx.Match/blob/master/database/README.md) for SQLite and SQL Server, with C# code that keeps its tables up to date
 - The companion tools say "similarity" where they said "strength" or "score", and the `strength` column of `namegroups.csv` is now `similarity`. The tools still read files with the old column name
 
 **v4.1.0**

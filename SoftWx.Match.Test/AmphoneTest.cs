@@ -203,6 +203,30 @@ namespace SoftWx.Match.Test {
             }
             Assert.AreEqual(before, GC.GetAllocatedBytesForCurrentThread());
         }
+
+        [TestMethod]
+        public void AmphoneShouldMatchExpectedSampleCodes() {
+            string path = Path.Combine(TestHelper.FindTestProjectFolder(), "NameData", "amphone_expected.txt");
+            Assert.IsTrue(File.Exists(path), $"Missing expected-codes file: {path}");
+            var expected = new Dictionary<string, (string Code, string FullCode)>(StringComparer.Ordinal);
+            foreach (string line in File.ReadLines(path)) {
+                if (line.Length == 0) continue;
+                string[] parts = line.Split('\t');
+                Assert.AreEqual(3, parts.Length, $"Invalid line in {path}: \"{line}\"");
+                Assert.IsTrue(expected.TryAdd(parts[0], (parts[1], parts[2])), $"Duplicate word \"{parts[0]}\" in {path}");
+            }
+
+            List<string> sampleWords = SampleNameWords();
+            foreach (string word in sampleWords) {
+                Assert.IsTrue(expected.ContainsKey(word), $"Missing sample word \"{word}\" in {path}");
+            }
+            Assert.AreEqual(sampleWords.Count, expected.Count, $"Expected {sampleWords.Count} sample words in {path}, found {expected.Count}");
+
+            foreach (var (word, (expectedCode, expectedFullCode)) in expected) {
+                Assert.AreEqual(expectedCode, Amphone.Encode(word), $"Default code mismatch for \"{word}\"");
+                Assert.AreEqual(expectedFullCode, Amphone.Encode(word, int.MaxValue), $"Full code mismatch for \"{word}\"");
+            }
+        }
     }
 }
 /*
