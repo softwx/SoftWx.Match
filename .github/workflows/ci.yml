@@ -300,3 +300,40 @@ jobs:
 
       - name: Test database example
         run: dotnet test database/NameDatabase.Test/NameDatabase.Test.csproj --configuration Release --no-build --verbosity normal
+
+
+  database-sqlserver:
+    # Runs the full NameDatabase.Test suite (including SQL Server tests) against a SQL Server container.
+    runs-on: ubuntu-latest
+
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_PID: Express
+          MSSQL_SA_PASSWORD: SoftWx_Test_Password1!
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'SoftWx_Test_Password1!' -C -Q 'SELECT 1'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build database example
+        run: dotnet build database/SoftWx.Match.Database.sln --configuration Release
+
+      - name: Test database example (SQLite & SQL Server)
+        env:
+          SOFTWX_TEST_SQLSERVER: Server=localhost,1433;User Id=sa;Password=SoftWx_Test_Password1!;TrustServerCertificate=true
+        run: dotnet test database/NameDatabase.Test/NameDatabase.Test.csproj --configuration Release --no-build --verbosity normal
