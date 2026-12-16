@@ -1,4 +1,4 @@
-﻿main,simplified,strength,reason,main_example,example,note,reviewed
+main,simplified,similarity,reason,main_example,example,note,reviewed
 michel,mike,0.95,Nickname,michael,mike,,2026-12-10
 michel,mik,0.80,Nickname,michael,mick,,2026-12-10
 michel,miky,0.80,Nickname,michael,mickey,Mickey is often its own name,2026-12-10
@@ -411,6 +411,7 @@ bradly,brad,0.93,Nickname,bradley,brad,,2026-12-10
 houard,houy,0.85,Nickname,howard,howie,,2026-12-10
 alise,alisia,0.85,Cultural,alice,alicia,,2026-12-10
 virginia,giny,0.85,Nickname,virginia,ginny,,2026-12-10
+virginia,birginia,0.90,Spelling,virginia,birginia,Hispanic B/V spelling,2026-12-16
 jaksen,jaks,0.80,Nickname,jackson,jax,bucket includes Jacks,2026-12-10
 roger,rogelio,0.80,Cultural,roger,rogelio,,2026-12-10
 monek,monika,0.90,Spelling,monique,monica,,2026-12-10
@@ -504,7 +505,7 @@ duaine,deuaine,0.90,Spelling,dwayne,dewayne,,2026-12-10
 briana,breana,1.00,Spelling,brianna,breanna,,2026-12-10
 grer,grier,0.90,Spelling,greer,grier,,2026-12-10
 sharpe,sharp,1.00,Spelling,sharpe,sharp,,2026-12-10
-abi,aby,1.00,Spelling,abby,abbey,,2026-12-10
+abi,aby,1.00,Spelling,abby,abbey,,2026-12-16
 louery,loury,0.95,Spelling,lowery,lowry,,2026-12-10
 ivy,ivi,1.00,Spelling,ivey,ivy,,2026-12-10
 madeline,madelen,1.00,Spelling,madeline,madelyn,,2026-12-10
@@ -564,3 +565,27 @@ roue,roe,0.85,Spelling,rowe,roe,,2026-12-10
 makleod,makled,0.90,Spelling,mcleod,mccloud,,2026-12-10
 kearns,kerns,0.97,Spelling,kearns,kerns,,2026-12-10
 jamy,jaimy,1.00,Spelling,jamie,jaimie,,2026-12-10
+vanesa,banesa,0.85,Spelling,vanessa,banesa,Hispanic B/V spelling,2026-12-16
+veronika,beronika,0.90,Spelling,veronica,beronica,Hispanic B/V spelling,2026-12-16
+valadares,baladares,0.90,Spelling,valladares,balladares,Hispanic B/V spelling,2026-12-16
+velma,belma,0.85,Spelling,velma,belma,Belma is also a Bosnian and Turkish name,2026-12-16
+vaskes,baskes,0.90,Spelling,vazquez,basquez,Hispanic B/V spelling,2026-12-16
+vargus,bargus,0.85,Spelling,vargas,bargas,Hispanic B/V spelling,2026-12-16
+velasko,belasko,0.90,Spelling,velasco,belasco,Hispanic B/V spelling,2026-12-16
+viviana,biviana,0.85,Spelling,viviana,biviana,Hispanic B/V spelling,2026-12-16
+valdes,baldes,0.85,Spelling,valdez,baldes,Hispanic B/V spelling,2026-12-16
+valeria,baleria,0.85,Spelling,valeria,baleria,Hispanic B/V spelling,2026-12-16
+vilarel,bilarel,0.90,Spelling,villarreal,billarreal,Hispanic B/V spelling,2026-12-16
+venesa,benesa,0.90,Spelling,venessa,benessa,Hispanic B/V spelling,2026-12-16
+vilma,bilma,0.85,Spelling,vilma,bilma,Hispanic B/V spelling,2026-12-16
+valenten,balenten,0.85,Spelling,valentin,balentin,Hispanic B/V spelling,2026-12-16
+valades,balades,0.90,Spelling,valadez,baladez,Hispanic B/V spelling,2026-12-16
+valensia,balensia,0.90,Spelling,valencia,balencia,Hispanic B/V spelling,2026-12-16
+velaskes,belaskes,0.90,Spelling,velazquez,belasquez,Hispanic B/V spelling,2026-12-16
+vega,bega,0.85,Spelling,vega,bega,Bega is also an Albanian surname,2026-12-16
+ventura,bentura,0.90,Spelling,ventura,bentura,Hispanic B/V spelling,2026-12-16
+venegus,benegus,0.85,Spelling,venegas,benegas,Hispanic B/V spelling,2026-12-16
+violeta,bioleta,0.90,Spelling,violeta,bioleta,Hispanic B/V spelling,2026-12-16
+vergara,bergara,0.90,Spelling,vergara,bergara,Hispanic B/V spelling,2026-12-16
+valejo,balejo,0.90,Spelling,vallejo,ballejo,Hispanic B/V spelling,2026-12-16
+visente,bisente,0.90,Spelling,vicente,bicente,Hispanic B/V spelling,2026-12-16
