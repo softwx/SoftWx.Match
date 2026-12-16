@@ -37,23 +37,26 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
-        public void ExampleSearchQueryMatchesExpectedWords() {
+        public void ExampleSearchQueryFindsCandidatePeople() {
             using var example = Open(FindExampleDb(), SqliteOpenMode.ReadOnly);
             const string SearchSql = """
-                SELECT w.Word, 'same simplified word' AS Method, 1.0 AS Similarity
-                FROM NameWord w WHERE w.Simplified = @Simplified
-                UNION ALL
-                SELECT w.Word, 'name group', MAX(k1.Similarity * k2.Similarity)
-                FROM SimplifiedNameGroupKey k1
-                JOIN SimplifiedNameGroupKey k2 ON k2.MainSimplified = k1.MainSimplified AND k2.MemberSimplified <> k1.MemberSimplified
-                JOIN NameWord w ON w.Simplified = k2.MemberSimplified
-                WHERE k1.MemberSimplified = @Simplified
-                GROUP BY w.Word
-                UNION ALL
-                SELECT w.Word, 'phonetic code', NULL
-                FROM NameWord w
-                WHERE w.PhoneticCode = @PhoneticCode
-                ORDER BY 1, 2
+                WITH MatchedWord AS (
+                    SELECT w.NameWordId FROM NameWord w WHERE w.Simplified = @Simplified
+                    UNION
+                    SELECT w.NameWordId
+                    FROM SimplifiedNameGroupKey k1
+                    JOIN SimplifiedNameGroupKey k2 ON k2.MainSimplified = k1.MainSimplified AND k2.MemberSimplified <> k1.MemberSimplified
+                    JOIN NameWord w ON w.Simplified = k2.MemberSimplified
+                    WHERE k1.MemberSimplified = @Simplified
+                    UNION
+                    SELECT w.NameWordId FROM NameWord w WHERE w.PhoneticCode = @PhoneticCode
+                )
+                SELECT DISTINCT p.PersonId, p.Birthdate, n.PersonNameId,
+                    n.StandardizedGivenNames, n.StandardizedFamilyNames, n.TotalWeight
+                FROM MatchedWord mw
+                JOIN PersonNameToNameWord nw ON nw.NameWordId = mw.NameWordId
+                JOIN PersonName n ON n.PersonNameId = nw.PersonNameId
+                JOIN Person p ON p.PersonId = n.PersonId
                 """;
 
             using SqliteCommand command = example.CreateCommand();
@@ -63,9 +66,10 @@ namespace SoftWx.Match.NameDatabase.Test {
             using SqliteDataReader reader = command.ExecuteReader();
             var rows = new List<string>();
             while (reader.Read()) {
-                rows.Add($"{reader.GetString(0)}|{reader.GetString(1)}|{(reader.IsDBNull(2) ? "null" : reader.GetDouble(2).ToString(CultureInfo.InvariantCulture))}");
+                rows.Add(string.Join('|', Enumerable.Range(0, reader.FieldCount)
+                    .Select(i => Convert.ToString(reader.GetValue(i), CultureInfo.InvariantCulture))));
             }
-            CollectionAssert.AreEqual(new[] { "maria|name group|0.85", "maria|phonetic code|null" }, rows);
+            CollectionAssert.AreEqual(new[] { "1|1985-03-12|1|maria delos angeles|portillo gomez|4.3" }, rows);
         }
 
         private static SqliteConnection Open(string path, SqliteOpenMode mode) {

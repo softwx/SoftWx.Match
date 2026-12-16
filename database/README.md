@@ -5,6 +5,34 @@ includes identical schemas for SQLite and SQL Server (including Azure SQL Databa
 database, and a cross-database C# helper (`PersonNameDatabase`) that maintains the derived tables. None of this is
 part of the NuGet package.
 
+## Quick Start & Contents
+
+- **Inspect right away:** Open `sqlite/example.db` in any SQLite viewer.
+- **Create a new database:** Run the scripts in order:
+  1. `sqlite/schema.sql` or `sqlserver/schema.sql`
+  2. `lowweightwords.sql` (before adding names)
+  3. Optionally, `sqlite/example.sql` or `sqlserver/example.sql`
+
+  With `sqlcmd`, pass `-I -f 65001` (`-I` enables `QUOTED_IDENTIFIER`, required by the filtered indexes; `-f 65001`
+  reads UTF-8 accents).
+- **Rebuild `sqlite/example.db`** after editing SQLite scripts (delete the old file, then run from `database/`):
+  ```bash
+  sqlite3 sqlite/example.db ".read sqlite/schema.sql" ".read lowweightwords.sql" ".read sqlite/example.sql" "VACUUM"
+  ```
+- **Run tests:** `dotnet test NameDatabase.Test` (see [Tests](#tests)).
+
+| Path | Description |
+|---|---|
+| `sqlite/schema.sql`, `sqlserver/schema.sql` | Identical schemas (tables, constraints, indexes, view, `DatabaseInfo` seed) for SQLite and SQL Server. |
+| `lowweightwords.sql` | Shared starter list of low-weight particles and suffixes (valid on both engines). |
+| `sqlite/example.sql`, `sqlserver/example.sql` | Two sample people with all derived values written out. |
+| `sqlite/example.db` | Pre-built SQLite database generated from `sqlite/schema.sql`, `lowweightwords.sql`, and `sqlite/example.sql`. |
+| `NameDatabase/` | `PersonNameDatabase` C# class (`.NET 10`, zero database-driver NuGet dependencies). |
+| `NameDatabase.Test/` | MSTest suite covering `PersonNameDatabase`, the example search queries, and `sqlite/example.db` parity. |
+| `SoftWx.Match.Database.sln`, `Directory.Build.props` | Solution and build settings for `NameDatabase` and `NameDatabase.Test`. |
+
+---
+
 ## How This Fits Into a Larger System
 
 Person matching in a real application is a two-stage pipeline:
@@ -16,10 +44,10 @@ Person matching in a real application is a two-stage pipeline:
 2. **Candidate scoring:** Score each shortlisted candidate using one or more SoftWx.Match comparisons
    (`SimplifiedWord` with `SimplifiedNameGroup`, `Amphone`, `DamerauOSA`, `BigramDice`, `Editex`, `JaroWinkler`),
    weighted by `NameWord.Weight` and normalized against `PersonName.TotalWeight`. You do not need to use every method:
-   in practice, `SimplifiedWord` combined with `SimplifiedNameGroup` tends to be the most useful, and adding other
+   in practice, `SimplifiedWord` combined with `SimplifiedNameGroup` tends to carry the most weight, and adding other
    comparisons improves recall by catching cases the others miss.
 
-This example covers **storage and stage 1** — keeping names in searchable forms and finding matching words. Final
+This example covers **storage and stage 1** — keeping names in searchable forms and finding matching candidates. Final
 person-level scoring is deliberately left to your system because scoring thresholds, field weights, and tie-breakers
 depend heavily on your domain.
 
@@ -42,10 +70,11 @@ without being locked into `.NET`:
   database. Precomputed tables such as `BigramMatch` can also support pure-SQL scoring.
 - **In-database with custom functions (most flexible):** Exposing SoftWx.Match functions inside SQL lets queries
   normalize raw search text and run edit-distance or bigram comparisons on the fly.
-  - **SQL Server:** Requires on-prem/VM SQL Server (not Azure SQL Database) with `clr enabled` and a `SAFE`
-    `.NET Framework 4.8` assembly. This repo doesn't maintain a parallel `.NET Framework` port, but converting
-    SoftWx.Match's standalone classes into simple CLR-compatible functions is straightforward (and trivial for an AI
-    coding agent).
+  - **SQL Server:** Supported on on-prem/VM SQL Server and Azure SQL Managed Instance (not Azure SQL Database).
+    Requires `clr enabled`, a `.NET Framework 4.8` `SAFE` assembly, and — on SQL Server 2017+ — signing or trusting the
+    assembly (`sys.sp_add_trusted_assembly`). This repo doesn't maintain a parallel `.NET Framework` port, though
+    converting SoftWx.Match's standalone classes is straightforward (and easy to automate with an AI coding agent,
+    noting that `Span`-based code must be rewritten for `.NET Framework`).
   - **SQLite:** Can use SoftWx.Match **in its present form** with no porting. In a `.NET` app,
     `SqliteConnection.CreateFunction` registers library methods directly on the connection for SQL queries. For
     non-`.NET` clients or the `sqlite3` CLI, SoftWx.Match's NativeAOT compatibility lets you compile a thin C-ABI
@@ -57,7 +86,7 @@ without being locked into `.NET`:
 Throughout the schema and docs, three terms stay distinct:
 - **Weight** (`NameWord.Weight`, `PersonName.TotalWeight`): how much a word matters, from `> 0` to `1.0`.
 - **Similarity** (`SimplifiedNameGroup.Similarity`): how alike two words are, from `0.0` to `1.0`.
-- **Score** (your matcher): how well two person names match overall (and at a higher level, how well two persons match after combining component scores), combining similarities and weights.
+- **Score** (your matcher): how well two person names match overall, combining similarities and weights.
 
 ---
 
@@ -125,10 +154,9 @@ erDiagram
   standardized names (`StandardizedGivenNames`, `StandardizedFamilyNames`) because normalization and standardization
   strip out much of the data-entry noise — casing, accents, punctuation, stray digits, and prefix/particle spacing
   variants — that often derails matching. Storing them avoids re-running the transforms on every candidate during
-  scoring, while `GivenNames` and `FamilyNames` remain the immutable source of truth for display and for rebuilding
-  derived columns if library rules ever change. Missing given or family names are stored as `''` rather than `NULL`
-  (with `CHECK (GivenNames <> '' OR FamilyNames <> '')`) so queries and C# code don't have to branch on `NULL`s, while
-  still rejecting blank names.
+  scoring, while `GivenNames` and `FamilyNames` remain the source of truth for display and for rebuilding derived
+  columns if library rules ever change. Missing given or family names are stored as `''` rather than `NULL` (with a
+  `CHECK` requiring at least one non-empty field) so queries and C# code don't have to branch on `NULL`s.
 - **Names are tokenized and the resulting words deduplicated into `NameWord`:** Splitting standardized names into
   individual words lets matching handle extra or missing middle names, initials, and different word orders. In large
   registries, tens of millions of person names share only a few hundred thousand distinct words, so storing
@@ -157,8 +185,9 @@ erDiagram
   `MainSimplified`. Its `Reviewed` column uses `MAX(Reviewed)` per group so filtering `Reviewed IS NOT NULL` excludes
   unreviewed members and unreviewed groups while still matching a main key to its reviewed members.
 - **`DatabaseInfo` guards against silent rule drift:** The single-row table records `TransformOutputVersion`,
-  `DigitHandling`, and `PhoneticAlgorithm`. Because stored keys and codes must match what your application computes at
-  query time, `PersonNameDatabase` checks all three on startup and refuses to write if they differ.
+  `DigitHandling`, and `PhoneticAlgorithm` (including a version tag, e.g. `'Amphone v1, maxLength 5'`). Because stored
+  keys and codes must match what your application computes at query time, `PersonNameDatabase` checks all three on
+  startup and refuses to write if they differ.
 
 ### How a name spreads through the tables
 
@@ -182,8 +211,10 @@ flowchart TD
 ### Physical & SQL Server design choices
 
 - **Binary collation (`Latin1_General_100_BIN2`) in SQL Server:** Standard SQL Server collations are case-insensitive
-  and sometimes accent-insensitive, which disagrees with SoftWx.Match's ordinal comparisons. Using a binary collation
-  on transformed columns ensures exact equality matches and fast byte-wise index seeks.
+  and sometimes accent-insensitive, and older collations (such as `SQL_Latin1_General_CP1_CI_AS`) treat scripts without
+  sort weights (Amharic, Cherokee, Khmer, Tibetan, Mongolian) as equal to `''`. Using `Latin1_General_100_BIN2` on
+  transformed columns and on the non-blank `PersonName` `CHECK` constraint ensures exact ordinal comparisons and
+  accepts every Unicode script.
 - **64-bit `float` in SQL Server (not 32-bit `real`):** SQLite's `REAL` is already 64-bit IEEE double. SQL Server's
   32-bit `real` stores values like `0.7` slightly low (`0.699999988...`), causing `WHERE Similarity >= 0.7` against a
   C# `double` or SQL literal to silently drop exact `0.7` matches. Using `float` matches SQLite and C# `double`
@@ -193,20 +224,23 @@ flowchart TD
   settled or `NULL` rows, keeping `IX_PersonName_NeedsUpdate` nearly empty at steady state. In SQL Server,
   `IX_NameWord_Simplified` and `IX_NameWord_PhoneticCode` `INCLUDE (Weight)`, and
   `IX_SimplifiedNameGroup_MemberSimplified` `INCLUDE (Similarity, Reviewed)` so search queries avoid key lookups.
-- **Column widths and worst-case expansion (SQL Server):** `GivenNames` and `FamilyNames` are `nvarchar(256)`. Because
-  `NormalizeString` can expand typographic ligatures up to 3× (`ﬃ` → `ffi`) and rare Unicode decompositions up to 4×,
-  the unindexed `StandardizedGivenNames` and `StandardizedFamilyNames` columns are `nvarchar(1024)` (4×) so they never
-  overflow. For the indexed `NameWord` columns, `PersonNameDatabase` caps individual tokens at `256` characters
-  (`NameWord.Word nvarchar(256)`) and simplified keys at `128` characters (`NameWord.Simplified nvarchar(128)`, matching
-  `SimplifiedNameGroup` so its composite PK stays well under SQL Server's 900-byte clustered key limit) while keeping
-  the full standardized text intact on `PersonName`.
+- **Column widths and worst-case expansion:** Both schemas bound `GivenNames` and `FamilyNames` to 256 characters
+  (`nvarchar(256)` in SQL Server, `CHECK (length(...) <= 256)` in SQLite, which also guarantees a name never exceeds
+  `PersonNameToNameWord.Position`'s `255`-word limit). Because `NormalizeString` can expand typographic ligatures up to
+  3× (`ﬃ` → `ffi`) and rare Unicode decompositions up to 4×, the unindexed `StandardizedGivenNames` and
+  `StandardizedFamilyNames` columns in SQL Server are `nvarchar(1024)` (4×) so they never overflow. For the indexed
+  `NameWord` columns, `PersonNameDatabase` caps individual tokens at `256` characters (`NameWord.Word nvarchar(256)`)
+  and simplified keys at `128` characters (`NameWord.Simplified nvarchar(128)`, matching `SimplifiedNameGroup` so its
+  composite PK stays well under SQL Server's 900-byte clustered key limit) while keeping the full standardized text
+  intact on `PersonName`.
 
 ---
 
 ## Maintaining Derived Data
 
 `PersonNameDatabase` works over any open ADO.NET `DbConnection` to SQLite or SQL Server (including Azure SQL Database)
-with no driver packages baked into `NameDatabase.csproj`. Each write method runs in a single transaction.
+with no driver packages baked into `NameDatabase.csproj`. Most write methods run in a single transaction
+(`UpdatePendingNames` and `RebuildAll` commit in batches).
 
 ```csharp
 using Microsoft.Data.Sqlite;
@@ -243,9 +277,10 @@ set `NeedsUpdate = 1`.
 
 ### Concurrency & SQL safety
 
-- **Deadlock avoidance:** `BuildName` claims a pending row by clearing `NeedsUpdate` first, then inserts new `NameWord`
-  rows in deterministic ordinal alphabetical order using `UPDLOCK, HOLDLOCK` on SQL Server and `INSERT OR IGNORE` on
-  SQLite, so concurrent writers adding overlapping new words never deadlock.
+- **Deadlock avoidance:** `UpdatePendingNames` claims pending rows in `PersonNameId` order, then resolves every
+  distinct new word across the entire batch in deterministic ordinal order using `UPDLOCK, HOLDLOCK` on SQL Server
+  and `ON CONFLICT (Word) DO NOTHING` on SQLite. This avoids word-insert lock-order deadlocks; as with any concurrent
+  database workload, callers should still be prepared to retry transient deadlocks.
 - **SQL injection:** Every value is passed as a `DbParameter`, and `[ConstantExpected]` on internal SQL helpers makes
   non-constant SQL strings a compile-time error.
 
@@ -268,10 +303,17 @@ set `NeedsUpdate = 1`.
 
 - **Frequencies:** `NameWord.Frequency` tracks distinct people per word for analytics or frequency-informed weighting.
   Nothing in the schema requires it to be real-time; running `UpdateFrequencies()` periodically is enough.
-- **Upgrading transforms or phonetic settings:** If you upgrade to a major SoftWx.Match release with a new
-  `Transform.OutputVersion`, change `DigitHandling`, or change `PhoneticAlgorithm`, update `DatabaseInfo`, mark
-  `PersonName.NeedsUpdate = 1` (and clear/rebuild `NameWord` derived columns), and re-run `UpdatePendingNames()` from
-  the preserved raw names.
+- **Upgrading transforms, digit handling, or phonetic rules:** When `Transform.OutputVersion`, `DigitHandling`, or the
+  phonetic algorithm/version changes, `new PersonNameDatabase(...)` refuses to write until stored values are rebuilt.
+  Call the static `PersonNameDatabase.RebuildAll(connection, kind)` method while no other writers are active: it marks
+  all names pending, recomputes `Simplified` and `PhoneticCode` on existing `NameWord` rows in place (preserving custom
+  weights), rebuilds all standardized names, links, total weights, and frequencies in batches, and updates
+  `DatabaseInfo` **last** so the version guard remains active if a rebuild is interrupted. Two manual checks still
+  apply when `Transform` rules change:
+  - `SimplifiedNameGroup` keys come from `SimplifiedWord` and are not modified by `RebuildAll` — reload or update your
+    name groups from the matching release, or group matches can silently stop matching.
+  - If changed standardization rules split or form different words, any newly created words start with weight `1.0` —
+    re-check your low-weight word list afterward.
 
 ---
 
@@ -308,127 +350,88 @@ FROM #GroupCsv;
 
 Both load columns by position, so they work regardless of header column names.
 
-### Finding matching words (stage 1)
+### Finding candidate people (stage 1)
 
-Normalize and standardize the search query in your application, split it into words, and look up candidate words in
-`NameWord` for each search word:
+Normalize and standardize the search query, split it into words, and find candidate people whose names contain a word
+matching a search word via `SimplifiedWord`, `SimplifiedNameGroupKey`, or `Amphone`:
 
 ```sql
 -- @Simplified is word.SimplifiedWord() (capped at 128 chars).
 -- @PhoneticCode is Amphone.Encode(word), or NULL if it returns "".
-SELECT w.Word, 'same simplified word' AS Method, 1.0 AS Similarity
-FROM NameWord w WHERE w.Simplified = @Simplified
-UNION ALL
-SELECT w.Word, 'name group', MAX(k1.Similarity * k2.Similarity)
-FROM SimplifiedNameGroupKey k1
-JOIN SimplifiedNameGroupKey k2 ON k2.MainSimplified = k1.MainSimplified AND k2.MemberSimplified <> k1.MemberSimplified
-JOIN NameWord w ON w.Simplified = k2.MemberSimplified
-WHERE k1.MemberSimplified = @Simplified
--- Uncomment to restrict matches to human-reviewed group links only:
---   AND k1.Reviewed IS NOT NULL AND k2.Reviewed IS NOT NULL
-GROUP BY w.Word
-UNION ALL
-SELECT w.Word, 'phonetic code', NULL
-FROM NameWord w
-WHERE w.PhoneticCode = @PhoneticCode
-ORDER BY 1, 2;
+WITH MatchedWord AS (
+    SELECT w.NameWordId FROM NameWord w WHERE w.Simplified = @Simplified
+    UNION
+    SELECT w.NameWordId
+    FROM SimplifiedNameGroupKey k1
+    JOIN SimplifiedNameGroupKey k2 ON k2.MainSimplified = k1.MainSimplified AND k2.MemberSimplified <> k1.MemberSimplified
+    JOIN NameWord w ON w.Simplified = k2.MemberSimplified
+    WHERE k1.MemberSimplified = @Simplified
+    -- Uncomment to restrict matches to human-reviewed group links only:
+    --   AND k1.Reviewed IS NOT NULL AND k2.Reviewed IS NOT NULL
+    UNION
+    SELECT w.NameWordId FROM NameWord w WHERE w.PhoneticCode = @PhoneticCode
+)
+SELECT DISTINCT p.PersonId, p.Birthdate, n.PersonNameId,
+    n.StandardizedGivenNames, n.StandardizedFamilyNames, n.TotalWeight
+FROM MatchedWord mw
+JOIN PersonNameToNameWord nw ON nw.NameWordId = mw.NameWordId
+JOIN PersonName n ON n.PersonNameId = nw.PersonNameId
+JOIN Person p ON p.PersonId = n.PersonId;
 ```
 
-In `sqlite/example.db`, searching for `mary` (`SimplifiedWord` = `mary`, `Amphone` = `MRA`) finds `maria` via the name
-group at `0.85` and via its phonetic code `MRA`. From the matched `NameWordId`s, join through `PersonNameToNameWord`
-and `PersonName` to retrieve the candidate people for stage-2 scoring.
+In `sqlite/example.db`, searching for `mary` (`SimplifiedWord` = `mary`, `Amphone` = `MRA`) matches `maria` via the
+name group and phonetic code, returning person `1` (`maria delos angeles` / `portillo gomez`, `TotalWeight = 4.3`) for
+stage-2 scoring.
+
+> **Skip low-weight search words in stage 1:** Don't run this lookup for particles or suffixes such as `de`, `al`,
+> `van`, or `jr` — they match a huge share of the database for very little signal. Retrieve candidates using the
+> higher-weight words of the query, and let stage-2 scoring evaluate the full standardized name.
 
 ### Spaced vs. fused names (optional)
 
-Because `StandardizeName` keeps particles separate from their root (`"van dyke"`, `"dela cruz"`), and compound given
-names stay separate (`"mary ann"`), single-word lookups alone won't bridge spaced and fused spellings (`"vandyke"`,
-`"delacruz"`, `"maryann"`). Handling this isn't required — single-word matching may already be enough for your needs —
-but if you want better recall on those cases:
+`StandardizeName` keeps particles (`"van dyke"`, `"dela cruz"`) and compound names (`"mary ann"`) separate, so
+single-word lookups alone won't bridge spaced and fused spellings (`"vandyke"`, `"delacruz"`, `"maryann"`). This isn't
+required, but if you want higher recall on those cases:
 
-- **Stage 2 (scoring):** Both directions are straightforward once a candidate is shortlisted — compare single words
-  against adjacent pairs (`words[i] + words[i + 1]`) in both names (see
-  [StandardizeName](https://github.com/softwx/SoftWx.Match#standardizename) in the main README). Often another word
-  (such as the given name) or birthdate already retrieves the candidate in stage 1.
-- **Stage 1, spaced query vs. fused database (`"van dyke"` → `"vandyke"`):** Simply add concatenated adjacent query
-  pairs (`words[i] + words[i + 1]`) to your `NameWord` lookup.
-- **Stage 1, fused query vs. spaced database (`"vandyke"` / `"maryann"` → `"van dyke"` / `"mary ann"`):** Harder
-  because the split point isn't known upfront. Two options require no schema changes:
-  - *Particle prefix stripping:* if a query word starts with a known particle (`van`, `dela`, `vander`, `santa`, …)
-    with at least 3 characters remaining, also search the root word (`"dyke"`, `"cruz"`, `"meer"`).
-  - *Split probing against `NameWord`:* for a longer query word (length ≥ 6), probe `NameWord` (`Word` or `Simplified`)
-    in one `IN (...)` query with candidate splits `(left, right)` and keep splits where both halves exist in `NameWord`
-    (`"mary"` + `"ann"`, `"van"` + `"dyke"`). This also avoids the `NameWord` bloat of indexing every adjacent
-    `first + middle` pair at write time (though selective write-time pair indexing — e.g. only particle pairs or family
-    names — is another option).
+- **Stage 2 (scoring):** Compare single words against adjacent pairs (`words[i] + words[i + 1]`) in both names (see
+  [StandardizeName](https://github.com/softwx/SoftWx.Match#standardizename)); often another word or birthdate already
+  retrieves the candidate in stage 1.
+- **Stage 1, spaced query vs. fused database (`"van dyke"` → `"vandyke"`):** Include concatenated adjacent query pairs
+  (`words[i] + words[i + 1]`) in the `NameWord` lookup.
+- **Stage 1, fused query vs. spaced database (`"vandyke"` / `"maryann"` → `"van dyke"` / `"mary ann"`):** Either strip
+  known particle prefixes (`van`, `dela`, `vander`, …) to look up the root, or probe `NameWord` (`Word`/`Simplified`)
+  in one `IN (...)` query with candidate splits of longer query words (length ≥ 6) and keep splits where both halves
+  exist. (Indexing every adjacent pair at write time avoids query-time splitting, but should be limited — e.g. to
+  particle pairs or family names — so `first + middle` combinations don't bloat `NameWord`.)
 
 ---
 
 ## Optional Extension: Bigram Tables
 
-Bigram similarity (`BigramDice`, especially with `sortPairs: true`) catches fuzzy matches that `SimplifiedWord`, name
-groups, and phonetic codes miss — such as dropped letters, transpositions, or first-letter typos.
-
-**Bigrams are intentionally omitted from the base schema**, because whether you need a bigram table depends on where
-your search and scoring run:
-- **Scoring (stage 2):** If your scorer can call `BigramDice` directly (in application/service code, a SQL Server CLR
-  function, or a SQLite function/extension), you do not need a bigram table — `BigramDice` runs in sub-microsecond time
-  in memory. If stage-2 scoring runs in **pure SQL** without custom functions, a `BigramMatch` table can supply bigram
-  similarities during scoring as well as search (when both words exist in `NameWord`).
-- **Database search (stage 1):** Add a bigram table if you want stage-1 searches to pull in bigram-similar words when
-  simplified keys, name groups, and phonetic codes miss.
-
-If you do add bigram search, choose between two designs (estimates below are based on the 785,000 distinct words in
-`Data/NCnamewordcounts.csv` with `BigramDice(sortPairs: true)`):
+Bigrams (`BigramDice`, especially with `sortPairs: true`) catch typos, dropped letters, and transpositions that
+`SimplifiedWord`, name groups, and phonetic codes miss. They are omitted from the base schema because stage-2 scoring
+doesn't need a bigram table whenever it can call `BigramDice` directly (in app/service code, SQL CLR, or a SQLite
+function). A bigram table is useful for **stage-1 database search**, or for **pure-SQL scoring** without custom
+functions. (Estimates below are from the 785,000 distinct words in `Data/NCnamewordcounts.csv` with `sortPairs: true`.)
 
 | | Option 1: `NameWordBigram` (inverted index) | Option 2: `BigramMatch` (precomputed pairs) |
 |---|---|---|
 | **Stores** | One row per `(Bigram, NameWordId)` + bigram count on `NameWord` | Precomputed `(NameWordId1, NameWordId2, Similarity)` pairs `>= minSimilarity` |
-| **Unseen / misspelled query words** | **Supported** — split any query word into bigrams on the fly | **Not supported** — query word must already exist in `NameWord` to have an ID |
-| **Size (785K words)** | ~5.7M rows (~60 MB compressed) | ~63M pairs at `0.6`, ~11M at `0.7`, ~2M at `0.8` |
-| **Insert upkeep** | O(1): ~7 rows per new word, `ON DELETE CASCADE`, no batch job | O(N²): compare every new word against all existing words (async batch job; hours for initial load) |
-| **Query latency** | ~550 ms/word in SQL Server (common bigrams like `an`/`er` hit many words) | A few milliseconds (single PK seek if stored as directed pairs `(A, B)` and `(B, A)`) |
+| **Unseen / misspelled query words** | **Supported** — split any query word into bigrams on the fly | **Not supported** — query word must already exist in `NameWord` |
+| **Size (785K words)** | ~5.7M rows (~60 MB compressed) | Undirected (1 row/pair): ~63M at `0.6`, ~11M at `0.7`, ~2M at `0.8`; storing both directions `(A, B)` and `(B, A)` doubles rows but eliminates the reverse index |
+| **Insert upkeep** | O(1): ~7 rows per word, `ON DELETE CASCADE`, no batch job | O(N²): compare each new word against all existing words (async batch job; hours for initial load) |
+| **Query latency** | ~550 ms/word in SQL Server (common bigrams hit many words) | A few milliseconds (single PK seek with directed pairs) |
 | **Threshold / formula** | Changeable per query | Fixed at build time (lowering threshold requires full rebuild) |
-| **Best fit** | Interactive search with typos, batch matching, smaller vocabularies | In-database deduplication / record linkage (all words already in `NameWord`), or millisecond lookups on known words |
-
-*Tip for `BigramMatch`:* Storing both directions `(A, B)` and `(B, A)` in a single clustered primary key
-`(NameWordId1, NameWordId2)` uses roughly the same disk space as storing `Id1 < Id2` plus a reverse covering index,
-while turning every lookup into a single primary-key seek.
-
-*Hybrid option:* Maintain `NameWordBigram` for cheap upkeep and arbitrary unseen-word queries, and optionally keep a
-compact `BigramMatch` at a high threshold (e.g., `0.8`, ~2M pairs) for instant lookups of the closest known words.
+| **Best fit** | Interactive search with typos, batch matching, smaller vocabularies | In-database deduplication / pure-SQL scoring (words already in `NameWord`), or millisecond lookups on known words |
 
 ---
 
-## Folder Contents, Quick Start & Tests
+## Tests
 
-| Path | Description |
-|---|---|
-| `sqlite/schema.sql`, `sqlserver/schema.sql` | Identical schemas (tables, constraints, indexes, view, `DatabaseInfo` seed) for SQLite and SQL Server. |
-| `lowweightwords.sql` | Shared starter list of low-weight particles and suffixes (valid on both engines). |
-| `sqlite/example.sql`, `sqlserver/example.sql` | Two sample people with all derived values written out. |
-| `sqlite/example.db` | Pre-built SQLite database generated from `sqlite/schema.sql`, `lowweightwords.sql`, and `sqlite/example.sql`. |
-| `NameDatabase/` | `PersonNameDatabase` C# class (`.NET 10`, zero database-driver NuGet dependencies). |
-| `NameDatabase.Test/` | MSTest suite covering `PersonNameDatabase`, the example search query, and `sqlite/example.db` parity. |
-| `SoftWx.Match.Database.sln`, `Directory.Build.props` | Solution and build settings for `NameDatabase` and `NameDatabase.Test`. |
-
-### Quick start
-
-- **Inspect right away:** Open `sqlite/example.db` in any SQLite viewer.
-- **Create a new database:** Run the scripts in order:
-  1. `sqlite/schema.sql` or `sqlserver/schema.sql`
-  2. `lowweightwords.sql` (before adding names)
-  3. Optionally, `sqlite/example.sql` or `sqlserver/example.sql` (with `sqlcmd`, pass `-f 65001` for UTF-8)
-- **Rebuild `sqlite/example.db`** after editing SQLite scripts (delete the old file, then run from `database/`):
-  ```bash
-  sqlite3 sqlite/example.db ".read sqlite/schema.sql" ".read lowweightwords.sql" ".read sqlite/example.sql" "VACUUM"
-  ```
-
-### Running the tests
-
-SQLite tests (including checking that `sqlite/example.db` matches the scripts and that the example search query returns
-the expected matches) always run. SQL Server tests run when `SOFTWX_TEST_SQLSERVER` is set to a connection string on a
-server where the tests may create and drop temporary databases (e.g.,
-`Server=(localdb)\MSSQLLocalDB;Integrated Security=true;TrustServerCertificate=true`); otherwise they are skipped.
+SQLite tests (including `sqlite/example.db` parity, `RebuildAll`, concurrency, and the search queries) always run. SQL
+Server tests run when `SOFTWX_TEST_SQLSERVER` holds a connection string to a server where the tests may create and drop
+temporary databases (e.g., `Server=(localdb)\MSSQLLocalDB;Integrated Security=true;TrustServerCertificate=true`);
+otherwise they are skipped.
 
 ```bash
 dotnet test NameDatabase.Test

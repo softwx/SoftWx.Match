@@ -32,8 +32,8 @@ CREATE INDEX IX_Person_Birthdate ON Person (Birthdate) WHERE Birthdate IS NOT NU
 CREATE TABLE PersonName (
     PersonNameId INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     PersonId INTEGER NOT NULL REFERENCES Person (PersonId),
-    GivenNames TEXT NOT NULL,                   -- as entered; keep these, as everything else is rebuilt from them
-    FamilyNames TEXT NOT NULL,
+    GivenNames TEXT NOT NULL CHECK (length(GivenNames) <= 256),   -- as entered; keep these, as everything else is rebuilt from them
+    FamilyNames TEXT NOT NULL CHECK (length(FamilyNames) <= 256),
     StandardizedGivenNames TEXT NOT NULL DEFAULT '',    -- NormalizeString, then StandardizeName
     StandardizedFamilyNames TEXT NOT NULL DEFAULT '',
     TotalWeight REAL NOT NULL DEFAULT 0 CHECK (TotalWeight >= 0),   -- the sum of the weights of the name's words
@@ -89,4 +89,4 @@ SELECT MainSimplified, MainSimplified, 1.0, MAX(Reviewed) FROM SimplifiedNameGro
 
 -- Change these if you build your data with other settings.
 INSERT INTO DatabaseInfo (DatabaseInfoId, TransformOutputVersion, DigitHandling, PhoneticAlgorithm)
-VALUES (1, 5, 'CommonTypos', 'Amphone, maxLength 5');
+VALUES (1, 5, 'CommonTypos', 'Amphone v1, maxLength 5');

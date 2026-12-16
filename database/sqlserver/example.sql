@@ -3,12 +3,13 @@
 --
 -- Two made-up people, to show how a name spreads through the tables. Run it on a new database, after
 -- sqlserver/schema.sql and lowweightwords.sql. Same data as sqlite/example.sql.
--- With sqlcmd, add -f 65001 so that the accents are read as UTF-8.
+-- With sqlcmd, add -I (required by filtered indexes) and -f 65001 (UTF-8).
 --
 -- An application would add names with PersonNameDatabase (see NameDatabase), which does steps 1 to 4 and 6.
 -- Here the transformed values are written out, so that the script needs only a database.
 
-SET XACT_ABORT ON;   -- an error undoes the whole script
+SET QUOTED_IDENTIFIER ON;   -- required by the filtered indexes on Person, PersonName, and NameWord
+SET XACT_ABORT ON;          -- an error undoes the whole script
 
 BEGIN TRANSACTION;
 

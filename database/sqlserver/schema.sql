@@ -3,6 +3,7 @@
 --
 -- Example person-matching database for SoftWx.Match: tables for SQL Server (including Express and Azure SQL Database).
 -- Same tables, columns and keys as sqlite/schema.sql. Run it in an empty database.
+-- With sqlcmd, add -I (required by filtered indexes) and -f 65001 (UTF-8).
 --
 -- Weight     = how much one word counts (NameWord)
 -- Similarity = how alike two words are, 0 to 1 (SimplifiedNameGroup)
@@ -10,6 +11,8 @@
 --
 -- Transformed text uses a binary collation, so it is compared exactly, as the library does. The usual
 -- collations ignore case, and some ignore accents.
+
+SET QUOTED_IDENTIFIER ON;   -- required by the filtered indexes below
 
 -- The settings the stored values were built with. Always exactly one row.
 CREATE TABLE DatabaseInfo (
@@ -39,7 +42,8 @@ CREATE TABLE PersonName (
     StandardizedFamilyNames nvarchar(1024) COLLATE Latin1_General_100_BIN2 NOT NULL DEFAULT N'',
     TotalWeight float NOT NULL DEFAULT 0 CHECK (TotalWeight >= 0),  -- the sum of the weights of the name's words
     NeedsUpdate bit NOT NULL DEFAULT 1,
-    CHECK (GivenNames <> N'' OR FamilyNames <> N'')
+    -- Binary collation so scripts without sort weights in older collations (e.g. Amharic, Cherokee, Khmer) aren't treated as blank.
+    CHECK (GivenNames COLLATE Latin1_General_100_BIN2 <> N'' OR FamilyNames COLLATE Latin1_General_100_BIN2 <> N'')
 );
 CREATE INDEX IX_PersonName_PersonId ON PersonName (PersonId);
 CREATE INDEX IX_PersonName_NeedsUpdate ON PersonName (PersonNameId) WHERE NeedsUpdate = 1;
@@ -92,4 +96,4 @@ GO
 
 -- Change these if you build your data with other settings.
 INSERT INTO DatabaseInfo (DatabaseInfoId, TransformOutputVersion, DigitHandling, PhoneticAlgorithm)
-VALUES (1, 5, 'CommonTypos', N'Amphone, maxLength 5');
+VALUES (1, 5, 'CommonTypos', N'Amphone v1, maxLength 5');

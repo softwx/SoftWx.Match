@@ -21,9 +21,9 @@ namespace SoftWx.Match.NameDatabase {
     /// <summary>Adds, changes, and deletes person names in the example database, and keeps everything that is
     /// built from them up to date: the standardized names, their words, links, and weights.</summary>
     /// <remarks>
-    /// <para>Each method is one transaction (<see cref="UpdatePendingNames"/> uses several), so a name and its
-    /// words are always changed together, or not at all. An instance uses its connection, which must be open,
-    /// and like the connection, can't be used by two threads at once.</para>
+    /// <para>Each method is one transaction (<see cref="UpdatePendingNames"/> and <see cref="RebuildAll"/> use
+    /// several), so a name and its words are always changed together, or not at all. An instance uses its
+    /// connection, which must be open, and like the connection, can't be used by two threads at once.</para>
     /// <para>Names can also be added without this class, by inserting rows into PersonName. They wait, marked by
     /// the NeedsUpdate column, until <see cref="UpdatePendingNames"/> builds the rest. That is also the fastest
     /// way to load many names.</para>
@@ -41,9 +41,10 @@ namespace SoftWx.Match.NameDatabase {
         public const int MaxSimplifiedLength = 128;
 
         private const DigitHandling NameDigitHandling = DigitHandling.CommonTypos;
+        private const int PhoneticVersion = 1;
         private const int PhoneticMaxLength = Amphone.DefaultMaxLength;
         private static readonly string NameDigitHandlingName = NameDigitHandling.ToString();
-        private static readonly string PhoneticAlgorithm = $"Amphone, maxLength {PhoneticMaxLength}";
+        private static readonly string PhoneticAlgorithm = $"Amphone v{PhoneticVersion}, maxLength {PhoneticMaxLength}";
         private const int Given = 1, Family = 2; // PersonNameToNameWord.NameType
 
         private readonly DbConnection connection;
@@ -55,7 +56,11 @@ namespace SoftWx.Match.NameDatabase {
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is not a valid <see cref="DatabaseKind"/>.</exception>
         /// <exception cref="InvalidOperationException">The database was built with another transform version,
         /// digit handling, or phonetic algorithm, so new values would not match the stored ones.</exception>
-        public PersonNameDatabase(DbConnection connection, DatabaseKind kind) {
+        public PersonNameDatabase(DbConnection connection, DatabaseKind kind)
+            : this(connection, kind, validateDatabaseInfo: true) {
+        }
+
+        private PersonNameDatabase(DbConnection connection, DatabaseKind kind, bool validateDatabaseInfo) {
             ArgumentNullException.ThrowIfNull(connection);
             if (kind is not (DatabaseKind.Sqlite or DatabaseKind.SqlServer)) {
                 throw new ArgumentOutOfRangeException(nameof(kind));
@@ -65,6 +70,7 @@ namespace SoftWx.Match.NameDatabase {
             // SQLite enforces foreign keys, and deletes a name's links with it, only on connections that ask for it.
             if (!isSqlServer) Execute(null, "PRAGMA foreign_keys = ON");
 
+            if (!validateDatabaseInfo) return;
             (int version, string digitHandling, string phonetics) = Query(null,
                 "SELECT TransformOutputVersion, DigitHandling, PhoneticAlgorithm FROM DatabaseInfo",
                 row => (row.GetInt32(0), row.GetString(1), row.GetString(2))).Single();
@@ -72,8 +78,50 @@ namespace SoftWx.Match.NameDatabase {
                 throw new InvalidOperationException(
                     $"The database was built with transform version {version}, digit handling '{digitHandling}', and phonetic " +
                     $"algorithm '{phonetics}', but this program uses {Transform.OutputVersion}, '{NameDigitHandlingName}', " +
-                    $"and '{PhoneticAlgorithm}'. Rebuild the stored values first.");
+                    $"and '{PhoneticAlgorithm}'. Call PersonNameDatabase.RebuildAll to rebuild the stored values first.");
             }
+        }
+
+        /// <summary>Rebuilds all derived values in the database after a change to transform rules, digit handling,
+        /// or the phonetic algorithm, preserving every word's weight and updating <c>DatabaseInfo</c> last.</summary>
+        /// <remarks>Run this while no other writers are active. If interrupted, <c>DatabaseInfo</c> still holds the
+        /// previous settings so normal writers remain blocked until <see cref="RebuildAll"/> is re-run to completion.</remarks>
+        /// <param name="connection">An open connection to the database.</param>
+        /// <param name="kind">The kind of database.</param>
+        /// <param name="batchSize">The number of words or names to rebuild in each transaction.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is invalid or
+        /// <paramref name="batchSize"/> is less than 1.</exception>
+        public static void RebuildAll(DbConnection connection, DatabaseKind kind, int batchSize = 100) {
+            ArgumentOutOfRangeException.ThrowIfLessThan(batchSize, 1);
+            var db = new PersonNameDatabase(connection, kind, validateDatabaseInfo: false);
+
+            // 1. Mark all names pending before changing words so DatabaseInfo stays old until everything is rebuilt.
+            db.InTransaction(transaction => db.Execute(transaction, "UPDATE PersonName SET NeedsUpdate = 1"));
+
+            // 2. Recompute Simplified and PhoneticCode on all existing NameWord rows, preserving their IDs and weights.
+            List<(int Id, string Word)> existingWords = db.Query(null, "SELECT NameWordId, Word FROM NameWord ORDER BY NameWordId",
+                row => (row.GetInt32(0), row.GetString(1)));
+            foreach ((int Id, string Word)[] batch in existingWords.Chunk(batchSize)) {
+                db.InTransaction(transaction => {
+                    foreach ((int id, string word) in batch) {
+                        db.Execute(transaction, "UPDATE NameWord SET Simplified = @Simplified, PhoneticCode = @Code WHERE NameWordId = @Id",
+                            ("@Simplified", SimplifiedKey(word)), ("@Code", PhoneticCode(word)), ("@Id", id));
+                    }
+                    return 0;
+                });
+            }
+
+            // 3. Rebuild all standardized names, word links, and total weights in batches.
+            db.UpdatePendingNames(batchSize);
+
+            // 4. Recount distinct-person frequencies in case tokenization changed.
+            db.UpdateFrequencies();
+
+            // 5. Update DatabaseInfo last so the version guard stays up until the rebuild finishes.
+            db.InTransaction(transaction => db.Execute(transaction, """
+                UPDATE DatabaseInfo
+                SET TransformOutputVersion = @Version, DigitHandling = @DigitHandling, PhoneticAlgorithm = @PhoneticAlgorithm
+                """, ("@Version", Transform.OutputVersion), ("@DigitHandling", NameDigitHandlingName), ("@PhoneticAlgorithm", PhoneticAlgorithm)));
         }
 
         /// <summary>Adds a person with one name.</summary>
@@ -114,7 +162,7 @@ namespace SoftWx.Match.NameDatabase {
                     UPDATE PersonName SET GivenNames = @GivenNames, FamilyNames = @FamilyNames, NeedsUpdate = 1
                     WHERE PersonNameId = @PersonNameId
                     """, ("@GivenNames", givenNames), ("@FamilyNames", familyNames), ("@PersonNameId", personNameId)) > 0;
-                if (found) BuildName(transaction, personNameId);
+                if (found) BuildNames(transaction, [personNameId]);
                 return found;
             });
         }
@@ -136,7 +184,7 @@ namespace SoftWx.Match.NameDatabase {
             List<int> pending = Query(null, "SELECT PersonNameId FROM PersonName WHERE NeedsUpdate = 1 ORDER BY PersonNameId",
                 row => row.GetInt32(0));
             return pending.Chunk(batchSize).Sum(batch =>
-                InTransaction(transaction => batch.Count(personNameId => BuildName(transaction, personNameId))));
+                InTransaction(transaction => BuildNames(transaction, batch)));
         }
 
         /// <summary>Sets how much a word counts, and recalculates the total weight of the names that have it. Adds
@@ -186,7 +234,13 @@ namespace SoftWx.Match.NameDatabase {
                     WHERE nw.NameWordId = NameWord.NameWordId)
                 """));
 
-        // To use another phonetic algorithm, change this, PhoneticMaxLength, and PhoneticAlgorithm. Returns null,
+        // Computes a word's SimplifiedWord key, capped at MaxSimplifiedLength.
+        private static string SimplifiedKey(string word) {
+            string simplified = word.SimplifiedWord()!;
+            return simplified.Length > MaxSimplifiedLength ? simplified[..MaxSimplifiedLength] : simplified;
+        }
+
+        // To use another phonetic algorithm, change this, PhoneticVersion, and PhoneticMaxLength. Returns null,
         // not empty, for a word that has no code, so that such words don't match each other.
         private static string? PhoneticCode(string word) {
             string code = Amphone.Encode(word, PhoneticMaxLength);
@@ -200,38 +254,47 @@ namespace SoftWx.Match.NameDatabase {
             int personNameId = Insert(transaction,
                 "INSERT INTO PersonName (PersonId, GivenNames, FamilyNames) VALUES (@PersonId, @GivenNames, @FamilyNames)",
                 ("@PersonId", personId), ("@GivenNames", givenNames), ("@FamilyNames", familyNames));
-            BuildName(transaction, personNameId);
+            BuildNames(transaction, [personNameId]);
             return personNameId;
         }
 
-        // Fills in everything that is built from a name's given and family names, if it is marked with NeedsUpdate.
-        private bool BuildName(DbTransaction transaction, int personNameId) {
-            // Clearing the mark first locks the row, so two programs can't build the same name at once.
-            if (Execute(transaction, "UPDATE PersonName SET NeedsUpdate = 0 WHERE PersonNameId = @Id AND NeedsUpdate = 1",
-                    ("@Id", personNameId)) == 0) {
-                return false;
+        // Fills in everything built from each pending name in the batch. All new words across the whole batch are
+        // inserted in deterministic ordinal order so concurrent writers acquire NameWord locks in the same order.
+        private int BuildNames(DbTransaction transaction, int[] personNameIds) {
+            var pending = new List<(int Id, string Given, string Family, string[] GivenWords, string[] FamilyWords)>(personNameIds.Length);
+            foreach (int personNameId in personNameIds) {
+                // Clearing the mark first locks the row, so two programs can't build the same name at once.
+                if (Execute(transaction, "UPDATE PersonName SET NeedsUpdate = 0 WHERE PersonNameId = @Id AND NeedsUpdate = 1",
+                        ("@Id", personNameId)) == 0) {
+                    continue;
+                }
+                (string given, string family) = Query(transaction, "SELECT GivenNames, FamilyNames FROM PersonName WHERE PersonNameId = @Id",
+                    row => (Standardize(row.GetString(0)), Standardize(row.GetString(1))), ("@Id", personNameId)).Single();
+                pending.Add((personNameId, given, family, SplitWords(given), SplitWords(family)));
             }
-            (string given, string family) = Query(transaction, "SELECT GivenNames, FamilyNames FROM PersonName WHERE PersonNameId = @Id",
-                row => (Standardize(row.GetString(0)), Standardize(row.GetString(1))), ("@Id", personNameId)).Single();
-            string[] givenWords = SplitWords(given), familyWords = SplitWords(family);
+            if (pending.Count == 0) return 0;
 
-            // Always in the same order, so that two programs adding the same new words don't deadlock.
-            Dictionary<string, (int Id, double Weight)> words = givenWords.Concat(familyWords).Distinct().Order(StringComparer.Ordinal)
-                .ToDictionary(word => word, word => GetOrAddWord(transaction, word));
+            Dictionary<string, (int Id, double Weight)> words = pending
+                .SelectMany(name => name.GivenWords.Concat(name.FamilyWords))
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal)
+                .ToDictionary(word => word, word => GetOrAddWord(transaction, word), StringComparer.Ordinal);
 
-            Execute(transaction, "DELETE FROM PersonNameToNameWord WHERE PersonNameId = @Id", ("@Id", personNameId));
-            AddLinks(Given, givenWords);
-            AddLinks(Family, familyWords);
-            // A word that is in the name twice counts twice. Adding the weights up here rather than in SQL avoids reading
-            // PersonNameToNameWord, where SQL Server might wait for the rows of another program that waits for this one.
-            double totalWeight = givenWords.Concat(familyWords).Sum(word => words[word].Weight);
-            Execute(transaction, """
-                UPDATE PersonName SET StandardizedGivenNames = @Given, StandardizedFamilyNames = @Family, TotalWeight = @TotalWeight
-                WHERE PersonNameId = @Id
-                """, ("@Given", given), ("@Family", family), ("@TotalWeight", totalWeight), ("@Id", personNameId));
-            return true;
+            foreach ((int personNameId, string given, string family, string[] givenWords, string[] familyWords) in pending) {
+                Execute(transaction, "DELETE FROM PersonNameToNameWord WHERE PersonNameId = @Id", ("@Id", personNameId));
+                AddLinks(personNameId, Given, givenWords);
+                AddLinks(personNameId, Family, familyWords);
+                // A word that is in the name twice counts twice. Adding the weights up here rather than in SQL avoids reading
+                // PersonNameToNameWord, where SQL Server might wait for the rows of another program that waits for this one.
+                double totalWeight = givenWords.Concat(familyWords).Sum(word => words[word].Weight);
+                Execute(transaction, """
+                    UPDATE PersonName SET StandardizedGivenNames = @Given, StandardizedFamilyNames = @Family, TotalWeight = @TotalWeight
+                    WHERE PersonNameId = @Id
+                    """, ("@Given", given), ("@Family", family), ("@TotalWeight", totalWeight), ("@Id", personNameId));
+            }
+            return pending.Count;
 
-            void AddLinks(int nameType, string[] nameWords) {
+            void AddLinks(int personNameId, int nameType, string[] nameWords) {
                 for (int i = 0; i < nameWords.Length; i++) {
                     Execute(transaction, """
                         INSERT INTO PersonNameToNameWord (PersonNameId, NameType, Position, NameWordId)
@@ -253,9 +316,7 @@ namespace SoftWx.Match.NameDatabase {
         // Returns the existing word's ID and weight, or inserts the word safely under concurrent writers.
         private (int Id, double Weight) GetOrAddWord(DbTransaction transaction, string word) {
             if (FindWord(transaction, word) is (int, double) existing) return existing;
-            string simplified = word.SimplifiedWord()!;
-            if (simplified.Length > MaxSimplifiedLength) simplified = simplified[..MaxSimplifiedLength];
-            (string, object?)[] values = [("@Word", word), ("@Simplified", simplified), ("@Code", PhoneticCode(word))];
+            (string, object?)[] values = [("@Word", word), ("@Simplified", SimplifiedKey(word)), ("@Code", PhoneticCode(word))];
             if (isSqlServer) {
                 // Another program may be adding the same word. The lock makes one of them wait, then find it.
                 Execute(transaction, """
@@ -264,7 +325,8 @@ namespace SoftWx.Match.NameDatabase {
                     WHERE NOT EXISTS (SELECT 1 FROM NameWord WITH (UPDLOCK, HOLDLOCK) WHERE Word = @Word)
                     """, values);
             } else {
-                Execute(transaction, "INSERT OR IGNORE INTO NameWord (Word, Simplified, PhoneticCode) VALUES (@Word, @Simplified, @Code)", values);
+                // ON CONFLICT ignores only duplicate Word values and still surfaces CHECK / NOT NULL failures.
+                Execute(transaction, "INSERT INTO NameWord (Word, Simplified, PhoneticCode) VALUES (@Word, @Simplified, @Code) ON CONFLICT (Word) DO NOTHING", values);
             }
             return FindWord(transaction, word)!.Value;
         }

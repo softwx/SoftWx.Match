@@ -149,6 +149,23 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        public void NonLatinScriptsWithoutLegacySortWeightsAreAccepted() {
+            PersonNameDatabase names = NewNames();
+            foreach (string text in new[] { "አበበ", "ᏣᎳᎩ", "សុខា", "བསྟན་འཛིན", "ᠪᠠᠲᠤ" }) {
+                int nameId = names.AddPerson(null, text, "").PersonNameId;
+                Assert.AreEqual(1, Links(nameId).Count, text);
+            }
+            Assert.AreEqual(0, Rows("SELECT 1 FROM NameWord WHERE PhoneticCode IS NOT NULL").Count);
+        }
+
+        [TestMethod]
+        public void RejectsNamesOver256Characters() {
+            PersonNameDatabase names = NewNames();
+            Assert.ThrowsException<AggregateException>(() => Wrap(() => names.AddPerson(null, new string('a', 257), "")));
+            Assert.ThrowsException<AggregateException>(() => Wrap(() => names.AddPerson(null, "", new string('a', 257))));
+        }
+
+        [TestMethod]
         public void FailedAddChangesNothing() {
             PersonNameDatabase names = NewNames();
             Assert.ThrowsException<AggregateException>(() => Wrap(() => names.AddPerson(new DateOnly(1970, 1, 2), "", "")));
@@ -212,6 +229,9 @@ namespace SoftWx.Match.NameDatabase.Test {
         public void ValidatesNullAndInvalidArguments() {
             Assert.ThrowsException<ArgumentNullException>(() => new PersonNameDatabase(null!, Kind));
             Assert.ThrowsException<ArgumentOutOfRangeException>(() => new PersonNameDatabase(connection, (DatabaseKind)99));
+            Assert.ThrowsException<ArgumentNullException>(() => PersonNameDatabase.RebuildAll(null!, Kind));
+            Assert.ThrowsException<ArgumentOutOfRangeException>(() => PersonNameDatabase.RebuildAll(connection, (DatabaseKind)99));
+            Assert.ThrowsException<ArgumentOutOfRangeException>(() => PersonNameDatabase.RebuildAll(connection, Kind, batchSize: 0));
             PersonNameDatabase names = NewNames();
             Assert.ThrowsException<ArgumentNullException>(() => names.AddPerson(null, null!, "Smith"));
             Assert.ThrowsException<ArgumentNullException>(() => names.AddPerson(null, "Mary", null!));
@@ -261,6 +281,55 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        public void ExampleSearchQueryFindsCandidatePeople() {
+            RunScript("lowweightwords.sql");
+            RunScript(DialectScript("example.sql"));
+
+            const string CandidatePeopleSql = """
+                WITH MatchedWord AS (
+                    SELECT w.NameWordId FROM NameWord w WHERE w.Simplified = @Simplified
+                    UNION
+                    SELECT w.NameWordId
+                    FROM SimplifiedNameGroupKey k1
+                    JOIN SimplifiedNameGroupKey k2 ON k2.MainSimplified = k1.MainSimplified AND k2.MemberSimplified <> k1.MemberSimplified
+                    JOIN NameWord w ON w.Simplified = k2.MemberSimplified
+                    WHERE k1.MemberSimplified = @Simplified
+                    UNION
+                    SELECT w.NameWordId FROM NameWord w WHERE w.PhoneticCode = @PhoneticCode
+                )
+                SELECT DISTINCT p.PersonId, p.Birthdate, n.PersonNameId,
+                    n.StandardizedGivenNames, n.StandardizedFamilyNames, n.TotalWeight
+                FROM MatchedWord mw
+                JOIN PersonNameToNameWord nw ON nw.NameWordId = mw.NameWordId
+                JOIN PersonName n ON n.PersonNameId = nw.PersonNameId
+                JOIN Person p ON p.PersonId = n.PersonId
+                """;
+            CollectionAssert.AreEqual(new[] { "1|1985-03-12|1|maria delos angeles|portillo gomez|4.3" },
+                QueryWithParams(CandidatePeopleSql, ("@Simplified", "mary".SimplifiedWord()), ("@PhoneticCode", Amphone.Encode("mary"))));
+        }
+
+        [TestMethod]
+        public void RebuildAllRecomputesWordsNamesAndUpdatesDatabaseInfoLast() {
+            RunScript("lowweightwords.sql");
+            PersonNameDatabase names = NewNames();
+            names.AddPerson(new DateOnly(1985, 3, 12), "María de los Ángeles", "Portillo-Gómez");
+            names.AddPerson(new DateOnly(1992, 7, 25), "Abdelrahman", "Al-Omari");
+            names.UpdateFrequencies();
+            List<string> expected = AllContents();
+
+            // Simulate an older database with stale word keys/codes, stale standardized names, and old DatabaseInfo.
+            Execute("UPDATE DatabaseInfo SET TransformOutputVersion = 4, DigitHandling = 'Keep', PhoneticAlgorithm = 'Old'");
+            Execute("UPDATE NameWord SET Simplified = 'stale', PhoneticCode = 'OLD', Frequency = 99");
+            Execute("UPDATE PersonName SET StandardizedGivenNames = 'stale', StandardizedFamilyNames = 'stale', TotalWeight = 0");
+            Assert.ThrowsException<InvalidOperationException>(() => NewNames());
+
+            PersonNameDatabase.RebuildAll(connection, Kind, batchSize: 2);
+
+            _ = NewNames(); // DatabaseInfo now matches again
+            CollectionAssert.AreEqual(expected, AllContents());
+        }
+
+        [TestMethod]
         public void RefusesDatabaseBuiltWithOtherSettings() {
             Execute("UPDATE DatabaseInfo SET TransformOutputVersion = 4");
             Assert.ThrowsException<InvalidOperationException>(() => NewNames());
@@ -274,16 +343,21 @@ namespace SoftWx.Match.NameDatabase.Test {
         public void SeveralConnectionsAddTheSameWords() {
             const int Programs = 4, NamesEach = 50;
             NewNames().AddPerson(new DateOnly(1970, 1, 2), "Start", "");
-            // Pending names that all the programs try to build, as well as names of their own with the same new words.
-            for (int i = 0; i < NamesEach; i++) Execute($"INSERT INTO PersonName (PersonId, GivenNames, FamilyNames) VALUES (1, '{Word(i)}', 'pending')");
+            // Pending names use shuffled words so a multi-name batch would invert lock order if words weren't sorted batch-wide.
+            string[] pendingWords = Enumerable.Range(0, NamesEach).Select(Word).ToArray();
+            new Random(42).Shuffle(pendingWords);
+            for (int i = 0; i < NamesEach; i++) Execute($"INSERT INTO PersonName (PersonId, GivenNames, FamilyNames) VALUES (1, '{pendingWords[i]}', 'pending')");
             int built = 0;
             Task[] tasks = Enumerable.Range(0, Programs).Select(program => Task.Factory.StartNew(() => {
                 using DbConnection own = OpenAnother();
                 var names = new PersonNameDatabase(own, Kind);
+                if (program == 0) {
+                    Interlocked.Add(ref built, names.UpdatePendingNames());
+                }
                 for (int i = 0; i < NamesEach; i++) {
                     names.AddName(1, $"{Word(i)} {Word(i + 1)}", program % 2 == 0 ? $"{Word(i + 2)} zed" : $"abc {Word(i + 2)}");
                 }
-                Interlocked.Add(ref built, names.UpdatePendingNames(batchSize: 1));
+                Interlocked.Add(ref built, names.UpdatePendingNames());
             }, TaskCreationOptions.LongRunning)).ToArray();
             Task.WaitAll(tasks);
 
@@ -343,9 +417,17 @@ namespace SoftWx.Match.NameDatabase.Test {
         private int Count(string table) => int.Parse(Rows($"SELECT COUNT(*) FROM {table}").Single(), CultureInfo.InvariantCulture);
 
         // The rows as text, sorted.
-        private List<string> Rows(string sql) {
+        private List<string> Rows(string sql) => QueryWithParams(sql);
+
+        private List<string> QueryWithParams(string sql, params (string Name, object? Value)[] parameters) {
             using DbCommand command = connection.CreateCommand();
             command.CommandText = sql;
+            foreach ((string name, object? value) in parameters) {
+                DbParameter parameter = command.CreateParameter();
+                parameter.ParameterName = name;
+                parameter.Value = value ?? DBNull.Value;
+                command.Parameters.Add(parameter);
+            }
             using DbDataReader reader = command.ExecuteReader();
             var rows = new List<string>();
             while (reader.Read()) {
