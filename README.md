@@ -19,7 +19,7 @@ C# library to support text and person name fuzzy matching, targeting `.NET 8` an
 dotnet add package SoftWx.Match
 ```
 
-To try name matching without writing code, download the [companion tools](#companion-tools) for [Windows](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-win-x64.zip) or [Linux](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-linux-x64.tar.gz). The tools can be run after unzipping. No install required.
+To try the name matching functions without writing code, download the [companion tools](#companion-tools) for [Windows](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-win-x64.zip) or [Linux](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-linux-x64.tar.gz). The tools can be run after unzipping. No install required.
 
 ### Copying Source Files Directly
 
