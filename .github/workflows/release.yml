@@ -76,6 +76,8 @@ jobs:
 
   release:
     # Only a pushed version tag publishes to NuGet and GitHub Releases; a manual run stops after the tools job.
+    # NuGet gets the library only when the tag matches its <Version>; a tag for a tools-only release
+    # (library version unchanged) publishes just the tools archives.
     if: github.event_name == 'push'
     needs: tools
     runs-on: ubuntu-latest
@@ -89,6 +91,23 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
+
+      - name: Check library version
+        id: version
+        shell: bash
+        run: |
+          version=$(sed -n 's#.*<Version>\(.*\)</Version>.*#\1#p' SoftWx.Match/SoftWx.Match.csproj)
+          if [ -z "$version" ]; then echo "::error::No <Version> found in SoftWx.Match/SoftWx.Match.csproj"; exit 1; fi
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$version" = "$tag" ]; then
+            echo "library=true" >> "$GITHUB_OUTPUT"
+            echo "Library $version is packed and published to NuGet." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "library=false" >> "$GITHUB_OUTPUT"
+            message="Tag $GITHUB_REF_NAME does not match the library's <Version> $version, so NuGet publishing is skipped and the release gets only the tools archives."
+            echo "::notice::$message"
+            echo "**Note:** $message" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Setup .NET 8
         uses: actions/setup-dotnet@v6
@@ -118,15 +137,18 @@ jobs:
           ./SoftWx.Match.AotTest/bin/aot-publish/SoftWx.Match.AotTest
 
       - name: Pack
+        if: steps.version.outputs.library == 'true'
         run: dotnet pack SoftWx.Match/SoftWx.Match.csproj --configuration Release --no-build --output ./artifacts
 
       - name: NuGet Login
+        if: steps.version.outputs.library == 'true'
         id: login
         uses: NuGet/login@v1
         with:
           user: softwx
 
       - name: Publish to NuGet
+        if: steps.version.outputs.library == 'true'
         run: dotnet nuget push ./artifacts/*.nupkg --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
       - name: Download tools packages
