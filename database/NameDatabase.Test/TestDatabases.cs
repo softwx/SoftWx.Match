@@ -13,7 +13,8 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace SoftWx.Match.NameDatabase.Test {
     /// <summary>Runs the SQL scripts of the database folder.</summary>
     internal static class Script {
-        public static string Read(string file) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, file));
+        // With LF line endings, as in example.db, because git may check the scripts out with CRLF.
+        public static string Read(string file) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, file)).ReplaceLineEndings("\n");
 
         /// <summary>Runs SQL text, one batch at a time if GO lines separate them.</summary>
         public static void Run(DbConnection connection, string script) {
