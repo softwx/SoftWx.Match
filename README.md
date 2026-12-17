@@ -573,6 +573,7 @@ Name grouping is supported by a data file and the [companion tools](#companion-t
 - The [companion tools](#companion-tools) and the North Carolina word counts use the new `StandardizeName` rules
 - Added a [database example](https://github.com/softwx/SoftWx.Match/blob/master/database/README.md) for SQLite and SQL Server, with C# code that keeps its tables up to date
 - The companion tools say "similarity" where they said "strength" or "score", and the `strength` column of `namegroups.csv` is now `similarity`. The tools still read files with the old column name
+- Added 206 reviewed links to the starter set of [name groups](#name-groups), which now has 771
 
 **v4.1.0**
 - Added `JaroWinkler` (`ISimilarity`) and `Similarity.JaroWinkler` (Winkler's comparator, `strcmp95`) with configurable prefix scale, `ReadOnlySpan<char>` and `minSimilarity` overloads, and zero steady-state heap allocations (on `.NET 10`, about 2.2–2.8× as fast as a direct C# port of Winkler's `strcmp95` C code on person names, and 1.8–10× as fast on longer strings)
