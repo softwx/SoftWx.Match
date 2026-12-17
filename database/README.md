@@ -349,7 +349,7 @@ FROM #GroupCsv;
 ```
 
 Both load columns by position, so they work regardless of header column names. With SQL Server `BULK INSERT`, add
-`ROWTERMINATOR = '0x0a'` if the CSV file uses LF line endings.
+`ROWTERMINATOR = '0x0a'` if the CSV file uses LF line endings (such as a direct GitHub download or the Linux archive).
 
 ### Finding candidate people (stage 1)
 

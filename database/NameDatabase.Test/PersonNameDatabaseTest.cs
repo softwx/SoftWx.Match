@@ -151,13 +151,15 @@ namespace SoftWx.Match.NameDatabase.Test {
             string surrogateWord = "a" + new string('\uFB03', 60) + string.Concat(Enumerable.Repeat("\U00010428\U00010429", 20));
             string surrogateSimplified = "a" + string.Concat(Enumerable.Repeat("\U00010428\U00010429", 35));
             int surrogateNameId = names.AddPerson(null, surrogateWord, surrogateSimplified).PersonNameId;
-            foreach (string stored in Rows($"""
-                    SELECT w.Word, w.Simplified FROM PersonNameToNameWord nw
-                    JOIN NameWord w ON w.NameWordId = nw.NameWordId WHERE nw.PersonNameId = {surrogateNameId}
-                    """)) {
-                foreach (string part in stored.Split('|')) {
-                    Assert.IsFalse(char.IsHighSurrogate(part[^1]), $"Dangling high surrogate in length-{part.Length} value.");
-                }
+            List<string> surrogateRows = Rows($"""
+                SELECT nw.NameType, w.Word, w.Simplified FROM PersonNameToNameWord nw
+                JOIN NameWord w ON w.NameWordId = nw.NameWordId WHERE nw.PersonNameId = {surrogateNameId}
+                """);
+            string[] givenRow = surrogateRows[0].Split('|'), familyRow = surrogateRows[1].Split('|');
+            Assert.AreEqual(PersonNameDatabase.MaxWordLength - 1, givenRow[1].Length);
+            Assert.AreEqual(PersonNameDatabase.MaxSimplifiedLength - 1, familyRow[2].Length);
+            foreach (string part in new[] { givenRow[1], givenRow[2], familyRow[1], familyRow[2] }) {
+                Assert.IsFalse(char.IsHighSurrogate(part[^1]), $"Dangling high surrogate in length-{part.Length} value.");
             }
         }
 
