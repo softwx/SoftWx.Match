@@ -207,7 +207,7 @@
             <StackPanel Spacing="4">
               <TextBlock Text="Confidence Penalties" Classes="sectionHeader" />
               <!-- Two methods per row, filled across then down, in MatchMethod order (one cell per method:
-                   add a cell if a method is added). Editex has its row to itself (an empty cell beside it), so
+                   add a cell if a method is added). Jaro-Winkler has its row to itself (an empty cell beside it), so
                    Amphone and Double Metaphone each start a row, with the code length beside the penalty. -->
               <UniformGrid Columns="2">
                 <ContentControl Content="{Binding Adjustments[0]}" ContentTemplate="{StaticResource AdjustmentTemplate}" />
@@ -217,7 +217,7 @@
                 <ContentControl Content="{Binding Adjustments[4]}" ContentTemplate="{StaticResource AdjustmentTemplate}" />
                 <ContentControl Content="{Binding Adjustments[5]}" ContentTemplate="{StaticResource AdjustmentTemplate}" />
                 <ContentControl Content="{Binding Adjustments[6]}" ContentTemplate="{StaticResource AdjustmentTemplate}" />
-                <Panel /> <!-- beside Editex -->
+                <Panel /> <!-- beside Jaro-Winkler -->
                 <ContentControl Content="{Binding Adjustments[7]}" ContentTemplate="{StaticResource AdjustmentTemplate}" />
                 <!-- Not part of the adjustments file: a code length takes effect at once and is remembered per user.
                      It has no checkbox; its label and box line up with the names and penalty boxes above it. -->

@@ -66,7 +66,7 @@ namespace SoftWx.Match {
             Assert.AreEqual(0.15, adjustments[MatchMethod.Editex]);
             Assert.AreEqual(0.22, adjustments[MatchMethod.JaroWinkler]);
             CollectionAssert.AreEqual(new[] { MatchMethod.SimplifiedName, MatchMethod.NameGroup, MatchMethod.Bigram,
-                MatchMethod.SortedBigram, MatchMethod.JaroWinkler, MatchMethod.Damerau, MatchMethod.Editex,
+                MatchMethod.SortedBigram, MatchMethod.Editex, MatchMethod.Damerau, MatchMethod.JaroWinkler,
                 MatchMethod.Amphone, MatchMethod.DoubleMetaphone },
                 MatchAdjustments.Methods.ToArray());
         }

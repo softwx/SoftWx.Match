@@ -254,9 +254,9 @@ The penalties below are the built-in defaults, which the **Defaults** button res
 | Name group | From the groupings file (not chained further): one key heads a group and the other is a member: the member's similarity. Both keys are members of the same group: the product of their similarities. | 0.05 |
 | Bigram | `Similarity.BigramDice`: 2 × shared adjacent pairs / total pairs | 0.12 |
 | Sorted bigram | `new BigramDice(sortPairs: true)`: as Bigram, but each pair's letters are sorted (so `th` matches `ht`) and the first letter counts as a pair of its own | 0.12 |
-| Jaro-Winkler | `Similarity.JaroWinkler`: matching letters within a window, transpositions, and a boost for a common prefix of up to 4 letters | 0.22 |
-| Damerau | `Similarity.DamerauOSA`: 1 − edits / longer length | 0.15 |
 | Editex | `Similarity.Editex` (Zobel & Dart): 1 − cost / (2 × longer length), counting a run of the same letter once in each length (`llamma` counts as 4). Swapping letters in the same sound group (such as `c k q`, `m n`, `d t`) costs 1, other swaps cost 2. Inserting or deleting a letter costs 0 if it repeats the letter before it (so `allan` and `alan` get 1.0), 1 if it is in the same sound group as that letter or follows h or w, and 2 otherwise | 0.15 |
+| Damerau | `Similarity.DamerauOSA`: 1 − edits / longer length | 0.15 |
+| Jaro-Winkler | `Similarity.JaroWinkler`: matching letters within a window, transpositions, and a boost for a common prefix of up to 4 letters | 0.22 |
 | Amphone | `Amphone.Match` on codes of up to 5 characters (see **Amphone length** below): 1.0 if the codes are equal | 0.20 |
 | Double Metaphone | `DoubleMetaphone.Match` on codes of up to 6 characters: 1.0 if the primary codes are equal (strong), 0.9 if one word's primary equals the other's alternate (normal), 0.8 if only the alternates are equal (minimal) | 0.25 |
 
@@ -281,7 +281,7 @@ don't belong together (`an`: Ann, Anh, Ahn). So a key of 1, 2 or 3 letters adds 
   Unchecking a method leaves it out of the list but keeps its penalty, and dims its name and penalty
   (still editable); checking it again brings it back with the same penalty. Which methods are checked is
   remembered between sessions, like the code lengths, and is not part of the penalties file, so it
-  doesn't affect Save or Revert. A penalty of 1 also stops a method matching. Editex has a row to itself,
+  doesn't affect Save or Revert. A penalty of 1 also stops a method matching. Jaro-Winkler has a row to itself,
   just above Amphone. The short-key penalties (**1 letter**, **2 letters** and
   **3 letters**) share one row below the methods, under *Simple Name short word penalties*, with no checkbox; the detail panel shows how they add up,
   such as `Penalty 0.04 + 0.10 for the 2-letter key an = 0.14.` A changed value is marked *changed*, and an invalid one is outlined in

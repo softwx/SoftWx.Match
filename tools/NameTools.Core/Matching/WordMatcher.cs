@@ -176,9 +176,9 @@ namespace SoftWx.Match {
                     if (sim > 0) Offer(MatchMethod.SortedBigram, MatchAdjustments.Apply(sim, penSorted));
                     floor = Floor();
                 }
-                if (1 - penJaro > floor) {
-                    double sim = Similarity.JaroWinkler(word, candidate.Word, floor + penJaro);
-                    if (sim > 0) Offer(MatchMethod.JaroWinkler, MatchAdjustments.Apply(sim, penJaro));
+                if (1 - penEditex > floor) {
+                    double sim = Similarity.Editex(word, candidate.Word, floor + penEditex);
+                    if (sim > 0) Offer(MatchMethod.Editex, MatchAdjustments.Apply(sim, penEditex));
                     floor = Floor();
                 }
                 if (1 - penDamerau > floor) {
@@ -186,9 +186,9 @@ namespace SoftWx.Match {
                     if (sim > 0) Offer(MatchMethod.Damerau, MatchAdjustments.Apply(sim, penDamerau));
                     floor = Floor();
                 }
-                if (1 - penEditex > floor) {
-                    double sim = Similarity.Editex(word, candidate.Word, floor + penEditex);
-                    if (sim > 0) Offer(MatchMethod.Editex, MatchAdjustments.Apply(sim, penEditex));
+                if (1 - penJaro > floor) {
+                    double sim = Similarity.JaroWinkler(word, candidate.Word, floor + penJaro);
+                    if (sim > 0) Offer(MatchMethod.JaroWinkler, MatchAdjustments.Apply(sim, penJaro));
                 }
                 Offer(MatchMethod.Amphone, amphone);
                 Offer(MatchMethod.DoubleMetaphone, phonetic);

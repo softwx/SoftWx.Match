@@ -22,13 +22,13 @@ namespace SoftWx.Match {
         /// <summary>Bigram similarity with each pair's letters sorted (so <c>th</c> matches <c>ht</c>) and the
         /// first letter counted as a bigram of its own.</summary>
         SortedBigram,
-        /// <summary>Jaro-Winkler similarity (matching letters, transpositions and a common-prefix boost).</summary>
-        JaroWinkler,
-        /// <summary>Damerau-Levenshtein (optimal string alignment) similarity.</summary>
-        Damerau,
         /// <summary>Editex (Zobel and Dart) phonetic edit distance: an edit distance in which letters that can
         /// sound alike cost less to swap, and doubled letters are free.</summary>
         Editex,
+        /// <summary>Damerau-Levenshtein (optimal string alignment) similarity.</summary>
+        Damerau,
+        /// <summary>Jaro-Winkler similarity (matching letters, transpositions and a common-prefix boost).</summary>
+        JaroWinkler,
         /// <summary>The words' Amphone phonetic codes match: 1.0 if the codes are equal.</summary>
         Amphone,
         /// <summary>The words' Double Metaphone phonetic codes match: 1.0 if the primary codes are equal, 0.9 if

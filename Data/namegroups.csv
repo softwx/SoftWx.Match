@@ -12,6 +12,8 @@ jon,gioveny,0.75,Cultural,john,giovanni,,2026-12-10
 jon,iven,0.70,Cultural,john,ivan,,2026-12-10
 jon,hans,0.70,Cultural,john,hans,,2026-12-10
 jon,ian,0.60,Cultural,john,ian,usually its own name,2026-12-10
+jon,jeoveny,0.75,Cultural,john,geovanny,a spelling of Giovanni,2026-12-16
+jon,joanes,0.80,Cultural,john,johannes,,2026-12-16
 james,jim,0.93,Nickname,james,jim,,2026-12-10
 james,jimy,0.93,Nickname,james,jimmy,,2026-12-10
 james,jamy,0.70,Nickname,james,jamie,mostly women,2026-12-10
@@ -40,15 +42,18 @@ wiliam,guilermo,0.85,Cultural,william,guillermo,,2026-12-10
 wiliam,wilhelm,0.90,Cultural,william,wilhelm,,2026-12-10
 wiliam,wm,1.00,Abbreviation,william,wm,,2026-12-10
 wiliam,wilaim,0.98,Spelling,william,willaim,typo,2026-12-10
+wiliam,wilem,0.90,Cultural,william,willem,,2026-12-16
 mary,maria,0.85,Cultural,mary,maria,,2026-12-10
 mary,moly,0.70,Nickname,mary,molly,usually its own name,2026-12-10
 mary,poly,0.60,Nickname,mary,polly,,2026-12-10
 mary,miriam,0.60,Cultural,mary,miriam,,2026-12-10
 mary,mariam,0.60,Cultural,mary,mariam,,2026-12-10
+mary,mariea,0.85,Cultural,mary,mariea,,2026-12-16
 daniel,dan,0.95,Nickname,daniel,dan,,2026-12-10
 daniel,dany,0.90,Nickname,daniel,danny,,2026-12-10
 daniel,danel,0.80,Spelling,daniel,danelle,mixes Danelle with Daniel typos,2026-12-10
 daniel,danile,0.85,Spelling,daniel,danille,"mostly Danielle, which shares Daniel's bucket",2026-12-10
+daniel,daniela,0.85,Cultural,daniel,daniela,,2026-12-16
 josef,joe,0.95,Nickname,joseph,joe,,2026-12-10
 josef,joy,0.90,Nickname,joseph,joey,about 90% Joey,2026-12-10
 josef,jose,0.85,Cultural,joseph,jose,,2026-12-10
@@ -80,6 +85,7 @@ kristofer,kristfer,0.98,Spelling,christopher,christpher,typo,2026-12-10
 kristofer,chistofer,0.98,Spelling,christopher,chistopher,typo,2026-12-10
 kristofer,kristifer,1.00,Spelling,christopher,christipher,,2026-12-10
 kristofer,krister,0.80,Spelling,christopher,christoher,includes Krister,2026-12-10
+kristofer,kristef,0.90,Cultural,christopher,christoph,,2026-12-16
 jenifer,jen,0.95,Nickname,jennifer,jen,,2026-12-10
 jenifer,jeny,0.90,Nickname,jennifer,jenny,,2026-12-10
 jenifer,jena,0.65,Nickname,jennifer,jenna,usually its own name,2026-12-10
@@ -114,12 +120,14 @@ elisabeth,elisabeta,0.95,Cultural,elizabeth,elisabetta,,2026-12-10
 elisabeth,elisaveta,0.90,Cultural,elizabeth,elizaveta,,2026-12-10
 elisabeth,elisa,0.65,Nickname,elizabeth,eliza,"mixes Elisa, Eliza and Elissa",2026-12-10
 elisabeth,isabel,0.65,Cultural,elizabeth,isabel,usually its own name,2026-12-10
+elisabeth,bete,0.80,Nickname,elizabeth,bette,,2026-12-16
 patrisia,pat,0.85,Nickname,patricia,pat,also Patrick,2026-12-10
 patrisia,paty,0.90,Nickname,patricia,patty,,2026-12-10
 patrisia,trish,0.90,Nickname,patricia,trish,,2026-12-10
 patrisia,trisia,0.90,Nickname,patricia,tricia,,2026-12-10
 patrisia,patrika,0.98,Spelling,patricia,patrica,,2026-12-10
 patrisia,patrise,0.75,Cultural,patricia,patrice,usually its own name,2026-12-10
+patrisia,patsy,0.85,Nickname,patricia,patsy,,2026-12-16
 patrek,pat,0.85,Nickname,patrick,pat,also Patricia,2026-12-10
 andreu,andy,0.92,Nickname,andrew,andy,,2026-12-10
 andreu,dreu,0.85,Nickname,andrew,drew,,2026-12-10
@@ -129,11 +137,13 @@ andreu,andreus,0.80,Cultural,andrew,andreas,,2026-12-10
 andreu,andry,0.80,Cultural,andrew,andrei,,2026-12-10
 andreu,andrsej,0.75,Cultural,andrew,andrzej,,2026-12-10
 andreu,andru,1.00,Spelling,andrew,andru,,2026-12-10
+andreu,andrai,0.85,Cultural,andrew,andrae,,2026-12-16
 antheny,tony,0.85,Nickname,anthony,tony,,2026-12-10
 antheny,antonio,0.90,Cultural,anthony,antonio,,2026-12-10
 antheny,antoine,0.80,Cultural,anthony,antoine,,2026-12-10
 antheny,anten,0.75,Cultural,anthony,anton,,2026-12-10
 antheny,anteny,0.90,Spelling,anthony,antony,,2026-12-10
+antheny,antone,0.85,Spelling,anthony,antone,,2026-12-16
 katherine,kathren,1.00,Spelling,katherine,kathryn,,2026-12-10
 katherine,katharine,1.00,Spelling,katherine,katharine,,2026-12-10
 katherine,kathrine,1.00,Spelling,katherine,kathrine,,2026-12-10
@@ -151,7 +161,9 @@ katherine,kathy,0.85,Nickname,katherine,kathy,also Kathleen,2026-12-10
 katherine,kat,0.85,Nickname,katherine,kat,,2026-12-10
 katherine,katrina,0.70,Cultural,katherine,katrina,usually its own name,2026-12-10
 katherine,katalina,0.70,Cultural,katherine,catalina,usually its own name,2026-12-10
+katherine,kity,0.75,Nickname,katherine,kitty,,2026-12-16
 kathlene,kathy,0.90,Nickname,kathleen,kathy,also Katherine,2026-12-10
+kathlene,kathlen,0.85,Spelling,kathleen,kathlyn,,2026-12-16
 margaret,magy,0.95,Nickname,margaret,maggie,,2026-12-10
 margaret,meg,0.85,Nickname,margaret,meg,,2026-12-10
 margaret,pegy,0.85,Nickname,margaret,peggy,,2026-12-10
@@ -185,12 +197,14 @@ susen,susy,0.90,Nickname,susan,susie,,2026-12-10
 susen,susana,0.85,Cultural,susan,susanna,,2026-12-10
 susen,susane,0.95,Cultural,susan,suzanne,,2026-12-10
 erik,erich,0.90,Cultural,eric,erich,,2026-12-10
+erik,arik,0.95,Spelling,eric,aric,,2026-12-16
 steven,stefen,0.98,Spelling,steven,stephen,,2026-12-10
 steven,steve,0.96,Nickname,steven,steve,,2026-12-10
 steven,stevy,0.80,Nickname,steven,stevie,,2026-12-10
 steven,esteben,0.85,Cultural,steven,esteban,,2026-12-10
 steven,etiene,0.80,Cultural,steven,etienne,,2026-12-10
 steven,stefano,0.85,Cultural,steven,stefano,,2026-12-10
+steven,esteven,0.85,Cultural,steven,estevan,,2026-12-16
 jesika,jes,0.85,Nickname,jessica,jess,,2026-12-10
 jesika,jesy,0.85,Nickname,jessica,jessie,,2026-12-10
 barbara,barb,0.95,Nickname,barbara,barb,,2026-12-10
@@ -207,7 +221,10 @@ nikolus,nik,0.95,Nickname,nicholas,nick,,2026-12-10
 nikolus,niky,0.70,Nickname,nicholas,nicky,"mostly Nikki, a Nicole nickname",2026-12-10
 nikolus,niko,0.80,Nickname,nicholas,nico,,2026-12-10
 nikolus,nikolai,0.85,Cultural,nicholas,nikolai,,2026-12-10
+nikolus,niklus,0.97,Spelling,nicholas,nicklaus,,2026-12-16
 ashly,ash,0.80,Nickname,ashley,ash,,2026-12-10
+ashly,ashely,0.97,Spelling,ashley,ashely,,2026-12-16
+ashly,ashlea,0.97,Spelling,ashley,ashlea,,2026-12-16
 jakeb,jake,0.90,Nickname,jacob,jake,,2026-12-10
 jakeb,jakobo,0.85,Cultural,jacob,jacobo,,2026-12-10
 jakeb,iakev,0.80,Cultural,jacob,yakov,,2026-12-10
@@ -218,6 +235,7 @@ timothy,tim,0.95,Nickname,timothy,tim,,2026-12-10
 timothy,timy,0.90,Nickname,timothy,timmy,,2026-12-10
 sandra,sandy,0.85,Nickname,sandra,sandy,,2026-12-10
 sandra,sondra,0.85,Spelling,sandra,sondra,,2026-12-10
+sandra,saundra,0.95,Spelling,sandra,saundra,,2026-12-16
 keneth,ken,0.90,Nickname,kenneth,ken,,2026-12-10
 keneth,keny,0.90,Nickname,kenneth,kenny,,2026-12-10
 kimberly,kim,0.90,Nickname,kimberly,kim,,2026-12-10
@@ -230,6 +248,7 @@ stefeny,stef,0.90,Nickname,stephanie,steph,,2026-12-10
 donald,don,0.95,Nickname,donald,don,,2026-12-10
 donald,dony,0.90,Nickname,donald,donnie,,2026-12-10
 melisa,misy,0.75,Nickname,melissa,missy,,2026-12-10
+melisa,malisa,0.95,Spelling,melissa,malissa,,2026-12-16
 amanda,mandy,0.90,Nickname,amanda,mandy,,2026-12-10
 ronald,ron,0.95,Nickname,ronald,ron,,2026-12-10
 ronald,rony,0.93,Nickname,ronald,ronnie,,2026-12-10
@@ -256,8 +275,10 @@ eduard,ted,0.80,Nickname,edward,ted,,2026-12-10
 eduard,tedy,0.75,Nickname,edward,teddy,,2026-12-10
 eduard,ned,0.70,Nickname,edward,ned,,2026-12-10
 eduard,eduardo,0.85,Cultural,edward,eduardo,,2026-12-10
+eduard,edi,0.85,Nickname,edward,eddy,also a surname,2026-12-16
 nikole,niky,0.90,Nickname,nicole,nikki,,2026-12-10
 nikole,nekole,0.98,Spelling,nicole,necole,,2026-12-10
+nikole,nakole,0.96,Spelling,nicole,nacole,,2026-12-16
 sinthia,sindy,0.90,Nickname,cynthia,cindy,,2026-12-10
 benjamen,ben,0.90,Nickname,benjamin,ben,,2026-12-10
 benjamen,beny,0.85,Nickname,benjamin,benny,,2026-12-10
@@ -273,6 +294,9 @@ aleksander,sander,0.80,Nickname,alexander,xander,,2026-12-10
 aleksander,alejandro,0.85,Cultural,alexander,alejandro,,2026-12-10
 aleksander,alesandro,0.85,Cultural,alexander,alessandro,,2026-12-10
 aleksander,aleksandre,0.95,Cultural,alexander,alexandre,,2026-12-10
+aleksander,leks,0.75,Nickname,alexander,lex,,2026-12-16
+aleksander,aleksandro,0.88,Cultural,alexander,alexandro,,2026-12-16
+aleksander,aleksandru,0.90,Cultural,alexander,alexandru,,2026-12-16
 kristine,kris,0.80,Nickname,christine,chris,,2026-12-10
 laurense,lary,0.85,Nickname,lawrence,larry,,2026-12-10
 laurense,lorenso,0.85,Cultural,lawrence,lorenzo,,2026-12-10
@@ -303,6 +327,8 @@ kristen,kirsten,0.85,Cultural,kristen,kirsten,,2026-12-10
 madisen,mady,0.75,Nickname,madison,maddie,bucket includes Mahdi (about a quarter in NC),2026-12-10
 teresa,theresa,1.00,Spelling,teresa,theresa,,2026-12-10
 teresa,tes,0.75,Nickname,teresa,tess,,2026-12-10
+teresa,therese,0.95,Spelling,teresa,therese,,2026-12-16
+teresa,terese,0.90,Spelling,teresa,terese,,2026-12-16
 fransus,frank,0.85,Nickname,francis,frank,,2026-12-10
 fransus,fransisko,0.85,Cultural,francis,francisco,,2026-12-10
 fransus,frankus,0.85,Cultural,francis,francois,,2026-12-10
@@ -326,6 +352,7 @@ henry,enriko,0.85,Cultural,henry,enrico,,2026-12-10
 henry,henrek,0.85,Cultural,henry,henrik,,2026-12-10
 nately,natalia,0.85,Cultural,natalie,natalia,,2026-12-10
 nately,natasha,0.75,Nickname,natalie,natasha,,2026-12-10
+nately,nathely,0.98,Spelling,natalie,nathalie,,2026-12-16
 angel,angelo,0.85,Cultural,angel,angelo,,2026-12-10
 isabel,isabela,0.90,Cultural,isabel,isabella,,2026-12-10
 isabel,isi,0.80,Nickname,isabel,izzy,,2026-12-10
@@ -339,6 +366,7 @@ grase,grasy,0.90,Nickname,grace,gracie,,2026-12-10
 grase,grasiela,0.80,Cultural,grace,graciela,,2026-12-10
 evelen,evy,0.85,Nickname,evelyn,evie,,2026-12-10
 smith,shmet,0.80,Cultural,smith,schmidt,,2026-12-10
+smith,smithe,0.95,Spelling,smith,smythe,,2026-12-16
 thompsen,thomsen,0.97,Spelling,thompson,thomson,,2026-12-10
 nelsen,nielsen,0.75,Cultural,nelson,nielsen,,2026-12-10
 miler,mueler,0.75,Cultural,miller,mueller,,2026-12-10
@@ -358,17 +386,24 @@ nathaniel,nathanel,1.00,Spelling,nathaniel,nathanael,,2026-12-10
 samantha,samy,0.90,Nickname,samantha,sammy,,2026-12-10
 lin,line,0.97,Spelling,lynn,lynne,,2026-12-10
 alen,al,0.85,Nickname,allen,al,,2026-12-10
+alen,alain,0.85,Cultural,allen,alain,bucket includes the surname Allain,2026-12-16
+alen,aliene,0.85,Spelling,allen,alleyne,,2026-12-16
 albert,al,0.85,Nickname,albert,al,,2026-12-10
 albert,bert,0.85,Nickname,albert,bert,,2026-12-10
 albert,alberto,0.90,Cultural,albert,alberto,,2026-12-10
 alfred,al,0.85,Nickname,alfred,al,,2026-12-10
 mishel,shely,0.75,Nickname,michelle,shelly,,2026-12-10
+mishel,meshel,0.98,Spelling,michelle,mechelle,,2026-12-16
+mishel,mashel,0.95,Spelling,michelle,machelle,,2026-12-16
+mishel,machel,0.80,Spelling,michelle,machell,also contains misspellings of Michael and McKeel,2026-12-16
+mishel,mechel,0.85,Spelling,michelle,mechell,,2026-12-16
 skot,skoty,0.90,Nickname,scott,scotty,,2026-12-10
 jean,jeane,1.00,Spelling,jean,jeanne,,2026-12-10
 jean,jeany,0.85,Nickname,jean,jeannie,,2026-12-10
 reny,rene,0.95,Spelling,renee,rene,,2026-12-10
 reny,renai,0.95,Spelling,renee,renae,,2026-12-10
 reny,renea,0.95,Spelling,renee,renea,,2026-12-10
+reny,renaie,0.90,Spelling,renee,renaye,,2026-12-16
 eugene,jene,0.85,Nickname,eugene,gene,,2026-12-10
 eugene,eugenio,0.95,Cultural,eugene,eugenio,,2026-12-10
 jonathen,jonaten,0.95,Spelling,jonathan,jonatan,,2026-12-10
@@ -400,6 +435,8 @@ shery,chery,0.80,Spelling,sherry,cheri,bucket includes Cherry,2026-12-10
 megen,meg,0.85,Nickname,megan,meg,,2026-12-10
 megen,meghen,1.00,Spelling,megan,meghan,,2026-12-10
 megen,meagen,0.97,Spelling,megan,meagan,,2026-12-10
+megen,meaghen,1.00,Spelling,megan,meaghan,,2026-12-16
+megen,maigen,1.00,Spelling,megan,maegan,,2026-12-16
 arther,art,0.92,Nickname,arthur,art,,2026-12-10
 arther,arty,0.90,Nickname,arthur,artie,,2026-12-10
 arther,arturo,0.85,Cultural,arthur,arturo,,2026-12-10
@@ -414,6 +451,7 @@ virginia,giny,0.85,Nickname,virginia,ginny,,2026-12-10
 virginia,birginia,0.90,Spelling,virginia,birginia,Hispanic B/V spelling,2026-12-16
 jaksen,jaks,0.80,Nickname,jackson,jax,bucket includes Jacks,2026-12-10
 roger,rogelio,0.80,Cultural,roger,rogelio,,2026-12-10
+roger,rodger,1.00,Spelling,roger,rodger,,2026-12-16
 monek,monika,0.90,Spelling,monique,monica,,2026-12-10
 mitchel,mitch,0.95,Nickname,mitchell,mitch,,2026-12-10
 kurtus,kurt,0.80,Nickname,curtis,kurt,,2026-12-10
@@ -438,6 +476,7 @@ vinsent,vinsenso,0.85,Cultural,vincent,vincenzo,,2026-12-10
 leonard,len,0.85,Nickname,leonard,len,,2026-12-10
 leonard,leny,0.80,Nickname,leonard,lenny,bucket includes Lenee,2026-12-10
 leonard,leonardo,0.90,Cultural,leonard,leonardo,,2026-12-10
+leonard,lenard,1.00,Spelling,leonard,lenard,,2026-12-16
 maurise,maurisio,0.85,Cultural,maurice,mauricio,,2026-12-10
 eduen,ed,0.80,Nickname,edwin,ed,,2026-12-10
 aprel,abrel,0.92,Cultural,april,abril,,2026-12-10
@@ -486,6 +525,7 @@ atkins,adkins,0.95,Spelling,atkins,adkins,,2026-12-10
 vaughn,vaughen,1.00,Spelling,vaughn,vaughan,,2026-12-10
 pierse,pearse,0.97,Spelling,pierce,pearce,,2026-12-10
 kandase,kandise,1.00,Spelling,candace,candice,,2026-12-10
+kandase,kandus,0.98,Spelling,candace,candis,,2026-12-16
 jaiden,jaden,1.00,Spelling,jayden,jaden,,2026-12-10
 pieten,paiten,0.98,Spelling,peyton,payton,,2026-12-10
 jalen,jailen,1.00,Spelling,jalen,jaylen,,2026-12-10
@@ -502,7 +542,12 @@ reves,reaves,1.00,Spelling,reeves,reaves,,2026-12-10
 wagner,wagoner,0.85,Spelling,wagner,wagoner,,2026-12-10
 ferel,farel,0.98,Spelling,ferrell,farrell,,2026-12-10
 duaine,deuaine,0.90,Spelling,dwayne,dewayne,,2026-12-10
+duaine,duane,0.98,Spelling,dwayne,duane,,2026-12-16
+duaine,duain,0.98,Spelling,dwayne,dwain,,2026-12-16
 briana,breana,1.00,Spelling,brianna,breanna,,2026-12-10
+briana,briona,0.97,Spelling,brianna,brionna,,2026-12-16
+briana,breona,0.97,Spelling,brianna,breonna,,2026-12-16
+briana,brieana,0.98,Spelling,brianna,brieanna,,2026-12-16
 grer,grier,0.90,Spelling,greer,grier,,2026-12-10
 sharpe,sharp,1.00,Spelling,sharpe,sharp,,2026-12-10
 abi,aby,1.00,Spelling,abby,abbey,,2026-12-16
@@ -510,27 +555,33 @@ louery,loury,0.95,Spelling,lowery,lowry,,2026-12-10
 ivy,ivi,1.00,Spelling,ivey,ivy,,2026-12-10
 madeline,madelen,1.00,Spelling,madeline,madelyn,,2026-12-10
 madeline,madeliene,1.00,Spelling,madeline,madeleine,,2026-12-10
+madeline,madalen,1.00,Spelling,madeline,madalyn,,2026-12-16
 childers,childres,0.85,Spelling,childers,childress,,2026-12-10
 edmund,edmond,1.00,Spelling,edmund,edmond,,2026-12-10
 janine,jeanine,0.95,Spelling,janine,jeanine,,2026-12-10
+janine,janene,0.98,Spelling,janine,janeen,,2026-12-16
 chelsea,chelsy,1.00,Spelling,chelsea,chelsey,,2026-12-10
 sesilia,seselia,1.00,Spelling,cecilia,cecelia,,2026-12-10
 mosly,mosely,0.85,Spelling,mosley,moseley,,2026-12-10
 honieket,hunieket,0.98,Spelling,honeycutt,huneycutt,,2026-12-10
 lamont,lamonte,1.00,Spelling,lamont,lamonte,,2026-12-10
+lamont,lemont,0.95,Spelling,lamont,lemont,,2026-12-16
 eruen,iruen,1.00,Spelling,erwin,irwin,,2026-12-10
 braiden,braden,1.00,Spelling,brayden,braden,,2026-12-10
 laverne,lavern,1.00,Spelling,laverne,lavern,,2026-12-10
+laverne,levern,0.97,Spelling,laverne,levern,,2026-12-16
 karlisle,karlile,0.95,Spelling,carlisle,carlyle,,2026-12-10
 horne,horn,0.98,Spelling,horne,horn,,2026-12-10
 janel,jenel,0.98,Spelling,janelle,jenelle,,2026-12-10
 huser,hauser,0.90,Spelling,houser,hauser,,2026-12-10
 tamika,tameka,1.00,Spelling,tamika,tameka,,2026-12-10
+tamika,tomeka,0.90,Spelling,tamika,tomeka,,2026-12-16
 dodsen,dotsen,0.90,Spelling,dodson,dotson,,2026-12-10
 mais,maies,1.00,Spelling,mays,mayes,,2026-12-10
 jamisen,jamesen,0.98,Spelling,jamison,jameson,,2026-12-10
 lakisha,lakiesha,1.00,Spelling,lakisha,lakeisha,,2026-12-10
 lakisha,lakesha,1.00,Spelling,lakisha,lakesha,,2026-12-10
+lakisha,lakeshia,0.98,Spelling,lakisha,lakeshia,,2026-12-16
 talbert,tolbert,0.90,Spelling,talbert,tolbert,,2026-12-10
 sned,snead,0.95,Spelling,sneed,snead,,2026-12-10
 kurtny,kortny,1.00,Spelling,courtney,cortney,,2026-12-10
@@ -539,6 +590,7 @@ koates,koats,0.95,Spelling,coates,coats,,2026-12-10
 abernathy,abernethy,0.98,Spelling,abernathy,abernethy,,2026-12-10
 selena,selina,1.00,Spelling,selena,selina,,2026-12-10
 dugherty,daugherty,0.97,Spelling,dougherty,daugherty,,2026-12-10
+dugherty,doerty,0.95,Spelling,dougherty,doherty,,2026-12-16
 tabitha,tabatha,1.00,Spelling,tabitha,tabatha,,2026-12-10
 ruben,reuben,0.98,Spelling,ruben,reuben,,2026-12-10
 lenora,lenore,0.85,Spelling,lenora,lenore,,2026-12-10
@@ -560,6 +612,8 @@ haies,hais,0.95,Spelling,hayes,hays,,2026-12-10
 kiees,kies,0.90,Spelling,keyes,keys,,2026-12-10
 letisia,letitia,0.98,Spelling,leticia,letitia,,2026-12-10
 chieene,chieane,1.00,Spelling,cheyenne,cheyanne,,2026-12-10
+chieene,shien,0.90,Spelling,cheyenne,shyann,,2026-12-16
+chieene,shiane,0.97,Spelling,cheyenne,shyanne,,2026-12-16
 arlene,earlene,0.85,Spelling,arlene,earlene,,2026-12-10
 roue,roe,0.85,Spelling,rowe,roe,,2026-12-10
 makleod,makled,0.90,Spelling,mcleod,mccloud,,2026-12-10
@@ -589,3 +643,130 @@ violeta,bioleta,0.90,Spelling,violeta,bioleta,Hispanic B/V spelling,2026-12-16
 vergara,bergara,0.90,Spelling,vergara,bergara,Hispanic B/V spelling,2026-12-16
 valejo,balejo,0.90,Spelling,vallejo,ballejo,Hispanic B/V spelling,2026-12-16
 visente,bisente,0.90,Spelling,vicente,bicente,Hispanic B/V spelling,2026-12-16
+michaila,mikaila,0.98,Spelling,michaela,mikayla,,2026-12-16
+michaila,mikala,0.98,Spelling,michaela,mikala,,2026-12-16
+kuenten,kuinten,0.95,Spelling,quentin,quinton,bucket is mostly Quinton with some Quintin,2026-12-16
+ivet,evet,0.98,Spelling,yvette,evette,,2026-12-16
+chanel,shanel,0.95,Spelling,chanel,shanell,,2026-12-16
+ielene,ailene,0.97,Spelling,eileen,aileen,,2026-12-16
+ielene,ilene,0.95,Spelling,eileen,ilene,,2026-12-16
+kaden,kaiden,1.00,Spelling,caden,kayden,,2026-12-16
+antoinet,antionet,1.00,Spelling,antoinette,antionette,,2026-12-16
+alaina,elaina,0.90,Spelling,alaina,elaina,,2026-12-16
+cherise,charise,0.97,Spelling,cherise,charisse,,2026-12-16
+briane,breane,0.95,Spelling,brianne,breanne,,2026-12-16
+briane,brean,0.95,Spelling,brianne,breann,,2026-12-16
+lisa,lesa,0.98,Spelling,lisa,lesa,,2026-12-16
+tamara,tamera,1.00,Spelling,tamara,tamera,,2026-12-16
+tamara,tamra,0.92,Spelling,tamara,tamra,,2026-12-16
+graisen,griesen,1.00,Spelling,grayson,greyson,,2026-12-16
+ansly,ainsly,0.90,Spelling,ansley,ainsley,,2026-12-16
+lashen,leshen,1.00,Spelling,lashawn,leshawn,,2026-12-16
+kiana,kieana,0.98,Spelling,kiana,keyana,,2026-12-16
+treven,traven,0.97,Spelling,trevon,travon,,2026-12-16
+dominek,domonek,1.00,Spelling,dominique,domonique,,2026-12-16
+dominek,domink,0.97,Spelling,dominique,dominque,,2026-12-16
+donoven,donaven,1.00,Spelling,donovan,donavan,,2026-12-16
+felisia,felesia,1.00,Spelling,felicia,felecia,,2026-12-16
+deangelo,dangelo,0.90,Spelling,deangelo,dangelo,also an Italian surname,2026-12-16
+esther,ester,1.00,Spelling,esther,ester,,2026-12-16
+aisha,iesha,0.95,Spelling,aisha,iesha,,2026-12-16
+aisha,aiesha,0.98,Spelling,aisha,ayesha,,2026-12-16
+lavet,levet,0.90,Spelling,lavette,levette,bucket includes Levitt,2026-12-16
+antuen,antwen,1.00,Spelling,antwan,antwon,,2026-12-16
+antuen,antwone,0.95,Spelling,antwan,antwone,,2026-12-16
+antuen,antuane,0.97,Spelling,antwan,antwane,,2026-12-16
+leana,liana,1.00,Spelling,leanna,liana,,2026-12-16
+latrise,latrese,1.00,Spelling,latrice,latrese,,2026-12-16
+shanta,shonta,0.95,Spelling,shanta,shonta,,2026-12-16
+shanta,shaunta,0.95,Spelling,shanta,shawnta,,2026-12-16
+shaven,shavone,0.98,Spelling,shavon,shavonne,,2026-12-16
+joselen,joslen,0.95,Spelling,jocelyn,joslyn,bucket includes the surname Joslin,2026-12-16
+kiesha,kisha,0.98,Spelling,keisha,kisha,,2026-12-16
+kiesha,kesha,0.97,Spelling,keisha,kesha,,2026-12-16
+kiesha,keshia,0.97,Spelling,keisha,keshia,,2026-12-16
+rosalen,roslen,0.97,Spelling,rosalyn,roslyn,,2026-12-16
+shanika,shaneka,0.97,Spelling,shaniqua,shaneka,,2026-12-16
+latasha,latisha,0.93,Spelling,latasha,latisha,,2026-12-16
+latasha,latosha,0.85,Spelling,latasha,latosha,,2026-12-16
+latasha,latesha,0.93,Spelling,latasha,latesha,,2026-12-16
+shafer,shaifer,0.95,Spelling,shaffer,schaefer,,2026-12-16
+iarborugh,iarbrugh,0.98,Spelling,yarborough,yarbrough,,2026-12-16
+rodes,roades,1.00,Spelling,rhodes,rhoades,,2026-12-16
+kokren,kokrane,0.98,Spelling,cochran,cochrane,,2026-12-16
+nely,nealy,0.90,Spelling,neely,nealy,Neely bucket is also Nellie,2026-12-16
+leak,leake,0.97,Spelling,leak,leake,,2026-12-16
+edmondsen,edmundsen,0.98,Spelling,edmondson,edmundson,,2026-12-16
+holkomb,holkombe,0.98,Spelling,holcomb,holcombe,,2026-12-16
+petersen,pedersen,0.97,Spelling,peterson,pedersen,,2026-12-16
+shuarts,suarts,0.90,Spelling,schwartz,swartz,,2026-12-16
+dese,des,0.90,Spelling,deese,dees,,2026-12-16
+jefries,jeferies,0.98,Spelling,jeffries,jefferies,,2026-12-16
+jefries,jefreus,0.97,Spelling,jeffries,jeffreys,,2026-12-16
+meade,mead,0.97,Spelling,meade,mead,,2026-12-16
+kalouai,kalauai,0.98,Spelling,calloway,callaway,,2026-12-16
+siegler,sigler,0.95,Spelling,ziegler,ziglar,bucket includes Sigler,2026-12-16
+granger,grainger,0.98,Spelling,granger,grainger,,2026-12-16
+kroue,krou,0.95,Spelling,crowe,crow,,2026-12-16
+osborne,osborn,1.00,Spelling,osborne,osborn,,2026-12-16
+keshen,kieshen,0.98,Spelling,keshawn,keyshawn,,2026-12-16
+keshen,kashen,0.90,Spelling,keshawn,kashawn,bucket includes the surname Cashin,2026-12-16
+didre,didra,0.99,Spelling,deidre,deidra,,2026-12-16
+luan,luane,1.00,Spelling,luann,luanne,,2026-12-16
+latonia,latania,0.98,Spelling,latonya,latanya,,2026-12-16
+devonte,devante,1.00,Spelling,devonte,devante,,2026-12-16
+miranda,maranda,0.97,Spelling,miranda,maranda,,2026-12-16
+donte,dontai,1.00,Spelling,donte,dontae,,2026-12-16
+reagen,raigen,1.00,Spelling,reagan,raegan,,2026-12-16
+shante,shantai,1.00,Spelling,shante,shantae,,2026-12-16
+shante,shaunte,0.96,Spelling,shante,shaunte,,2026-12-16
+olivia,alivia,0.95,Spelling,olivia,alivia,,2026-12-16
+lionel,leonel,0.85,Spelling,lionel,leonel,,2026-12-16
+blaine,blane,1.00,Spelling,blaine,blane,,2026-12-16
+lashai,leshai,0.97,Spelling,lashay,leshay,,2026-12-16
+denise,deniese,0.98,Spelling,denise,deniece,,2026-12-16
+denise,denese,0.98,Spelling,denise,denese,,2026-12-16
+shameka,shamika,1.00,Spelling,shameka,shamika,,2026-12-16
+rashen,roshen,0.88,Spelling,rashawn,roshawn,bucket includes Roshan (also an Indian name),2026-12-16
+desery,desirai,0.98,Spelling,desiree,desirae,,2026-12-16
+linet,lenet,0.95,Spelling,lynette,lenette,,2026-12-16
+charlene,sharlene,0.97,Spelling,charlene,sharlene,,2026-12-16
+madoks,matoks,0.90,Spelling,maddox,mattox,,2026-12-16
+teal,tel,0.85,Spelling,teal,teel,,2026-12-16
+sealy,sely,0.96,Spelling,sealey,seeley,,2026-12-16
+lankford,langford,0.95,Spelling,lankford,langford,,2026-12-16
+lang,lange,0.95,Spelling,lang,lange,,2026-12-16
+rodrigues,rodrikes,0.99,Spelling,rodriguez,rodriquez,,2026-12-16
+beal,beale,0.98,Spelling,beal,beale,,2026-12-16
+makintire,makentire,0.95,Spelling,mcintyre,mcentire,,2026-12-16
+burke,burk,0.95,Spelling,burke,burk,bucket includes Bourque,2026-12-16
+neusome,neusem,0.98,Spelling,newsome,newsom,,2026-12-16
+rese,res,0.85,Spelling,reese,rees,,2026-12-16
+demetrius,demetrus,0.95,Spelling,demetrius,demetris,,2026-12-16
+irma,erma,0.95,Spelling,irma,erma,,2026-12-16
+lashonda,lashanda,0.98,Spelling,lashonda,lashanda,,2026-12-16
+lashonda,lashaunda,0.98,Spelling,lashonda,lashaunda,,2026-12-16
+wendel,windel,0.85,Spelling,wendell,windell,,2026-12-16
+roderek,rodrek,0.99,Spelling,roderick,rodrick,,2026-12-16
+alisha,alesha,0.98,Spelling,alisha,alesha,,2026-12-16
+sharise,sherise,1.00,Spelling,sharice,sherice,,2026-12-16
+sharise,sharese,1.00,Spelling,sharice,sharese,,2026-12-16
+aleksandra,aleksandrea,0.90,Spelling,alexandra,alexandrea,,2026-12-16
+blair,blaire,0.98,Spelling,blair,blaire,,2026-12-16
+shanise,shaniese,1.00,Spelling,shanice,shaniece,,2026-12-16
+blaise,blase,0.92,Spelling,blaise,blaze,,2026-12-16
+dimitry,dmitry,0.99,Spelling,dimitri,dmitri,,2026-12-16
+linwed,lenwed,0.90,Spelling,linwood,lenwood,,2026-12-16
+tremaine,tramaine,0.98,Spelling,tremayne,tramaine,,2026-12-16
+tanisha,tanesha,0.99,Spelling,tanisha,tanesha,,2026-12-16
+talia,thalia,0.92,Spelling,talia,thalia,,2026-12-16
+aleksandria,aleksandrea,1.00,Spelling,alexandria,alexandrea,,2026-12-16
+latisha,latesha,0.99,Spelling,latisha,latesha,,2026-12-16
+markus,markese,0.95,Spelling,marcus,marquese,,2026-12-16
+markus,markise,0.95,Spelling,marcus,marquise,,2026-12-16
+brien,braien,0.95,Spelling,brian,brayan,,2026-12-16
+brien,brain,0.90,Spelling,brian,brain,probably typos,2026-12-16
+rian,riane,0.85,Spelling,ryan,ryanne,,2026-12-16
+rian,rion,0.95,Spelling,ryan,ryon,,2026-12-16
+gioveny,jeoveny,1.00,Spelling,giovanni,geovanny,,2026-12-16
+maria,mariea,0.97,Spelling,maria,mariea,,2026-12-16
