@@ -49,7 +49,7 @@ FROM (
 ) n
 JOIN NameWord w ON w.Word = n.Word;
 
--- 5. The only name group with a word from the example (maria), from Data/namegroups.csv.
+-- 5. Sample name group rows for maria, from Data/namegroups.csv.
 INSERT INTO SimplifiedNameGroup (MainSimplified, MemberSimplified, Similarity, Reason, Reviewed) VALUES
     (N'mary', N'maria',  0.85, 'Cultural', '2026-12-10'),
     (N'mary', N'moly',   0.70, 'Nickname', '2026-12-10'),
