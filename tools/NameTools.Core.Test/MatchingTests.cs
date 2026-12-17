@@ -91,7 +91,7 @@ namespace SoftWx.Match {
             try {
                 var adjustments = new MatchAdjustments { [MatchMethod.Bigram] = 0.7 };
                 adjustments.Save(path);
-                Assert.AreEqual("method,penalty", File.ReadLines(path).First().TrimStart('\uFEFF'));
+                Assert.AreEqual("method,penalty", File.ReadLines(path).First());
                 var loaded = MatchAdjustments.Load(path);
                 Assert.AreEqual(0.7, loaded[MatchMethod.Bigram]);
                 Assert.AreEqual(0.15, loaded[MatchMethod.Damerau]);

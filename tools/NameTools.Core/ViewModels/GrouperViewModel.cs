@@ -1038,7 +1038,7 @@ namespace SoftWx.Match {
 
         // The similarity between two members of the same group: the product of their similarities to the
         // main key. The listed member comes first, then the name to group's member, such as
-        // "bil ↔ wilaim = 0.855  (0.90 × 0.95)".
+        // "bil ↔ wilaim = 0.931  (0.95 × 0.98)".
         private static ListLine SharedGroupLine(GroupingRow from, GroupingRow to) {
             static string Format(decimal value) => value.ToString("0.00##", CultureInfo.InvariantCulture);
             return new ListLine($"  {to.Simplified} ↔ {from.Simplified} = {Format(to.Similarity * from.Similarity)}"

@@ -121,7 +121,7 @@ groupings path opens another groupings file, like **File > Open Groupings**.
   Nickname, Cultural, Abbreviation), then similarity, then the group's population.
 - If the Name to Group key is a member of one of those groups, each other member shows, in blue
   italics, the similarity the two have through the main key: for example
-  `bil ↔ wilaim = 0.855  (0.90 × 0.95)`.
+  `bil ↔ wilaim = 0.931  (0.95 × 0.98)`.
 - The edit area on the right follows the two names. If their keys are already grouped, it edits
   that row (**Save** and **Delete**). Otherwise it adds a new row (**Add**). Choosing a reason when
   adding fills in its default similarity: Spelling 0.95, Nickname 0.90, Cultural 0.85, Abbreviation
@@ -194,7 +194,8 @@ groupings path opens another groupings file, like **File > Open Groupings**.
   the review date as `yyyy-MM-dd` (such as `2026-12-10`), or empty if not reviewed; files without
   the column are read as unreviewed, and the column is added on the next save. Files whose `similarity` column has its old name, `strength`,
   are read too, and the next save renames it. Other columns (such
-  as the old `bucket_people` and `bucket_words`) are ignored and left out when saving.
+  as the old `bucket_people` and `bucket_words`) are ignored and left out when saving. In Excel, open
+  the file with **Data > From Text/CSV** and choose UTF-8, or accented letters may be garbled.
 - A file with invalid rows is not opened. A dialog lists each problem with the row's line number and
   raw text, and the previously open file stays open.
 - **Word counts**: by default `../Data/NCnamewordcounts.csv`. **File > Open Word Counts** chooses
@@ -269,7 +270,7 @@ don't belong together (`an`: Ann, Anh, Ahn). So a key of 1, 2 or 3 letters adds 
   and `ed`) gets 0.80 − (0.05 + 0.10 + 0.10) = 0.55.
 
 - Click a word to see every method's raw similarity, penalty and similarity (such as `0.9000 − 0.15 = 0.7500`) and how it was reached: both simplified keys,
-  the group link (such as `wilaim ↔ bil = 0.855 (0.95 × 0.90), both in wiliam`), the edit count, the
+  the group link (such as `wilaim ↔ bil = 0.931 (0.98 × 0.95), both in wiliam`), the edit count, the
   shared bigrams (for sorted bigrams, `^` marks the first letter), the Jaro-Winkler matches, transpositions and prefix boost, the Editex cost, and both words' Amphone and Double Metaphone codes. The bold method is the one
   that gave the similarity. An unchecked method is still shown here, dimmed and marked *(not in list)*,
   so you can see what it would have given. The detail stays while the typed word is unchanged, even if new penalties

@@ -11,7 +11,7 @@ namespace SoftWx.Match {
     /// <summary>How a name group links two simplified keys.</summary>
     /// <param name="Similarity">The link's similarity.</param>
     /// <param name="Description">How the similarity was worked out, such as
-    /// <c>wiliam → bil (Nickname 0.90)</c> or <c>bil ↔ wilaim = 0.855 (0.90 × 0.95), both in wiliam</c>.</param>
+    /// <c>wiliam → bil (Nickname 0.95)</c> or <c>bil ↔ wilaim = 0.931 (0.95 × 0.98), both in wiliam</c>.</param>
     public sealed record GroupLink(double Similarity, string Description);
 
     /// <summary>Gives the similarity of simplified keys linked by name groups, from a groupings file's rows.</summary>
