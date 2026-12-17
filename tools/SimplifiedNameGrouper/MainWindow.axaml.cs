@@ -78,9 +78,10 @@ namespace SoftWx.Match {
 
         private void OnExitClick(object? sender, RoutedEventArgs e) => Close();
 
-        // The similarity box's arrows, Up/Down keys and mouse wheel step the similarity by 0.05.
-        private void StepSimilarity(bool up) {
-            if (DataContext is GrouperViewModel vm) vm.StepSimilarity(up);
+        // The similarity box's arrows and Up/Down keys step the similarity to the next multiple of 0.05, and
+        // the mouse wheel by 0.01.
+        private void StepSimilarity(bool up, decimal step = GrouperViewModel.SimilarityStep) {
+            if (DataContext is GrouperViewModel vm) vm.StepSimilarity(up, step);
             SimilarityBox.CaretIndex = SimilarityBox.Text?.Length ?? 0;
         }
 
@@ -100,7 +101,7 @@ namespace SoftWx.Match {
 
         private void OnSimilarityWheel(object? sender, PointerWheelEventArgs e) {
             if (e.Delta.Y == 0) return;
-            StepSimilarity(e.Delta.Y > 0);
+            StepSimilarity(e.Delta.Y > 0, GrouperViewModel.SimilarityFineStep);
             e.Handled = true;
         }
 

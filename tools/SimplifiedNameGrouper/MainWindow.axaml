@@ -221,18 +221,18 @@
             <TextBlock Grid.Row="1" Text="Reason" Margin="0,0,0,3" />
             <ComboBox x:Name="ReasonBox" Grid.Row="2" HorizontalAlignment="Stretch" ItemsSource="{Binding Reasons}" SelectedItem="{Binding Reason}" />
             <TextBlock Grid.Row="3" Text="Similarity" Margin="0,10,0,3" />
-            <!-- The similarity with up/down arrows stacked just to its right; each click (held, it repeats), the
-                 Up/Down keys or the mouse wheel over the box change it by 0.05. The box is still typed in freely, and
-                 the arrows never take focus from it. -->
+            <!-- The similarity with up/down arrows stacked just to its right; each click (held, it repeats)
+                 or Up/Down key moves it to the next multiple of 0.05, and the mouse wheel changes it by 0.01. The box
+                 is still typed in freely, and the arrows never take focus from it. -->
             <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Left" PointerWheelChanged="OnSimilarityWheel">
               <TextBox x:Name="SimilarityBox" Width="80" Text="{Binding SimilarityText}"
-                       ToolTip.Tip="Above 0 and up to 1, at most two decimals. The arrows (or Up/Down keys) change it by 0.05."
+                       ToolTip.Tip="Above 0 and up to 1, at most two decimals. The arrows (or Up/Down keys) go to the next multiple of 0.05; the mouse wheel changes it by 0.01."
                        AutomationProperties.Name="Similarity" />
               <Grid RowDefinitions="*,*" Width="20" Margin="2,0,0,0">
-                <RepeatButton x:Name="SimilarityUpButton" Classes="spin" Click="OnSimilarityUp" ToolTip.Tip="Raise by 0.05" AutomationProperties.Name="Raise similarity">
+                <RepeatButton x:Name="SimilarityUpButton" Classes="spin" Click="OnSimilarityUp" ToolTip.Tip="Raise to the next multiple of 0.05" AutomationProperties.Name="Raise similarity">
                   <Path Data="M0,5 L4,1 L8,5" />
                 </RepeatButton>
-                <RepeatButton x:Name="SimilarityDownButton" Grid.Row="1" Classes="spin" Click="OnSimilarityDown" ToolTip.Tip="Lower by 0.05" AutomationProperties.Name="Lower similarity">
+                <RepeatButton x:Name="SimilarityDownButton" Grid.Row="1" Classes="spin" Click="OnSimilarityDown" ToolTip.Tip="Lower to the next multiple of 0.05" AutomationProperties.Name="Lower similarity">
                   <Path Data="M0,1 L4,5 L8,1" />
                 </RepeatButton>
               </Grid>

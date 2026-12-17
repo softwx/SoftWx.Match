@@ -144,7 +144,7 @@ namespace SoftWx.Match {
         }
 
         [TestMethod]
-        public async Task TheSimilarityArrowsStepByPointZeroFiveWithinRange() {
+        public async Task TheSimilarityArrowsStepToMultiplesOfPointZeroFiveWithinRange() {
             var vm = await CreateAsync();
             vm.Reason = GroupingReason.Nickname;
             Assert.AreEqual("0.90", vm.SimilarityText);
@@ -153,9 +153,14 @@ namespace SoftWx.Match {
             vm.StepSimilarity(up: true);
             vm.StepSimilarity(up: true);
             Assert.AreEqual("1.00", vm.SimilarityText, "stops at 1.00");
-            vm.SimilarityText = "0.87";
+            vm.SimilarityText = "0.92";
+            vm.StepSimilarity(up: true);
+            Assert.AreEqual("0.95", vm.SimilarityText, "up to the next multiple");
+            vm.SimilarityText = "0.92";
             vm.StepSimilarity(up: false);
-            Assert.AreEqual("0.82", vm.SimilarityText, "steps from the typed value");
+            Assert.AreEqual("0.90", vm.SimilarityText, "down to the next multiple");
+            vm.StepSimilarity(up: false);
+            Assert.AreEqual("0.85", vm.SimilarityText);
             vm.SimilarityText = "0.08";
             vm.StepSimilarity(up: false);
             Assert.AreEqual("0.05", vm.SimilarityText, "stops at 0.05");
@@ -166,10 +171,31 @@ namespace SoftWx.Match {
             Assert.AreEqual("0.03", vm.SimilarityText, "a similarity below 0.05 is left alone going down");
             vm.SimilarityText = "0.876";
             vm.StepSimilarity(up: true);
-            Assert.AreEqual("0.93", vm.SimilarityText, "rounded to two decimals first");
+            Assert.AreEqual("0.90", vm.SimilarityText, "up from a number with more than two decimals");
+            vm.SimilarityText = "0.899";
+            vm.StepSimilarity(up: true);
+            Assert.AreEqual("0.95", vm.SimilarityText, "rounded to two decimals first");
             vm.SimilarityText = "abc";
             vm.StepSimilarity(up: false);
             Assert.AreEqual("0.85", vm.SimilarityText, "invalid text steps from the reason's default");
+        }
+
+        [TestMethod]
+        public async Task TheMouseWheelStepsTheSimilarityByPointZeroOneWithinRange() {
+            var vm = await CreateAsync();
+            vm.SimilarityText = "0.92";
+            vm.StepSimilarity(up: true, GrouperViewModel.SimilarityFineStep);
+            Assert.AreEqual("0.93", vm.SimilarityText);
+            vm.StepSimilarity(up: false, GrouperViewModel.SimilarityFineStep);
+            vm.StepSimilarity(up: false, GrouperViewModel.SimilarityFineStep);
+            Assert.AreEqual("0.91", vm.SimilarityText);
+            vm.SimilarityText = "1.00";
+            vm.StepSimilarity(up: true, GrouperViewModel.SimilarityFineStep);
+            Assert.AreEqual("1.00", vm.SimilarityText, "stops at 1.00");
+            vm.SimilarityText = "0.02";
+            vm.StepSimilarity(up: false, GrouperViewModel.SimilarityFineStep);
+            vm.StepSimilarity(up: false, GrouperViewModel.SimilarityFineStep);
+            Assert.AreEqual("0.01", vm.SimilarityText, "stops at 0.01");
         }
 
         [TestMethod]
