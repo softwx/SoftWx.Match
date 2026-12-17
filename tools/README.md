@@ -128,7 +128,7 @@ groupings path opens another groupings file, like **File > Open Groupings**.
   0.85. Editing keeps the saved similarity. Type a similarity, or use the up/down arrows just to its
   right or the Up/Down keys to go to the next multiple of 0.05 (from 0.92, up to 0.95 or down to
   0.90), from 0.05 to 1.00. The arrows hold to repeat; a second press within 0.3 s, as in a double
-  click, is ignored. The mouse wheel over it changes it by 0.01.
+  click, is ignored. The mouse wheel over it changes it by 0.01, from 0.01 to 1.00.
 - **Reviewing**: each mapping records the day a person last reviewed it. Saving or adding a mapping
   in the Grouper counts as reviewing it, and stamps today's date. The edit area shows *Reviewed
   2026-12-10* or *Not reviewed*. When the row is unchanged, its Save button reads **Reviewed** and

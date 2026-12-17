@@ -196,6 +196,10 @@ namespace SoftWx.Match {
             vm.StepSimilarity(up: false, GrouperViewModel.SimilarityFineStep);
             vm.StepSimilarity(up: false, GrouperViewModel.SimilarityFineStep);
             Assert.AreEqual("0.01", vm.SimilarityText, "stops at 0.01");
+            vm.Reason = GroupingReason.Nickname;
+            vm.SimilarityText = "0.004";
+            vm.StepSimilarity(up: false, GrouperViewModel.SimilarityFineStep);
+            Assert.AreEqual("0.89", vm.SimilarityText, "a number that rounds to 0 steps from the reason's default");
         }
 
         [TestMethod]

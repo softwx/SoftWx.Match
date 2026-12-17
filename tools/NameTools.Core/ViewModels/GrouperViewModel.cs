@@ -296,14 +296,16 @@ namespace SoftWx.Match {
 
         /// <summary>Raises or lowers the similarity to the next multiple of <paramref name="step"/>: with 0.05,
         /// 0.92 goes up to 0.95 or down to 0.90. It stops at 1.00 going up, and at <paramref name="step"/> going
-        /// down (a similarity already below that is left alone). A number with more than two decimals is rounded first; text that is not a number above 0
-        /// and up to 1 starts from the reason's default similarity.</summary>
+        /// down (a similarity already below that is left alone). A number with more than two decimals is rounded
+        /// first; text that is not a number, or rounds to one not above 0 and up to 1, starts from the reason's
+        /// default similarity.</summary>
         /// <param name="up"><see langword="true"/> to raise it, <see langword="false"/> to lower it.</param>
         /// <param name="step">The step, such as <see cref="SimilarityStep"/> or <see cref="SimilarityFineStep"/>.</param>
         public void StepSimilarity(bool up, decimal step = SimilarityStep) {
-            decimal current = decimal.TryParse(SimilarityText?.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal typed)
-                && typed > 0m && typed <= 1m ? Math.Round(typed, 2, MidpointRounding.AwayFromZero)
-                : GroupingRow.DefaultSimilarity(Reason);
+            // Text that is not a number parses as 0.
+            _ = decimal.TryParse(SimilarityText?.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal current);
+            current = Math.Round(current, 2, MidpointRounding.AwayFromZero);
+            if (current is <= 0m or > 1m) current = GroupingRow.DefaultSimilarity(Reason);
             decimal next = up ? Math.Min(1m, (Math.Floor(current / step) + 1m) * step)
                 : current > step ? (Math.Ceiling(current / step) - 1m) * step : current;
             SimilarityText = GroupingRow.FormatSimilarity(next);
