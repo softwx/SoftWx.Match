@@ -4,35 +4,28 @@
 // <authors> Steve Hatchett
 
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace SoftWx.Match {
     /// <summary>The Double Metaphone and Amphone codes of every word in a <see cref="WordCounts"/>, worked out
-    /// once so a search only compares numbers.</summary>
-    /// <remarks>Each Double Metaphone code is packed into a <see cref="ulong"/>, 4 bits per character, so two codes are equal
-    /// exactly when their numbers are, and an empty code is 0. That limits codes to
-    /// <see cref="MaxCodeLength"/> characters. Amphone codes use more letters, so they are packed 8 bits per
-    /// character into a <see cref="UInt128"/>, which has the same limit.</remarks>
+    /// once so a search only compares codes.</summary>
     public sealed class PhoneticCodes {
         /// <summary>The Double Metaphone code length used until the user picks another.</summary>
         public const int DefaultCodeLength = 6;
 
-        /// <summary>The longest code length that can be packed, for either algorithm.</summary>
+        /// <summary>The longest code length the apps accept, for either algorithm. Few names have longer codes.</summary>
         public const int MaxCodeLength = 16;
 
-        // Index + 1 is a character's 4-bit value; 0 marks the end of a code.
-        private const string Symbols = "AFHJKLMNPRSTX0";
+        private readonly (string Primary, string Alternate)[] _doubleMetaphone;
+        private readonly string[] _amphone;
 
-        private readonly ulong[] _primary;
-        private readonly ulong[] _alternate;
-        private readonly UInt128[] _amphone;
-
-        private PhoneticCodes(WordCounts counts, int codeLength, int amphoneLength, ulong[] primary, ulong[] alternate, UInt128[] amphone) {
+        private PhoneticCodes(WordCounts counts, int codeLength, int amphoneLength,
+                (string Primary, string Alternate)[] doubleMetaphone, string[] amphone) {
             Counts = counts;
             CodeLength = codeLength;
             AmphoneLength = amphoneLength;
-            _primary = primary;
-            _alternate = alternate;
+            _doubleMetaphone = doubleMetaphone;
             _amphone = amphone;
         }
 
@@ -69,80 +62,82 @@ namespace SoftWx.Match {
             ValidateCodeLength(codeLength);
             ValidateCodeLength(amphoneLength);
             var words = counts.Words;
-            var primary = new ulong[words.Count];
-            var alternate = new ulong[words.Count];
-            var amphone = new UInt128[words.Count];
-            Parallel.For(0, words.Count, () => new char[codeLength * 2], (i, _, buffer) => {
-                (primary[i], alternate[i]) = Encode(words[i].Word, codeLength, buffer);
-                amphone[i] = EncodeAmphone(words[i].Word, amphoneLength);
-                return buffer;
-            }, _ => { });
-            return new PhoneticCodes(counts, codeLength, amphoneLength, primary, alternate, amphone);
+            if (words.Count == 0) return new PhoneticCodes(counts, codeLength, amphoneLength, [], []);
+            (string Primary, string Alternate)[] doubleMetaphone = null!;
+            string[] amphone = null!;
+            Parallel.Invoke(
+                () => doubleMetaphone = EncodeDoubleMetaphone(words, codeLength),
+                () => amphone = EncodeAmphone(words, amphoneLength));
+            return new PhoneticCodes(counts, codeLength, amphoneLength, doubleMetaphone, amphone);
         }
 
-        /// <summary>Gets a word's packed Amphone code.</summary>
-        /// <param name="word">The word.</param>
-        /// <param name="codeLength">The maximum code length, from 1 to <see cref="MaxCodeLength"/>.</param>
-        /// <returns>The packed code, 0 if the word has none.</returns>
+        /// <summary>Returns codes for the same words with a new Double Metaphone code length, reusing the Amphone codes.</summary>
+        /// <param name="codeLength">The maximum Double Metaphone code length, from 1 to <see cref="MaxCodeLength"/>.</param>
+        /// <returns>The codes (this instance if <paramref name="codeLength"/> is unchanged).</returns>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="codeLength"/> is out of range.</exception>
-        public static UInt128 EncodeAmphone(string word, int codeLength) {
+        public PhoneticCodes WithCodeLength(int codeLength) {
             ValidateCodeLength(codeLength);
-            Span<char> code = stackalloc char[codeLength];
-            UInt128 packed = 0;
-            foreach (char c in code[..Amphone.Encode(word, code)]) packed = packed << 8 | c;
-            return packed;
+            if (codeLength == CodeLength) return this;
+            return new PhoneticCodes(Counts, codeLength, AmphoneLength, EncodeDoubleMetaphone(Counts.Words, codeLength), _amphone);
         }
 
-        /// <summary>Gets a word's packed primary and alternate codes.</summary>
-        /// <param name="word">The word.</param>
-        /// <param name="codeLength">The maximum code length, from 1 to <see cref="MaxCodeLength"/>.</param>
-        /// <returns>The packed codes.</returns>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="codeLength"/> is out of range.</exception>
-        public static (ulong Primary, ulong Alternate) Encode(string word, int codeLength) {
-            ValidateCodeLength(codeLength);
-            return Encode(word, codeLength, new char[codeLength * 2]);
+        /// <summary>Returns codes for the same words with a new Amphone code length, reusing the Double Metaphone codes.</summary>
+        /// <param name="amphoneLength">The maximum Amphone code length, from 1 to <see cref="MaxCodeLength"/>.</param>
+        /// <returns>The codes (this instance if <paramref name="amphoneLength"/> is unchanged).</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="amphoneLength"/> is out of range.</exception>
+        public PhoneticCodes WithAmphoneLength(int amphoneLength) {
+            ValidateCodeLength(amphoneLength);
+            if (amphoneLength == AmphoneLength) return this;
+            return new PhoneticCodes(Counts, CodeLength, amphoneLength, _doubleMetaphone, EncodeAmphone(Counts.Words, amphoneLength));
         }
 
-        // Encodes word into the caller's scratch buffer and packs both codes into ulongs.
-        private static (ulong, ulong) Encode(string word, int codeLength, char[] buffer) {
-            Span<char> primary = buffer.AsSpan(0, codeLength), alternate = buffer.AsSpan(codeLength, codeLength);
-            DoubleMetaphone.Encode(word, primary, alternate, out int primaryLength, out int alternateLength);
-            return (Pack(primary[..primaryLength]), Pack(alternate[..alternateLength]));
-        }
-
-        // Packs up to 16 Double Metaphone characters into 4-bit nibbles, MSB-first.
-        private static ulong Pack(ReadOnlySpan<char> code) {
-            ulong packed = 0;
-            for (int i = 0; i < code.Length; i++) {
-                int symbol = Symbols.IndexOf(code[i]) + 1;
-                packed |= (ulong)(symbol == 0 ? 15 : symbol) << (60 - 4 * i);
+        // Encodes every word's Double Metaphone codes into stack buffers and deduplicates equal code strings.
+        private static (string Primary, string Alternate)[] EncodeDoubleMetaphone(IReadOnlyList<NameWord> words, int codeLength) {
+            var codes = new (string, string)[words.Count];
+            var lookup = new HashSet<string>(StringComparer.Ordinal).GetAlternateLookup<ReadOnlySpan<char>>();
+            Span<char> primary = stackalloc char[codeLength];
+            Span<char> alternate = stackalloc char[codeLength];
+            for (int i = 0; i < words.Count; i++) {
+                DoubleMetaphone.Encode(words[i].Word, primary, alternate, out int primaryLength, out int alternateLength);
+                ReadOnlySpan<char> p = primary[..primaryLength], a = alternate[..alternateLength];
+                string primaryCode = Intern(lookup, p);
+                string alternateCode = a.SequenceEqual(p) ? primaryCode : Intern(lookup, a);
+                codes[i] = (primaryCode, alternateCode);
             }
-            return packed;
+            return codes;
         }
 
-        /// <summary>Gets the packed Amphone code of the word at an index of <see cref="WordCounts.Words"/>.</summary>
-        /// <param name="index">The index.</param>
-        /// <returns>The packed code, 0 if the word has none.</returns>
-        public UInt128 AmphoneCode(int index) => _amphone[index];
-
-        /// <summary>Gets the packed Double Metaphone codes of the word at an index of <see cref="WordCounts.Words"/>.</summary>
-        /// <param name="index">The index.</param>
-        /// <returns>The packed codes.</returns>
-        public (ulong Primary, ulong Alternate) this[int index] => (_primary[index], _alternate[index]);
-
-        /// <summary>Compares two words' packed codes, as <see cref="DoubleMetaphone.Match(string, string, int)"/>
-        /// does: empty codes match nothing.</summary>
-        /// <param name="primary1">One word's primary code.</param>
-        /// <param name="alternate1">Its alternate code.</param>
-        /// <param name="primary2">The other word's primary code.</param>
-        /// <param name="alternate2">Its alternate code.</param>
-        /// <returns>The match level.</returns>
-        public static DoubleMetaphoneMatch Match(ulong primary1, ulong alternate1, ulong primary2, ulong alternate2) {
-            if (primary1 != 0 && primary1 == primary2) return DoubleMetaphoneMatch.Strong;
-            if ((primary1 != 0 && primary1 == alternate2) || (alternate1 != 0 && alternate1 == primary2)) return DoubleMetaphoneMatch.Normal;
-            if (alternate1 != 0 && alternate1 == alternate2) return DoubleMetaphoneMatch.Minimal;
-            return DoubleMetaphoneMatch.None;
+        // Encodes every word's Amphone code into a stack buffer and deduplicates equal code strings.
+        private static string[] EncodeAmphone(IReadOnlyList<NameWord> words, int amphoneLength) {
+            var codes = new string[words.Count];
+            var lookup = new HashSet<string>(StringComparer.Ordinal).GetAlternateLookup<ReadOnlySpan<char>>();
+            Span<char> buffer = stackalloc char[amphoneLength];
+            for (int i = 0; i < words.Count; i++) {
+                int length = Amphone.Encode(words[i].Word, buffer);
+                codes[i] = Intern(lookup, buffer[..length]);
+            }
+            return codes;
         }
+
+        // Returns the shared string instance for code, allocating only when a distinct code is first seen.
+        private static string Intern(HashSet<string>.AlternateLookup<ReadOnlySpan<char>> lookup, ReadOnlySpan<char> code) {
+            if (code.IsEmpty) return "";
+            if (!lookup.TryGetValue(code, out string? existing)) {
+                existing = new string(code);
+                lookup.Set.Add(existing);
+            }
+            return existing;
+        }
+
+        /// <summary>Gets the Amphone code of the word at an index of <see cref="WordCounts.Words"/>.</summary>
+        /// <param name="index">The index.</param>
+        /// <returns>The code, empty if the word has none.</returns>
+        public string AmphoneCode(int index) => _amphone[index];
+
+        /// <summary>Gets the Double Metaphone codes of the word at an index of <see cref="WordCounts.Words"/>.</summary>
+        /// <param name="index">The index.</param>
+        /// <returns>The codes, empty if the word has none.</returns>
+        public (string Primary, string Alternate) DoubleMetaphoneCodes(int index) => _doubleMetaphone[index];
 
         /// <summary>The raw similarity of a match level: 1.0 strong, 0.9 normal, 0.8 minimal, 0 none.</summary>
         /// <param name="level">The level.</param>

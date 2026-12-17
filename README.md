@@ -564,6 +564,9 @@ Name grouping is supported by a data file and the [companion tools](#companion-t
 
 ## Release Notes
 
+**v5.0.1**
+- Word Match Visualizer: lists the typed word first as an *Exact* match when in the word counts, shows the group reason (such as *Group-Nickname*) in the match list, keeps more popular words on ties at the bottom of the list, and raises the default Amphone penalty from 0.20 to 0.22
+
 **v5.0.0**
 - **Breaking:** Removed the `isFamilyName` parameter from `StandardizeName` and `TryStandardizeName`. The same rules now apply to given, family, and full names
 - **Breaking:** `StandardizeName` joins two-word particles to each other but not to the root word (`"de la cruz"` gives `"dela cruz"`, `"van der meer"` gives `"vander meer"`), and single particles stay separate (`"van dyke"`, `"vander lee"`). Only `mc` and `st` still join the next word (`"mc donald"` gives `"mcdonald"`)

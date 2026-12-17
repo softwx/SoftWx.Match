@@ -49,6 +49,28 @@ namespace SoftWx.Match {
             // b–c: product in a's group is 0.54; c heads a group with b at 0.80.
             Assert.AreEqual(0.80, index.Link("b", "c")!.Similarity, 1e-9);
         }
+
+        [TestMethod]
+        public void LinkReasonReflectsDirectAndMemberToMemberRules() {
+            var index = new NameGroupIndex([
+                new("wiliam", "wilaim", 0.95m, GroupingReason.Spelling, "", "", ""),
+                new("wiliam", "wilam", 0.95m, GroupingReason.Spelling, "", "", ""),
+                new("wiliam", "bil", 0.90m, GroupingReason.Nickname, "", "", ""),
+                new("wiliam", "guilermo", 0.85m, GroupingReason.Cultural, "", "", ""),
+                new("wiliam", "wm", 0.85m, GroupingReason.Abbreviation, "", "", ""),
+            ]);
+            Assert.AreEqual(GroupingReason.Spelling, index.Link("wiliam", "wilaim")!.Reason);
+            Assert.AreEqual(GroupingReason.Nickname, index.Link("bil", "wiliam")!.Reason);
+            Assert.AreEqual(GroupingReason.Spelling, index.Link("wilaim", "wilam")!.Reason, "same reason on both sides");
+            Assert.AreEqual(GroupingReason.Nickname, index.Link("bil", "wilaim")!.Reason, "nickname + spelling -> nickname");
+            Assert.AreEqual(GroupingReason.Cultural, index.Link("guilermo", "wilaim")!.Reason, "cultural + spelling -> cultural");
+            Assert.AreEqual(GroupingReason.Abbreviation, index.Link("wm", "wilaim")!.Reason, "abbreviation + spelling -> abbreviation");
+            Assert.IsNull(index.Link("bil", "guilermo")!.Reason, "mixed non-spelling reasons fall back to plain Name group");
+            Assert.IsNull(index.Link("bil", "wm")!.Reason);
+            Assert.AreEqual("Group-Nickname", MatchMethod.NameGroup.DisplayName(GroupingReason.Nickname));
+            Assert.AreEqual("Group-Abbreviation", MatchMethod.NameGroup.DisplayName(GroupingReason.Abbreviation));
+            Assert.AreEqual("Name group", MatchMethod.NameGroup.DisplayName(null));
+        }
     }
 
     [TestClass]
@@ -60,7 +82,7 @@ namespace SoftWx.Match {
             Assert.AreEqual(0.05, adjustments[MatchMethod.NameGroup]);
             Assert.AreEqual(0.12, adjustments[MatchMethod.Bigram]);
             Assert.AreEqual(0.15, adjustments[MatchMethod.Damerau]);
-            Assert.AreEqual(0.20, adjustments[MatchMethod.Amphone]);
+            Assert.AreEqual(0.22, adjustments[MatchMethod.Amphone]);
             Assert.AreEqual(0.25, adjustments[MatchMethod.DoubleMetaphone]);
             Assert.AreEqual(0.12, adjustments[MatchMethod.SortedBigram]);
             Assert.AreEqual(0.15, adjustments[MatchMethod.Editex]);
@@ -306,7 +328,7 @@ namespace SoftWx.Match {
             var smyth = Counts.Value.Words.First(w => w.Word == "smyth");
             var same = matcher.Explain("smith", smyth).Methods.Single(m => m.Method == MatchMethod.Amphone);
             Assert.AreEqual(1.0, same.RawSimilarity);
-            Assert.AreEqual(0.20, same.Penalty);
+            Assert.AreEqual(0.22, same.Penalty);
             Assert.AreEqual("smith: SMTE; smyth: SMTE. The codes are equal. Codes are up to 5 long.", same.Explanation);
             var other = matcher.Explain("jane", smyth).Methods.Single(m => m.Method == MatchMethod.Amphone);
             Assert.AreEqual(0, other.RawSimilarity);
@@ -363,7 +385,7 @@ namespace SoftWx.Match {
         }
 
         [TestMethod]
-        public void PackedCodesMatchTheLibraryAtEveryLength() {
+        public void StoredCodesMatchTheLibraryAtEveryLength() {
             var words = Counts.Value.Words;
             var sample = Enumerable.Range(0, words.Count).Where(i => i % 997 == 0 || i < 150).ToList();
             foreach (int length in new[] { 1, 4, 6, PhoneticCodes.MaxCodeLength }) {
@@ -371,23 +393,111 @@ namespace SoftWx.Match {
                 Assert.AreEqual(length, codes.CodeLength);
                 Assert.AreEqual(length, codes.AmphoneLength);
                 foreach (int a in sample) {
-                    var (p1, a1) = PhoneticCodes.Encode(words[a].Word, length);
-                    var amphone = PhoneticCodes.EncodeAmphone(words[a].Word, length);
+                    var doubleMetaphone = codes.DoubleMetaphoneCodes(a);
+                    string amphone = codes.AmphoneCode(a);
                     foreach (int b in sample) {
-                        var (p2, a2) = codes[b];
-                        Assert.AreEqual(Amphone.Match(words[a].Word, words[b].Word, length), amphone != 0 && amphone == codes.AmphoneCode(b),
+                        Assert.AreEqual(Amphone.Match(words[a].Word, words[b].Word, length), amphone.Length > 0 && amphone == codes.AmphoneCode(b),
                             $"Amphone {words[a].Word} / {words[b].Word} at length {length}");
-                        Assert.AreEqual(DoubleMetaphone.Match(words[a].Word, words[b].Word, length), PhoneticCodes.Match(p1, a1, p2, a2),
+                        Assert.AreEqual(DoubleMetaphone.Match(words[a].Word, words[b].Word, length), DoubleMetaphone.Match(doubleMetaphone, codes.DoubleMetaphoneCodes(b)),
                             $"{words[a].Word} / {words[b].Word} at length {length}");
                     }
                 }
             }
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PhoneticCodes.Create(Counts.Value, 0));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PhoneticCodes.Create(Counts.Value, amphoneLength: 0));
-            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PhoneticCodes.EncodeAmphone("smith", PhoneticCodes.MaxCodeLength + 1));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PhoneticCodes.Create(Counts.Value, amphoneLength: PhoneticCodes.MaxCodeLength + 1));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PhoneticCodes.Create(Counts.Value, PhoneticCodes.MaxCodeLength + 1));
-            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PhoneticCodes.Encode("smith", 0));
-            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PhoneticCodes.Encode("smith", PhoneticCodes.MaxCodeLength + 1));
+        }
+
+        [TestMethod]
+        public void EqualCodesShareOneStringAndSingleAlgorithmRecodeReusesTheOther() {
+            var words = Counts.Value.Words;
+            int smith = Enumerable.Range(0, words.Count).First(i => words[i].Word == "smith");
+            int smyth = Enumerable.Range(0, words.Count).First(i => words[i].Word == "smyth");
+
+            var codes = PhoneticCodes.Create(Counts.Value, 6, 5);
+            Assert.IsTrue(ReferenceEquals(codes.AmphoneCode(smith), codes.AmphoneCode(smyth)),
+                "Equal Amphone codes should share one string instance.");
+            Assert.IsTrue(ReferenceEquals(codes.DoubleMetaphoneCodes(smith).Primary, codes.DoubleMetaphoneCodes(smyth).Primary),
+                "Equal Double Metaphone primary codes should share one string instance.");
+            Assert.IsTrue(ReferenceEquals(codes.DoubleMetaphoneCodes(smith).Alternate, codes.DoubleMetaphoneCodes(smyth).Alternate),
+                "Equal Double Metaphone alternate codes should share one string instance.");
+
+            Assert.AreSame(codes, codes.WithCodeLength(6));
+            Assert.AreSame(codes, codes.WithAmphoneLength(5));
+
+            var shorterDm = codes.WithCodeLength(4);
+            Assert.AreEqual(4, shorterDm.CodeLength);
+            Assert.AreEqual(5, shorterDm.AmphoneLength);
+            Assert.AreEqual(DoubleMetaphone.Encode("christopher", 4), shorterDm.DoubleMetaphoneCodes(
+                Enumerable.Range(0, words.Count).First(i => words[i].Word == "christopher")));
+            Assert.IsTrue(ReferenceEquals(codes.AmphoneCode(smith), shorterDm.AmphoneCode(smith)),
+                "WithCodeLength should reuse the existing Amphone codes.");
+
+            var shorterAmphone = codes.WithAmphoneLength(4);
+            Assert.AreEqual(6, shorterAmphone.CodeLength);
+            Assert.AreEqual(4, shorterAmphone.AmphoneLength);
+            Assert.AreEqual(Amphone.Encode("christopher", 4), shorterAmphone.AmphoneCode(
+                Enumerable.Range(0, words.Count).First(i => words[i].Word == "christopher")));
+            Assert.IsTrue(ReferenceEquals(codes.DoubleMetaphoneCodes(smith).Primary, shorterAmphone.DoubleMetaphoneCodes(smith).Primary),
+                "WithAmphoneLength should reuse the existing Double Metaphone codes.");
+
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => codes.WithCodeLength(0));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => codes.WithCodeLength(PhoneticCodes.MaxCodeLength + 1));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => codes.WithAmphoneLength(0));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => codes.WithAmphoneLength(PhoneticCodes.MaxCodeLength + 1));
+        }
+
+        [TestMethod]
+        public void CutoffShortCircuitAndEmptyPhoneticInputMatchFullSearch() {
+            var matcher = Matcher();
+            var full = matcher.Search("michael", 200).Matches;
+            var small = matcher.Search("michael", 10).Matches;
+            Assert.AreEqual(10, small.Count);
+            CollectionAssert.AreEqual(full.Take(10).Select(m => (m.Word.Word, m.Similarity, m.Method)).ToList(),
+                small.Select(m => (m.Word.Word, m.Similarity, m.Method)).ToList());
+
+            var phoneticOnly = new MatchAdjustments();
+            foreach (var m in MatchAdjustments.Methods) {
+                phoneticOnly[m] = m is MatchMethod.Amphone or MatchMethod.DoubleMetaphone ? 0.1 : 1;
+            }
+            Assert.AreEqual(0, Matcher(phoneticOnly).Search("123", 50).Matches.Count,
+                "Input with no letters has no phonetic codes and should match nothing phonetically.");
+        }
+
+        [TestMethod]
+        public void EvictingATiedMatchDropsTheLeastPopularWord() {
+            string path = Path.GetTempFileName();
+            try {
+                File.WriteAllText(path, "word,given,family\r\nalpha,1000,0\r\nbravo,500,0\r\ncharlie,100,0\r\ndelta,50,0\r\n");
+                var counts = WordCounts.Load(path);
+                var groups = new NameGroupIndex([
+                    new GroupingRow(Key("target"), Key("alpha"), 0.85m, GroupingReason.Spelling, "target", "alpha", ""),
+                    new GroupingRow(Key("target"), Key("bravo"), 0.85m, GroupingReason.Spelling, "target", "bravo", ""),
+                    new GroupingRow(Key("target"), Key("charlie"), 0.85m, GroupingReason.Spelling, "target", "charlie", ""),
+                    new GroupingRow(Key("target"), Key("delta"), 0.95m, GroupingReason.Spelling, "target", "delta", ""),
+                ]);
+                var adjustments = new MatchAdjustments();
+                foreach (var m in MatchAdjustments.Methods) adjustments[m] = m == MatchMethod.NameGroup ? 0.05 : 1;
+                var matcher = new WordMatcher(counts, groups, adjustments);
+
+                var matches = matcher.Search("target", 3).Matches;
+                CollectionAssert.AreEqual(new[] { "delta", "alpha", "bravo" }, matches.Select(m => m.Word.Word).ToArray(),
+                    "When delta pushes out one of the three 0.80 ties, charlie (least popular) must go rather than alpha.");
+
+                // Equal similarity AND equal popularity: eviction must follow Counts.Words order so a smaller
+                // maxResults is always an exact prefix of a larger one.
+                File.WriteAllText(path, "word,given,family\r\nalpha,100,0\r\nbravo,100,0\r\ncharlie,100,0\r\ndelta,50,0\r\n");
+                var equalMatcher = new WordMatcher(WordCounts.Load(path), groups, adjustments);
+                var top3 = equalMatcher.Search("target", 3).Matches;
+                var top10 = equalMatcher.Search("target", 10).Matches;
+                CollectionAssert.AreEqual(new[] { "delta", "alpha", "bravo" }, top3.Select(m => m.Word.Word).ToArray(),
+                    "With equal popularity ties, eviction must deterministically drop charlie (last in Words order).");
+                CollectionAssert.AreEqual(top10.Take(3).Select(m => m.Word.Word).ToArray(), top3.Select(m => m.Word.Word).ToArray(),
+                    "Search(3) must be an exact prefix of Search(10).");
+            } finally {
+                File.Delete(path);
+            }
         }
 
         [TestMethod]

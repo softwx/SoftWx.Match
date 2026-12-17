@@ -221,12 +221,14 @@ namespace SoftWx.Match {
         /// <summary>The latest change of either code length, for tests.</summary>
         internal Task CodesCompletion { get; private set; } = Task.CompletedTask;
 
-        // Works out every word's codes again for a new length, off the UI thread. The old codes stay in use
-        // until then, and a result is dropped if the length or the words changed meanwhile.
+        // Works out every word's codes again for a new length, off the UI thread, reusing the unchanged algorithm's
+        // codes when only one length changed. The old codes stay in use until then, and a result is dropped if the
+        // length or the words changed meanwhile.
         private async Task RecodeAsync() {
             var counts = _counts;
+            var current = _codes;
             int length = _codeLength, amphoneLength = _amphoneLength;
-            var codes = await Task.Run(() => PhoneticCodes.Create(counts, length, amphoneLength));
+            var codes = await Task.Run(() => current.WithCodeLength(length).WithAmphoneLength(amphoneLength));
             if (counts != _counts || length != _codeLength || amphoneLength != _amphoneLength) return;
             _codes = codes;
             RebuildMatcher();
@@ -238,7 +240,8 @@ namespace SoftWx.Match {
         /// <summary>The typed word's own counts, such as <c>william: 3,456 given / 12 family</c>.</summary>
         public string InputCounts { get => _inputCounts; private set => SetProperty(ref _inputCounts, value); }
 
-        /// <summary>The best matches, highest similarity first.</summary>
+        /// <summary>The typed word itself if it is in the word counts (method <c>Exact</c>), then the best matches,
+        /// highest similarity first.</summary>
         public IReadOnlyList<MatchRow> Results { get => _results; private set => SetProperty(ref _results, value); }
 
         /// <summary>The match whose details are shown.</summary>
@@ -246,7 +249,7 @@ namespace SoftWx.Match {
             get => _selectedResult;
             set {
                 if (!SetProperty(ref _selectedResult, value) || value == null) return;
-                _detailWord = value.Match.Word;
+                _detailWord = value.NameWord;
                 _detailInput = WordCounts.NormalizeInput(Input);
                 UpdateDetail();
             }
@@ -615,21 +618,24 @@ namespace SoftWx.Match {
         // Executes matcher.Search on a background thread and applies results if still current.
         private async Task RunSearchAsync(WordMatcher matcher, string input, CancellationTokenSource cts) {
             WordSearchResult result;
+            int max = _maxResults;
             try {
-                int max = _maxResults;
                 result = await Task.Run(() => matcher.Search(input, max, cts.Token), cts.Token);
             } catch (OperationCanceledException) {
                 return;
             }
             if (cts != _searchCts) return;
-            string? selectedWord = _detailWord?.Word;
-            Results = [.. result.Matches.Select((m, i) => new MatchRow(i + 1, m))];
+            // The search leaves out the word itself, so it goes first here and counts toward the most to list.
+            var rows = result.Matches.Select(m => (m.Word, m.Similarity, Method: m.Method.DisplayName(m.GroupReason)));
+            if (matcher.Counts.Find(result.Input) is { } exact) rows = rows.Prepend((exact, 1.0, "Exact")).Take(max);
+            Results = [.. rows.Select((r, i) => new MatchRow(i + 1, r.Word, r.Similarity, r.Method))];
             SearchInfo = result.Input.Length == 0 ? ""
-                : $"{result.Matches.Count:N0} matches from {result.WordsSearched:N0} words in {result.Elapsed.TotalMilliseconds:N0} ms";
-            // Keep the same word selected if it is still listed (it is a new row object either way).
-            _selectedResult = Results.FirstOrDefault(r => r.Word == selectedWord);
-            OnPropertyChanged(nameof(SelectedResult));
+                : $"{Results.Count:N0} matches from {result.WordsSearched:N0} words in {result.Elapsed.TotalMilliseconds:N0} ms";
+            // Keep the same word selected if it is still listed (it is a new row object either way) and its
+            // details are still shown, which they are not once a different word is typed.
             UpdateDetail();
+            _selectedResult = Results.FirstOrDefault(r => r.Word == _detailWord?.Word);
+            OnPropertyChanged(nameof(SelectedResult));
         }
 
         // Recomputes the method-by-method explanation for the selected word when it matches the current input.
@@ -661,22 +667,21 @@ namespace SoftWx.Match {
 
     /// <summary>One line of the results list.</summary>
     /// <param name="Rank">The 1-based rank.</param>
-    /// <param name="Match">The match.</param>
-    public sealed record MatchRow(int Rank, WordMatch Match) {
+    /// <param name="NameWord">The matching word, with its key and counts.</param>
+    /// <param name="SimilarityValue">The similarity after penalties.</param>
+    /// <param name="Method">The name of the method that gave the similarity, or <c>Exact</c> for the typed word itself.</param>
+    public sealed record MatchRow(int Rank, NameWord NameWord, double SimilarityValue, string Method) {
         /// <summary>The matching word.</summary>
-        public string Word => Match.Word.Word;
+        public string Word => NameWord.Word;
 
         /// <summary>The word's simplified key.</summary>
-        public string Key => Match.Word.Key;
+        public string Key => NameWord.Key;
 
         /// <summary>The similarity after penalties, such as <c>0.9600</c>.</summary>
-        public string Similarity => VisualizerViewModel.FormatSimilarity(Match.Similarity);
-
-        /// <summary>The method that gave the similarity.</summary>
-        public string Method => Match.Method.DisplayName();
+        public string Similarity => VisualizerViewModel.FormatSimilarity(SimilarityValue);
 
         /// <summary>The word's popularity (given plus family count).</summary>
-        public string Popularity => Match.Word.Popularity.ToString("N0", CultureInfo.CurrentCulture);
+        public string Popularity => NameWord.Popularity.ToString("N0", CultureInfo.CurrentCulture);
     }
 
     /// <summary>How similar every method finds the selected match, ready to show.</summary>

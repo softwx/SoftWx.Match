@@ -130,7 +130,7 @@
         <!-- Results -->
         <Grid RowDefinitions="Auto,*,Auto">
           <!-- The header and every row use the same column widths. -->
-          <Grid ColumnDefinitions="40,140,80,128,110,*" Margin="7,0,0,3">
+          <Grid ColumnDefinitions="40,140,80,144,110,*" Margin="7,0,0,3">
             <TextBlock Classes="columnHeader number" Text="#" />
             <TextBlock Grid.Column="1" Classes="columnHeader" Text="Word" />
             <TextBlock Grid.Column="2" Classes="columnHeader number" Text="Similarity" />
@@ -142,7 +142,7 @@
                    ItemsSource="{Binding Results}" SelectedItem="{Binding SelectedResult}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="m:MatchRow">
-                <Grid ColumnDefinitions="40,140,80,128,110,*">
+                <Grid ColumnDefinitions="40,140,80,144,110,*">
                   <TextBlock Classes="number dim" Text="{Binding Rank}" />
                   <TextBlock Grid.Column="1" Text="{Binding Word}" FontWeight="SemiBold" />
                   <TextBlock Grid.Column="2" Classes="number" Text="{Binding Similarity}" />

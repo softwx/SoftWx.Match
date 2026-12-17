@@ -53,6 +53,15 @@ namespace SoftWx.Match {
             MatchMethod.JaroWinkler => "Jaro-Winkler",
             _ => method.ToString(),
         };
+
+        /// <summary>Gets a method's name as the apps show it, including the group reason (such as
+        /// <c>Group-Nickname</c>) when <paramref name="method"/> is <see cref="MatchMethod.NameGroup"/> and
+        /// <paramref name="groupReason"/> is present.</summary>
+        /// <param name="method">The method.</param>
+        /// <param name="groupReason">The group link's reason, if a single reason describes it.</param>
+        /// <returns>The name.</returns>
+        public static string DisplayName(this MatchMethod method, GroupingReason? groupReason) =>
+            method == MatchMethod.NameGroup && groupReason is { } reason ? $"Group-{reason}" : method.DisplayName();
     }
 
     /// <summary>The confidence penalty for each <see cref="MatchMethod"/>: the penalty is subtracted from the
@@ -79,7 +88,7 @@ namespace SoftWx.Match {
         private readonly double[] _shortKey = [.. Enumerable.Range(0, MaxShortKeyLength + 1).Select(DefaultShortKey)];
 
         /// <summary>Creates penalties with the defaults: 0.04 for simplified name, 0.05 for name group, 0.12 for
-        /// bigram and sorted bigram, 0.15 for Damerau and Editex, 0.20 for Amphone, 0.22 for Jaro-Winkler, and 0.25 for
+        /// bigram and sorted bigram, 0.15 for Damerau and Editex, 0.22 for Jaro-Winkler and Amphone, and 0.25 for
         /// Double Metaphone;
         /// short-key penalties of 0.20, 0.10 and 0.05 for keys of 1, 2 and 3 letters.</summary>
         public MatchAdjustments() {
@@ -106,7 +115,7 @@ namespace SoftWx.Match {
             MatchMethod.SortedBigram => 0.12,
             MatchMethod.Damerau => 0.15,
             MatchMethod.Editex => 0.15,
-            MatchMethod.Amphone => 0.20,
+            MatchMethod.Amphone => 0.22,
             MatchMethod.DoubleMetaphone => 0.25,
             MatchMethod.JaroWinkler => 0.22,
             MatchMethod.SimplifiedName => 0.04,

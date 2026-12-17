@@ -15,7 +15,9 @@ namespace SoftWx.Match {
     /// <param name="Word">The matching word.</param>
     /// <param name="Similarity">The best similarity after penalties.</param>
     /// <param name="Method">The method that gave <paramref name="Similarity"/>.</param>
-    public sealed record WordMatch(NameWord Word, double Similarity, MatchMethod Method);
+    /// <param name="GroupReason">When <paramref name="Method"/> is <see cref="MatchMethod.NameGroup"/>, the
+    /// link's reason if a single reason describes it; otherwise <see langword="null"/>.</param>
+    public sealed record WordMatch(NameWord Word, double Similarity, MatchMethod Method, GroupingReason? GroupReason = null);
 
     /// <summary>The result of a search.</summary>
     /// <param name="Input">The normalized search word.</param>
@@ -126,15 +128,21 @@ namespace SoftWx.Match {
             // short key it joins (the search word's here, the candidate's below).
             double keyPen = ShortKey(key);
             double sameSimilarity = MatchAdjustments.Apply(NameGroupIndex.SameKeySimilarity, penSame + keyPen);
-            bool useSame = sameSimilarity > 0 && key.Length > 0, useGroup = penGroup < 1, usePhonetic = penPhonetic < 1;
-            var links = useGroup ? Groups.LinksFrom(key) : null;
-            var (inPrimary, inAlternate) = usePhonetic ? PhoneticCodes.Encode(word, Codes.CodeLength) : (0UL, 0UL);
-            UInt128 inAmphone = penAmphone < 1 ? PhoneticCodes.EncodeAmphone(word, Codes.AmphoneLength) : 0;   // 0 matches nothing
+            bool useSame = sameSimilarity > 0 && key.Length > 0;
+            var links = penGroup < 1 ? Groups.LinksFrom(key) : null;
+            double maxGroup = MatchAdjustments.Apply(1.0, penGroup + keyPen);
+            bool useGroup = maxGroup > 0 && links is { Count: > 0 };
+            double maxPhonetic = MatchAdjustments.Apply(1.0, penPhonetic);
+            (string Primary, string Alternate) inPhonetic = maxPhonetic > 0 ? DoubleMetaphone.Encode(word, Codes.CodeLength) : ("", "");
+            bool usePhonetic = inPhonetic.Primary.Length > 0 || inPhonetic.Alternate.Length > 0;
             double amphoneSimilarity = MatchAdjustments.Apply(1.0, penAmphone);
+            string inAmphone = amphoneSimilarity > 0 ? Amphone.Encode(word, Codes.AmphoneLength) : "";
+            bool useAmphone = inAmphone.Length > 0;
 
-            // A min-heap of the best so far. Words come most popular first, so a later word with an
-            // equal similarity never displaces an earlier one.
-            var best = new PriorityQueue<WordMatch, double>(maxResults + 1);
+            // A min-heap of the best so far, ordered by similarity and then position in Counts.Words (which is most
+            // popular first). Because every index is unique, evictions are deterministic and a later word with an
+            // equal similarity can never displace an earlier one.
+            var best = new PriorityQueue<WordMatch, (double Similarity, int NegIndex)>(maxResults + 1);
             double cutoff = 0;
             var words = Counts.Words;
             for (int i = 0; i < words.Count; i++) {
@@ -143,21 +151,19 @@ namespace SoftWx.Match {
                 if (candidate.Word == word) continue;
                 double similarity = 0;
                 var method = MatchMethod.SimplifiedName;
-                void Offer(MatchMethod m, double s) {
-                    if (s > similarity) { similarity = s; method = m; }
+                GroupingReason? groupReason = null;
+                void Offer(MatchMethod m, double s, GroupingReason? reason = null) {
+                    if (s > similarity) { similarity = s; method = m; groupReason = reason; }
                 }
-                if (useSame && candidate.Key == key) Offer(MatchMethod.SimplifiedName, sameSimilarity);
-                if (useGroup && links!.TryGetValue(candidate.Key, out var link)) {
-                    Offer(MatchMethod.NameGroup, MatchAdjustments.Apply(link.Similarity, penGroup + keyPen + ShortKey(candidate.Key)));
+                if (useSame && sameSimilarity > cutoff && candidate.Key == key) Offer(MatchMethod.SimplifiedName, sameSimilarity);
+                if (useGroup && maxGroup > cutoff && links!.TryGetValue(candidate.Key, out var link)) {
+                    Offer(MatchMethod.NameGroup, MatchAdjustments.Apply(link.Similarity, penGroup + keyPen + ShortKey(candidate.Key)), link.Reason);
                 }
                 // The phonetic codes are last in MatchMethod order but cost almost nothing, so they are compared
                 // now to raise the floor, and offered last so that a tie goes to an earlier method.
-                double amphone = inAmphone != 0 && Codes.AmphoneCode(i) == inAmphone ? amphoneSimilarity : 0;
-                double phonetic = 0;
-                if (usePhonetic) {
-                    var (primary, alternate) = Codes[i];
-                    phonetic = MatchAdjustments.Apply(PhoneticCodes.RawSimilarity(PhoneticCodes.Match(inPrimary, inAlternate, primary, alternate)), penPhonetic);
-                }
+                double amphone = useAmphone && amphoneSimilarity > cutoff && Codes.AmphoneCode(i) == inAmphone ? amphoneSimilarity : 0;
+                double phonetic = usePhonetic && maxPhonetic > cutoff
+                    ? MatchAdjustments.Apply(PhoneticCodes.RawSimilarity(DoubleMetaphone.Match(inPhonetic, Codes.DoubleMetaphoneCodes(i))), penPhonetic) : 0;
                 // Methods are tried in MatchMethod order, so a tie goes to the earlier method. Each only
                 // needs to beat the floor (the best so far and the list's cutoff), so its raw similarity must
                 // beat floor + penalty, which lets it stop early. A method whose best possible similarity
@@ -193,14 +199,13 @@ namespace SoftWx.Match {
                 Offer(MatchMethod.Amphone, amphone);
                 Offer(MatchMethod.DoubleMetaphone, phonetic);
                 if (similarity <= cutoff || similarity <= 0) continue;
-                best.Enqueue(new WordMatch(candidate, similarity, method), similarity);
+                best.Enqueue(new WordMatch(candidate, similarity, method, groupReason), (similarity, -i));
                 if (best.Count > maxResults) best.Dequeue();
                 if (best.Count == maxResults) cutoff = best.Peek().Similarity;
             }
-            var matches = best.UnorderedItems.Select(x => x.Element)
-                .OrderByDescending(m => m.Similarity)
-                .ThenByDescending(m => m.Word.Popularity)
-                .ThenBy(m => m.Word.Word, StringComparer.Ordinal)
+            var matches = best.UnorderedItems
+                .OrderByDescending(x => x.Priority)
+                .Select(x => x.Element)
                 .ToList();
             return new WordSearchResult(word, key, matches, words.Count, watch.Elapsed);
         }

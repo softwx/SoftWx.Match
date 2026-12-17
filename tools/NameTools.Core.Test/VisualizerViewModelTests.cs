@@ -51,12 +51,52 @@ namespace SoftWx.Match {
             Assert.AreEqual("michel", vm.InputHeader.Key);
             StringAssert.StartsWith(vm.InputCounts, "michael: ");
             Assert.AreEqual(VisualizerViewModel.DefaultMaxResults, vm.Results.Count);
-            Assert.AreEqual("0.9600", vm.Results[0].Similarity);
-            Assert.AreEqual("Simplified name", vm.Results[0].Method);
+            Assert.AreEqual("0.9600", vm.Results[1].Similarity, "after the word itself");
+            Assert.AreEqual("Simplified name", vm.Results[1].Method);
             var mikel = vm.Results.First(r => r.Key == "mikel");
             Assert.AreEqual("0.9000", mikel.Similarity, "0.95 − the default penalty of 0.05");
-            Assert.AreEqual("Name group", mikel.Method);
+            Assert.AreEqual("Group-Spelling", mikel.Method);
             StringAssert.Contains(vm.SearchInfo, "words in");
+        }
+
+        [TestMethod]
+        public async Task TheTypedWordItselfIsListedFirstAsExact() {
+            using var vm = await CreateAsync(" Michael ");
+            var exact = vm.Results[0];
+            Assert.AreEqual((1, "michael", "michel", "1.0000", "Exact"), (exact.Rank, exact.Word, exact.Key, exact.Similarity, exact.Method));
+            Assert.AreEqual(1, vm.Results.Count(r => r.Word == "michael"));
+            Assert.AreEqual(1, vm.Results.Count(r => r.Method == "Exact"));
+            Assert.AreEqual(2, vm.Results[1].Rank);
+
+            vm.SelectedResult = exact;
+            Assert.AreEqual("michael → michael", vm.Detail!.Heading);
+            Assert.AreEqual("Best: Simplified name 0.9600", vm.Detail.Best, "the details still show the methods and their penalties");
+
+            foreach (var row in vm.Adjustments) row.IsIncluded = false;
+            await vm.SearchCompletion;
+            Assert.AreEqual("michael", vm.Results.Single().Word, "listed even with every method unchecked");
+            foreach (var row in vm.Adjustments) row.IsIncluded = true;
+
+            vm.MaxResultsText = "1";
+            await vm.SearchCompletion;
+            Assert.AreEqual("Exact", vm.Results.Single().Method, "it counts toward the most to list");
+
+            vm.MaxResultsText = "100";
+            vm.Input = "michaelzq";
+            await vm.SearchCompletion;
+            Assert.AreEqual(100, vm.Results.Count);
+            Assert.IsFalse(vm.Results.Any(r => r.Method == "Exact"), "not in the word counts");
+        }
+
+        [TestMethod]
+        public async Task TypingAnotherWordClearsTheSelectionAndDetails() {
+            using var vm = await CreateAsync();
+            vm.SelectedResult = vm.Results.First(r => r.Word == "micheal");
+            vm.Input = "micheal";
+            await vm.SearchCompletion;
+            Assert.AreEqual("micheal", vm.Results[0].Word);
+            Assert.IsNull(vm.SelectedResult, "a row selected without its details could not be clicked to show them");
+            Assert.IsNull(vm.Detail);
         }
 
         [TestMethod]
@@ -189,7 +229,7 @@ namespace SoftWx.Match {
             await vm.SearchCompletion;
             var mikel = vm.Results.First(r => r.Key == "mikel");
             Assert.AreEqual("0.8050", mikel.Similarity, "0.95 × 0.90 − 0.05");
-            Assert.AreEqual("Name group", mikel.Method);
+            Assert.AreEqual("Group-Nickname", mikel.Method);
         }
 
         [TestMethod]
@@ -284,7 +324,7 @@ namespace SoftWx.Match {
                 Assert.IsFalse(vm.Results.Any(r => r.Method == "Simplified name"));
                 vm.Adjustments.Single(a => a.Method == MatchMethod.SimplifiedName).IsIncluded = true;
                 await vm.SearchCompletion;
-                Assert.AreEqual("Simplified name", vm.Results[0].Method);
+                Assert.AreEqual("Simplified name", vm.Results[1].Method);
             }
             StringAssert.DoesNotMatch(File.ReadAllText(Path.Combine(_dir, "settings.json")),
                 new System.Text.RegularExpressions.Regex("ExcludedMethods"), "all checked again: nothing to remember");

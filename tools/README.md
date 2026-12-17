@@ -231,8 +231,9 @@ person reviews them there.
 
 Shows which name words best match a typed word, and why. Type a **Name Word**: it is normalized the
 way the word counts file was, and its simplified key and counts are shown. The list fills with the
-best-matching words (the typed word itself is left out), each with its similarity, the method that gave
-it, its simplified key and its popularity. **Show up to** under the list sets how many: pick a
+best-matching words, each with its similarity, the method that gave
+it (for a name group, its reason too, such as *Group-Nickname*, when one reason describes the link), its simplified key and its popularity. If the typed word is in the word counts, it comes first, with a
+similarity of 1 and the method *Exact*; penalties and checkboxes don't affect it. **Show up to** under the list sets how many, including that one: pick a
 number or type any from 1 to 10,000 (default 100, remembered between sessions; an invalid entry is
 outlined in red and the last valid number stays in use). The search runs on every keystroke over
 every word in the counts file (about 0.3 s for the ~195,000 words of the Census file in a debug build); a new keystroke
@@ -257,7 +258,7 @@ The penalties below are the built-in defaults, which the **Defaults** button res
 | Editex | `Similarity.Editex` (Zobel & Dart): 1 − cost / (2 × longer length), counting a run of the same letter once in each length (`llamma` counts as 4). Swapping letters in the same sound group (such as `c k q`, `m n`, `d t`) costs 1, other swaps cost 2. Inserting or deleting a letter costs 0 if it repeats the letter before it (so `allan` and `alan` get 1.0), 1 if it is in the same sound group as that letter or follows h or w, and 2 otherwise | 0.15 |
 | Damerau | `Similarity.DamerauOSA`: 1 − edits / longer length | 0.15 |
 | Jaro-Winkler | `Similarity.JaroWinkler`: matching letters within a window, transpositions, and a boost for a common prefix of up to 4 letters | 0.22 |
-| Amphone | `Amphone.Match` on codes of up to 5 characters (see **Amphone length** below): 1.0 if the codes are equal | 0.20 |
+| Amphone | `Amphone.Match` on codes of up to 5 characters (see **Amphone length** below): 1.0 if the codes are equal | 0.22 |
 | Double Metaphone | `DoubleMetaphone.Match` on codes of up to 6 characters: 1.0 if the primary codes are equal (strong), 0.9 if one word's primary equals the other's alternate (normal), 0.8 if only the alternates are equal (minimal) | 0.25 |
 
 **Short-key penalties.** Buckets with short simplified keys hold together less well: nearly every
@@ -294,7 +295,7 @@ don't belong together (`an`: Ann, Anh, Ahn). So a key of 1, 2 or 3 letters adds 
   Philips' original length is 4; longer codes tell long words apart (at 4, christopher shares KRST
   with ~500 words; at 6, with ~40) but change nothing for short words, whose codes are shorter anyway.
   Every word's codes are worked out when the word counts load and when the length changes (well under
-  a second, even for the NC file), so a search only compares numbers.
+  a second, even for the NC file), so a search only compares codes.
 - **Amphone length** (beside the Amphone penalty) does the same for Amphone codes: pick or type 1 to 16 (default 5).
   4 matches a few more variants (delores and dolores), but also many more unrelated names (christopher
   and christine); above 6 almost nothing changes.
