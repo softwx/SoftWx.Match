@@ -443,6 +443,14 @@ dotnet run --project examples/PersonBuilder -c Release -- 10000
 dotnet run --project examples/PersonBuilder -c Release -- 50000 --db C:\Temp\people.db --seed 42
 ```
 
+To publish a single-file executable (`PersonBuilder.exe` on Windows or `PersonBuilder` on Linux, without loose `.dll`
+files — requires `.NET 10` installed; `lowweightwords.sql` and `sqlite/schema.sql` sit beside it):
+
+```bash
+dotnet publish examples/PersonBuilder -c Release -r win-x64
+dotnet publish examples/PersonBuilder -c Release -r linux-x64
+```
+
 - **Target path:** Uses `--db <path>`, then the `SOFTWX_EXAMPLE_DB` environment variable, then
   `database/examples/people.db` (git-ignored). Paths under `database/sqlite/` and `database/sqlserver/` are always
   refused. If the target file already exists, `PersonBuilder` asks for `[y/N]` confirmation before overwriting it

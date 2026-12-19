@@ -36,12 +36,15 @@ namespace SoftWx.Match.PersonBuilder {
             return Path.GetFullPath("people.db");
         }
 
-        /// <summary>Walks up from the application directory to locate the repository root.</summary>
+        /// <summary>Walks up from the application directory (and current working directory) to locate the repository root.</summary>
         public static string? TryFindRepoRoot() {
-            for (DirectoryInfo? dir = new(AppContext.BaseDirectory); dir != null; dir = dir.Parent) {
-                if (File.Exists(Path.Combine(dir.FullName, "Data", "NCnamewordcounts.csv"))
-                    && Directory.Exists(Path.Combine(dir.FullName, "database"))) {
-                    return dir.FullName;
+            foreach (string startDir in new[] { AppContext.BaseDirectory, Environment.CurrentDirectory }) {
+                if (string.IsNullOrEmpty(startDir)) continue;
+                for (DirectoryInfo? dir = new(startDir); dir != null; dir = dir.Parent) {
+                    if (File.Exists(Path.Combine(dir.FullName, "Data", "NCnamewordcounts.csv"))
+                        && Directory.Exists(Path.Combine(dir.FullName, "database"))) {
+                        return dir.FullName;
+                    }
                 }
             }
             return null;
