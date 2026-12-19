@@ -19,6 +19,11 @@ part of the NuGet package.
   ```bash
   sqlite3 sqlite/example.db ".read sqlite/schema.sql" ".read lowweightwords.sql" ".read sqlite/example.sql" "VACUUM"
   ```
+- **Generate a larger sample SQLite database** (default `10,000` people, up to `500,000`, written to
+  `database/examples/people.db` without touching `sqlite/example.db`):
+  ```bash
+  dotnet run --project examples/PersonBuilder -c Release -- 10000
+  ```
 - **Run tests:** `dotnet test NameDatabase.Test` (see [Tests](#tests)).
 
 | Path | Description |
@@ -28,8 +33,9 @@ part of the NuGet package.
 | `sqlite/example.sql`, `sqlserver/example.sql` | Two sample people with all derived values written out. |
 | `sqlite/example.db` | Pre-built SQLite database generated from `sqlite/schema.sql`, `lowweightwords.sql`, and `sqlite/example.sql`. |
 | `NameDatabase/` | `PersonNameDatabase` C# class (`.NET 10`, zero database-driver NuGet dependencies). |
-| `NameDatabase.Test/` | MSTest suite covering `PersonNameDatabase`, the example search queries, and `sqlite/example.db` parity. |
-| `SoftWx.Match.Database.sln`, `Directory.Build.props` | Solution and build settings for `NameDatabase` and `NameDatabase.Test`. |
+| `examples/PersonBuilder/` | Console app that generates a realistic, reproducible SQLite sample database (`people.db`, git-ignored) for blocking and scoring experiments. |
+| `NameDatabase.Test/` | MSTest suite covering `PersonNameDatabase`, `PersonBuilder`, the example search queries, and `sqlite/example.db` parity. |
+| `SoftWx.Match.Database.sln`, `Directory.Build.props` | Solution and build settings for `NameDatabase`, `examples/PersonBuilder`, and `NameDatabase.Test`. |
 
 ---
 
@@ -426,6 +432,33 @@ functions. (Estimates below are from the 785,000 distinct words in `Data/NCnamew
 | **Best fit** | Interactive search with typos, batch matching, smaller vocabularies | In-database deduplication / pure-SQL scoring (words already in `NameWord`), or millisecond lookups on known words |
 
 ---
+
+## Sample Data Generator (`examples/PersonBuilder`)
+
+`examples/PersonBuilder` is a lightweight SQLite console app that builds a larger, realistic sample database on your
+machine (leaving `sqlite/example.db` and the schema scripts untouched):
+
+```bash
+dotnet run --project examples/PersonBuilder -c Release -- 10000
+dotnet run --project examples/PersonBuilder -c Release -- 50000 --db C:\Temp\people.db --seed 42
+```
+
+- **Target path:** Uses `--db <path>`, then the `SOFTWX_EXAMPLE_DB` environment variable, then
+  `database/examples/people.db` (git-ignored). Paths under `database/sqlite/` and `database/sqlserver/` are always
+  refused. If the target file already exists, `PersonBuilder` asks for `[y/N]` confirmation before overwriting it
+  unless `--force` is passed (existing files outside `database/examples/` without `PersonBuilder`'s SQLite
+  `application_id` marker also require `--force`).
+- **Data sources (no US Census data):** Combines `Data/NCnamewordcounts.csv` (frequency-weighted NC voter words with
+  light de-normalization for accents/`ñ`/`ç`, `O'` apostrophes, hyphens, and `Mc`/`St.`/`de la`/`van der`/`Abd al-`
+  forms), the Wikidata non-census rows of `SoftWx.Match.Test/NameData/givennames.txt` & `familynames.txt` (verbatim
+  raw names across scripts and cultures), and `Data/namegroups.csv` (always loaded in full into `SimplifiedNameGroup`).
+  Output is deterministic for a given `--seed` and set of `Data/` files.
+- **Cohorts & birthdates:** Generates up to `500,000` people, all with non-null birthdates spaced to average `min(5% of count, 100)`
+  people per birthdate. About 75% form a diverse base population (with ~5% having a second `PersonName`), and ~25% are
+  intentional pairs anchored to base people — real variant spellings/name-group partners, extra/missing non-conflicting
+  words, conflicting middle names/surnames/suffixes, spaced vs. fused forms, and a small slice of full/partial field
+  transpositions — with 75% exact and 25% fuzzy birthdates. Derived pairs are recorded in a compact
+  `PersonBuilderTruth` table (only in generated databases) to evaluate blocking and scoring.
 
 ## Tests
 
