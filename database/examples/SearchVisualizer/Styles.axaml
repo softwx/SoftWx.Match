@@ -17,6 +17,12 @@
           <SolidColorBrush x:Key="TabInactiveBackgroundBrush" Color="#E5E5E5" />
           <SolidColorBrush x:Key="TabHoverBackgroundBrush" Color="#ECECEC" />
           <SolidColorBrush x:Key="TabSelectedBackgroundBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="TierSolidBgBrush" Color="#E3F5E7" />
+          <SolidColorBrush x:Key="TierSolidFgBrush" Color="#155E25" />
+          <SolidColorBrush x:Key="TierPossibleBgBrush" Color="#FFF3DB" />
+          <SolidColorBrush x:Key="TierPossibleFgBrush" Color="#92400E" />
+          <SolidColorBrush x:Key="TierNoMatchBgBrush" Color="#EAEAEA" />
+          <SolidColorBrush x:Key="TierNoMatchFgBrush" Color="#444444" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="StatusSuccessBrush" Color="#6CCB7E" />
@@ -32,6 +38,12 @@
           <SolidColorBrush x:Key="TabInactiveBackgroundBrush" Color="#1A1A1A" />
           <SolidColorBrush x:Key="TabHoverBackgroundBrush" Color="#252525" />
           <SolidColorBrush x:Key="TabSelectedBackgroundBrush" Color="#2B2B2B" />
+          <SolidColorBrush x:Key="TierSolidBgBrush" Color="#1B3B23" />
+          <SolidColorBrush x:Key="TierSolidFgBrush" Color="#86EFAC" />
+          <SolidColorBrush x:Key="TierPossibleBgBrush" Color="#423015" />
+          <SolidColorBrush x:Key="TierPossibleFgBrush" Color="#FCD34D" />
+          <SolidColorBrush x:Key="TierNoMatchBgBrush" Color="#353535" />
+          <SolidColorBrush x:Key="TierNoMatchFgBrush" Color="#CCCCCC" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
@@ -115,6 +127,34 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="0,4,4,4" />
     <Setter Property="Padding" Value="12,10" />
+  </Style>
+
+  <!-- Tier section dividers in the scored candidate list. -->
+  <Style Selector="Border.tierDivider">
+    <Setter Property="Padding" Value="6,4" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="Margin" Value="0,3,0,2" />
+  </Style>
+  <Style Selector="Border.tierSolid">
+    <Setter Property="Background" Value="{DynamicResource TierSolidBgBrush}" />
+  </Style>
+  <Style Selector="Border.tierPossible">
+    <Setter Property="Background" Value="{DynamicResource TierPossibleBgBrush}" />
+  </Style>
+  <Style Selector="Border.tierNoMatch">
+    <Setter Property="Background" Value="{DynamicResource TierNoMatchBgBrush}" />
+  </Style>
+  <Style Selector="TextBlock.tierSolidText">
+    <Setter Property="Foreground" Value="{DynamicResource TierSolidFgBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.tierPossibleText">
+    <Setter Property="Foreground" Value="{DynamicResource TierPossibleFgBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.tierNoMatchText">
+    <Setter Property="Foreground" Value="{DynamicResource TierNoMatchFgBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 </Styles>
 

@@ -475,12 +475,13 @@ dotnet publish examples/PersonBuilder -p:PublishProfile=linux-x64
   transpositions — with 75% exact and 25% fuzzy birthdates. Derived pairs are recorded in a compact
   `PersonBuilderTruth` table (only in generated databases) to evaluate blocking and scoring.
 
-## Interactive Search & Blocking (`examples/PersonSearch` & `examples/SearchVisualizer`)
+## Interactive Search, Blocking & Scoring (`examples/PersonSearch` & `examples/SearchVisualizer`)
 
-`examples/PersonSearch` implements Stage-1 candidate blocking over SQLite using **pure, UDF-free SQL** (no custom
-SQLite functions, keeping the SQL easy to port to SQL Server without CLR). `examples/SearchVisualizer` is a
-cross-platform Avalonia desktop app (Windows & Linux) that lets you run ad-hoc or randomized mangled searches and
-experiment with every blocking and scoring lever:
+`examples/PersonSearch` implements the full two-stage search pipeline over SQLite: Stage-1 candidate blocking using
+**pure, UDF-free SQL** (no custom SQLite functions and no temp tables, keeping the SQL easy to port to SQL Server
+without CLR) plus Stage-2 in-memory C# scoring (`WordSimilarityScorer` and `CandidateScorer`). `examples/SearchVisualizer`
+is a cross-platform Avalonia desktop app (Windows & Linux) that displays scored, ranked candidates separated by
+**Solid Matches**, **Possible Matches**, and **Non-Matches** dividers, and lets you tune every blocking and scoring lever:
 
 ```bash
 dotnet publish examples/PersonBuilder -p:PublishProfile=win-x64
@@ -493,10 +494,10 @@ dotnet publish examples/SearchVisualizer -p:PublishProfile=win-x64
   you can rebuild `people.db` with `PersonBuilder` while `SearchVisualizer` stays open.
 - **Database views & static SQL scripts (no temp tables, no SQL UDFs):** Reusable relational logic lives in SQLite
   views (`examples/PersonSearch/Sql/views.sql`: `ReviewedSimplifiedNameGroupLink` and `PersonNameWordDetail`, applied
-  by `PersonBuilder` into `people.db`), and blocking queries live in static `.sql` scripts under
+  by `PersonBuilder` into `people.db`), and blocking/scoring batch queries live in static `.sql` scripts under
   `examples/PersonSearch/Sql/` (using SQLite's `json_each` + CTEs so there is no dynamic SQL string building and no
   `CREATE TEMP TABLE`).
-- **Blocking modes:**
+- **Stage 1 — Blocking modes:**
   - **Birthdate provided:** blocks by birthdate across exact + valid fuzzy variants (transposed day/month,
     non-zero-padded day digits, transposed year last-2 digits, and non-boundary-crossing day/month/year ±1) **plus**
     requiring ≥ 1 name-word match via `Exact | Simplified | Reviewed Group | Amphone` whenever a name is also entered
@@ -506,11 +507,25 @@ dotnet publish examples/SearchVisualizer -p:PublishProfile=win-x64
     `Amphone` codes (filtered in C# with `DamerauOSA` before joining `PersonNameToNameWord`), and optional spaced/fused
     variants; Pass 2 aggregates matching slots (`>= 2` substantive slots, or single-rare-word rescue evaluated on the
     query slot's total frequency).
-- **Random Search & Parameters dialog:** **Random Search** pulls a random person from the database, applies one or
-  more realistic manglings (birthdate variant, swapped letters, dropped/added word, full or partial field transposition),
-  fills the search fields, highlights the source person if found, and runs the search. **Options > Parameters...** opens
-  a tabbed dialog to edit or reset all thresholds, weights, birthdate variant scores, blocking controls, and word
-  similarity penalties.
+- **Stage 2 — Candidate scoring & ranking (`CandidateScorer`, `WordSimilarityScorer`):**
+  - Batch-fetches candidate words (`fetch_candidate_words.sql`) and reviewed group links (`fetch_group_links.sql`) in
+    zero-N+1 queries, then scores every word pair across `Exact`, `Initial` (first-letter match only), and all nine
+    `SoftWx.Match` methods (`SimplifiedName`, `NameGroup`, `Bigram`, `SortedBigram`, `Editex`, `Damerau`, `JaroWinkler`,
+    `Amphone`, lazy `DoubleMetaphone`), applying the same method and short-key penalties as `WordMatchVisualizer` plus
+    `MinWordMatchSimilarity` to discard weak incidental letter noise.
+  - Performs optimal 1-to-1 word alignment across each candidate's `PersonName` rows (with optional spaced/fused
+    collapsing penalized by `SpacedFusedPenalty`, `MismatchedNameTypePenalty`, `MismatchedPositionPenalty`,
+    `InitialWeight` for single-character initials — matching `lowweightwords.sql`'s `0.5` default for `'a'`–`'z'` —
+    a parameter-free denominator `min + (max(1, max) - max(1, min)) / (max(1, min) * max(1, max))`, and per-field
+    `MismatchedWordPenalty` for conflicting words).
+  - Combines birthdate and name scores via `BirthdateWeight` / `NameWeight` (`1 - BirthdateWeight`), sorts descending,
+    and groups rows under **Solid Matches**, **Possible Matches**, and **Non-Matches** dividers (hover any candidate
+    row for the full word-by-word score breakdown).
+- **Random Search & Parameters dialog:** **Random Search** picks a random person from the database, applies realistic
+  weighted manglings (missing/added word, DB-backed spelling/nickname variant or typo, birthdate variant, partial or
+  rare full transposition — guaranteed never to return an exact match), highlights the source person, and reports its
+  rank, tier, and score. **Options > Parameters...** opens a 3-tab dialog to edit or reset every threshold, weight,
+  birthdate variant score, blocking control, alignment/structure lever, and word-similarity penalty.
 
 ## Tests
 

@@ -130,6 +130,176 @@ namespace SoftWx.Match.PersonSearch {
         string StandardizedFamily,
         string? Notice = null);
 
+    /// <summary>Composite-score tier classifying a scored candidate against <see cref="SearchParameters"/> thresholds.</summary>
+    public enum MatchTier {
+        /// <summary>Composite score meets or exceeds <see cref="SearchParameters.SolidMatchThreshold"/>.</summary>
+        Solid = 0,
+        /// <summary>Composite score meets or exceeds <see cref="SearchParameters.PossibleMatchThreshold"/> (below Solid).</summary>
+        Possible = 1,
+        /// <summary>Composite score falls below <see cref="SearchParameters.PossibleMatchThreshold"/>.</summary>
+        NoMatch = 2
+    }
+
+    /// <summary>Word-level comparison method that produced the winning similarity for a matched word pair.</summary>
+    public enum WordMatchMethod {
+        /// <summary>Words did not meet <see cref="SearchParameters.MinWordMatchSimilarity"/>.</summary>
+        None = 0,
+        /// <summary>Exact standardized word match.</summary>
+        Exact = 1,
+        /// <summary>Single-letter initial matching the first letter of a full word.</summary>
+        Initial = 2,
+        /// <summary>Same <c>Transform.SimplifiedWord</c> key.</summary>
+        SimplifiedName = 3,
+        /// <summary>Linked by a reviewed <c>SimplifiedNameGroup</c> edge (1-hop or 2-hop).</summary>
+        NameGroup = 4,
+        /// <summary>Standard Sørensen-Dice bigram similarity.</summary>
+        Bigram = 5,
+        /// <summary>Sorted-pair Sørensen-Dice bigram similarity.</summary>
+        SortedBigram = 6,
+        /// <summary>Editex phonetic edit similarity.</summary>
+        Editex = 7,
+        /// <summary>Damerau-Levenshtein (OSA) similarity.</summary>
+        Damerau = 8,
+        /// <summary>Jaro-Winkler similarity.</summary>
+        JaroWinkler = 9,
+        /// <summary>Matching <c>Amphone</c> phonetic code.</summary>
+        Amphone = 10,
+        /// <summary>Matching <c>DoubleMetaphone</c> code.</summary>
+        DoubleMetaphone = 11
+    }
+
+    /// <summary>One aligned query-to-candidate word match inside a scored <see cref="CandidateName"/>.</summary>
+    public sealed record WordAlignmentDetail(
+        string QueryWord,
+        int QueryNameType,
+        int QueryPosition,
+        string CandidateWord,
+        int CandidateNameType,
+        int CandidatePosition,
+        double BaseSimilarity,
+        double AlignedSimilarity,
+        double EffectiveWeight,
+        WordMatchMethod Method,
+        string? GroupReason,
+        bool IsSpacedFused) {
+        /// <summary>Short display label for the winning method (e.g., <c>Exact</c>, <c>Nickname</c>, <c>Damerau</c>).</summary>
+        public string MethodLabel => Method switch {
+            WordMatchMethod.Exact => IsSpacedFused ? "Fused" : "Exact",
+            WordMatchMethod.Initial => "Initial",
+            WordMatchMethod.SimplifiedName => IsSpacedFused ? "Fused+Simp" : "Simplified",
+            WordMatchMethod.NameGroup => string.IsNullOrEmpty(GroupReason) ? "Group" : GroupReason,
+            WordMatchMethod.Bigram => "Bigram",
+            WordMatchMethod.SortedBigram => "SortedBigram",
+            WordMatchMethod.Editex => "Editex",
+            WordMatchMethod.Damerau => "Damerau",
+            WordMatchMethod.JaroWinkler => "JaroWinkler",
+            WordMatchMethod.Amphone => "Amphone",
+            WordMatchMethod.DoubleMetaphone => "DoubleMetaphone",
+            _ => "None"
+        };
+
+        /// <summary>Compact inline token description (e.g., <c>smith=smith</c> or <c>bill≈william (Nickname 0.95)</c>).</summary>
+        public string CompactText {
+            get {
+                bool swappedType = QueryNameType != CandidateNameType;
+                bool movedPos = !swappedType && QueryPosition != CandidatePosition;
+                string alignTag = swappedType ? " [G↔F]" : (movedPos ? " [pos]" : "");
+                if (Method == WordMatchMethod.Exact && !IsSpacedFused && !swappedType && !movedPos) {
+                    return $"{QueryWord}={CandidateWord}";
+                }
+                return $"{QueryWord}≈{CandidateWord} ({MethodLabel} {AlignedSimilarity.ToString("0.00", CultureInfo.InvariantCulture)}{alignTag})";
+            }
+        }
+    }
+
+    /// <summary>Detailed name-scoring breakdown for a single <see cref="CandidateName"/>.</summary>
+    public sealed record ScoredNameResult(
+        CandidateName Name,
+        double NameScore,
+        double MatchedScore,
+        double Denominator,
+        double ConflictWeight,
+        IReadOnlyList<WordAlignmentDetail> Matches,
+        IReadOnlyList<string> UnmatchedQueryWords,
+        IReadOnlyList<string> UnmatchedCandidateWords);
+
+    /// <summary>One candidate <c>Person</c> after Stage-2 scoring and tier classification.</summary>
+    public sealed record ScoredCandidate(
+        CandidatePerson Candidate,
+        ScoredNameResult? BestName,
+        double? BirthdateScore,
+        double? NameScore,
+        double CompositeScore,
+        MatchTier Tier) {
+        /// <summary>Winning display name (highest-scoring <c>PersonName</c> when name scoring ran, else Stage-1 primary).</summary>
+        public CandidateName DisplayName => BestName?.Name ?? Candidate.PrimaryName;
+
+        /// <summary>Compact one-line summary shown in the <c>Match Details</c> column.</summary>
+        public string MatchSummary {
+            get {
+                var parts = new List<string>(6);
+                if (Candidate.BirthdateMatch is { } dobMatch) {
+                    parts.Add(dobMatch.DisplayLabel);
+                } else if (BirthdateScore.HasValue) {
+                    parts.Add("DOB mismatch");
+                }
+                if (BestName != null) {
+                    foreach (WordAlignmentDetail m in BestName.Matches) {
+                        parts.Add(m.CompactText);
+                    }
+                    if (BestName.UnmatchedQueryWords.Count > 0) {
+                        parts.Add($"-{string.Join(", -", BestName.UnmatchedQueryWords)}");
+                    }
+                    if (BestName.UnmatchedCandidateWords.Count > 0) {
+                        parts.Add($"+{string.Join(", +", BestName.UnmatchedCandidateWords)}");
+                    }
+                }
+                return string.Join(" · ", parts);
+            }
+        }
+
+        /// <summary>Multi-line breakdown shown in the row tooltip.</summary>
+        public string MatchTooltip {
+            get {
+                var lines = new List<string>(8) {
+                    $"Composite: {CompositeScore.ToString("0.000", CultureInfo.InvariantCulture)} ({Tier})"
+                };
+                if (BirthdateScore.HasValue) {
+                    string dobDetail = Candidate.BirthdateMatch?.DisplayLabel ?? "No match";
+                    lines.Add($"Birthdate: {BirthdateScore.Value.ToString("0.000", CultureInfo.InvariantCulture)} ({dobDetail})");
+                }
+                if (BestName != null) {
+                    lines.Add($"Name: {BestName.NameScore.ToString("0.000", CultureInfo.InvariantCulture)} (matched {BestName.MatchedScore.ToString("0.00", CultureInfo.InvariantCulture)} / denom {BestName.Denominator.ToString("0.00", CultureInfo.InvariantCulture)}, conflict wt {BestName.ConflictWeight.ToString("0.00", CultureInfo.InvariantCulture)})");
+                    foreach (WordAlignmentDetail m in BestName.Matches) {
+                        lines.Add($"  • {m.CompactText} [wt {m.EffectiveWeight.ToString("0.00", CultureInfo.InvariantCulture)}]");
+                    }
+                    if (BestName.UnmatchedQueryWords.Count > 0) {
+                        lines.Add($"  • Unmatched query: {string.Join(", ", BestName.UnmatchedQueryWords)}");
+                    }
+                    if (BestName.UnmatchedCandidateWords.Count > 0) {
+                        lines.Add($"  • Extra candidate: {string.Join(", ", BestName.UnmatchedCandidateWords)}");
+                    }
+                }
+                if (!string.IsNullOrEmpty(Candidate.BlockedBySummary)) {
+                    lines.Add($"Blocked by: {Candidate.BlockedBySummary}");
+                }
+                return string.Join(Environment.NewLine, lines);
+            }
+        }
+    }
+
+    /// <summary>Complete output of Stage-1 blocking plus Stage-2 scoring, sorted by composite score descending.</summary>
+    public sealed record ScoredSearchResult(
+        BlockingResult Blocking,
+        IReadOnlyList<ScoredCandidate> Candidates,
+        TimeSpan ScoringElapsed,
+        int SolidCount,
+        int PossibleCount,
+        int NoMatchCount) {
+        /// <summary>Combined Stage-1 blocking + Stage-2 scoring wall time.</summary>
+        public TimeSpan TotalElapsed => Blocking.Elapsed + ScoringElapsed;
+    }
+
     /// <summary>A randomly selected database person with intentional mangling applied for ad-hoc testing.</summary>
     public sealed record RandomSearchSample(
         int SourcePersonId,

@@ -116,6 +116,9 @@ namespace SoftWx.Match.NameDatabase.Test {
             Assert.AreEqual(0.25, p.MismatchedNameTypePenalty);
             Assert.AreEqual(0.10, p.MismatchedPositionPenalty);
             Assert.AreEqual(0.15, p.MismatchedWordPenalty);
+            Assert.AreEqual(0.50, p.MinWordMatchSimilarity);
+            Assert.AreEqual(0.50, p.InitialWeight);
+            Assert.AreEqual(0.02, p.SpacedFusedPenalty);
         }
 
         [TestMethod]
@@ -202,6 +205,17 @@ namespace SoftWx.Match.NameDatabase.Test {
                     ("@MinSlots", 1),
                     ("@LimitPlusOne", 101));
                 StringAssert.Contains(namePlan, "IX_PersonNameToNameWord_NameWordId");
+
+                string candWordsPlan = Explain(ro, SearchSql.FetchCandidateWordsSql,
+                    ("@PersonNameIdsJson", "[1]"));
+                StringAssert.Contains(candWordsPlan, "SEARCH pnnw USING PRIMARY KEY (PersonNameId=?)");
+                Assert.IsFalse(candWordsPlan.Contains("TEMP B-TREE", StringComparison.OrdinalIgnoreCase),
+                    $"fetch_candidate_words.sql must avoid TEMP B-TREE sort (got: {candWordsPlan}).");
+
+                string groupLinksPlan = Explain(ro, SearchSql.FetchGroupLinksSql,
+                    ("@QueryKeysJson", "[\"stefen\"]"),
+                    ("@ReasonsJson", "[\"Spelling\",\"Nickname\"]"));
+                StringAssert.Contains(groupLinksPlan, "IX_SimplifiedNameGroup_MemberSimplified");
 
                 // TempViewsSql must never contain a bare CREATE VIEW (would fail on read-only connections).
                 Assert.IsFalse(SearchSql.TempViewsSql.Contains("CREATE VIEW ", StringComparison.OrdinalIgnoreCase));
@@ -523,12 +537,304 @@ namespace SoftWx.Match.NameDatabase.Test {
                             dbVariantsSeen++;
                         }
                         if (i < 15) {
-                            BlockingResult res = CandidateBlocker.Block(conn, sample.MangledQuery, p);
-                            Assert.IsNotNull(res.Candidates);
+                            ScoredSearchResult scored = CandidateScorer.Score(conn, sample.MangledQuery, CandidateBlocker.Block(conn, sample.MangledQuery, p), p);
+                            Assert.AreEqual(scored.Candidates.Count, scored.SolidCount + scored.PossibleCount + scored.NoMatchCount);
                         }
                     }
                     Assert.IsTrue(dbVariantsSeen > 0, "Expected RandomSearchGenerator to produce at least one DB-backed spelling or nickname variant.");
+
+                    // 3. CandidateScorer ranks non-conflicting Variant / ExtraOrMissingWord truth pairs in Solid or Possible.
+                    int nonConflictScored = 0;
+                    int solidOrPossible = 0;
+                    foreach (var pair in truthPairs.Where(t => t.Cohort is "Variant" or "ExtraOrMissingWord").Take(25)) {
+                        BlockingResult blk = CandidateBlocker.Block(conn, new SearchQuery(pair.Given, pair.Family, pair.Dob), p);
+                        ScoredSearchResult sc = CandidateScorer.Score(conn, new SearchQuery(pair.Given, pair.Family, pair.Dob), blk, p);
+                        ScoredCandidate? anchor = sc.Candidates.FirstOrDefault(c => c.Candidate.PersonId == pair.AnchorId);
+                        Assert.IsNotNull(anchor);
+                        nonConflictScored++;
+                        if (anchor.Tier is MatchTier.Solid or MatchTier.Possible) solidOrPossible++;
+                    }
+                    Assert.IsTrue(nonConflictScored > 0);
+                    Assert.AreEqual(nonConflictScored, solidOrPossible, "Variant/extra-word truth pairs should score Solid or Possible.");
                 }
+            } finally {
+                if (File.Exists(dbPath)) File.Delete(dbPath);
+            }
+        }
+
+        [TestMethod]
+        public void WordSimilarityScorerCoversAllMethodsInitialGuardAndBoundaryPrecision() {
+            SearchParameters p = SearchParameters.CreateDefault();
+            var groups = new Dictionary<(string, string), GroupLinkInfo> {
+                [("bil", "wiliam")] = new(0.95, "Nickname"),
+                [("al", "el")] = new(0.90, "Spelling")
+            };
+            var scorer = new WordSimilarityScorer(p, groups);
+
+            static WordInfo Info(string w) => new(w, PersonNameDatabase.SimplifiedKey(w), w.Length >= 2 ? PersonNameDatabase.PhoneticCode(w) : null);
+
+            // Exact & single-letter initial guard (never let Jaro-Winkler match "a" inside "mary").
+            WordPairScore exact = scorer.Score(Info("smith"), Info("smith"));
+            Assert.AreEqual(1.0, exact.Similarity);
+            Assert.AreEqual(WordMatchMethod.Exact, exact.Method);
+
+            WordPairScore initMatch = scorer.Score(Info("a"), Info("alan"));
+            Assert.AreEqual(0.80, initMatch.Similarity);
+            Assert.AreEqual(WordMatchMethod.Initial, initMatch.Method);
+
+            WordPairScore initFalse = scorer.Score(Info("a"), Info("mary"));
+            Assert.AreEqual(0.0, initFalse.Similarity);
+            Assert.AreEqual(WordMatchMethod.None, initFalse.Method);
+
+            // Unrelated full words ("john" vs "robert", JaroWinkler ~0.252) dropped below MinWordMatchSimilarity (0.50).
+            WordPairScore unrelated = scorer.Score(Info("john"), Info("robert"));
+            Assert.AreEqual(0.0, unrelated.Similarity);
+            Assert.AreEqual(WordMatchMethod.None, unrelated.Method);
+
+            // SimplifiedName ("catherine" and "katherine" both simplify to "katrin") & NameGroup (short-key penalty).
+            WordPairScore simp = scorer.Score(Info("catherine"), Info("katherine"));
+            Assert.AreEqual(WordMatchMethod.SimplifiedName, simp.Method);
+            Assert.AreEqual(0.96, simp.Similarity);
+
+            WordPairScore grp = scorer.Score(Info("bill"), Info("william"));
+            Assert.AreEqual(WordMatchMethod.NameGroup, grp.Method);
+            Assert.AreEqual("Nickname", grp.GroupReason);
+            Assert.AreEqual(0.85, grp.Similarity); // 0.95 - 0.05 (NameGroup) - 0.05 (ShortKey3 "bil")
+
+            // Exact IEEE-754 boundary check: 0.50 + 0.12 = 0.6200000000000001 must NOT drop a raw 0.62 match!
+            // "abcdef" (5 bigrams) vs "abcxyz" (5 bigrams) -> 2 shared ("ab","bc"), raw = 4/10 = 0.40;
+            // "abcde" (4 bigrams) vs "abcdx" (4 bigrams) -> 3 shared ("ab","bc","cd"), raw = 6/8 = 0.75.
+            // Use BigramPenalty = 0.25 so 0.75 - 0.25 = 0.50 exactly (0.50 + 0.25 = 0.75).
+            // Also test 0.62 - 0.12 = 0.50 with Damerau on a pair whose raw is 0.625 -> penalty 0.125, and
+            // BigramDice raw = 2*4/(7+6) or raw = 0.62 (e.g. DamerauPenalty = 0.12 on raw 0.62? Use Editex/Bigram with penalty 0.12 on 0.625, and specifically 0.62 with a custom penalty).
+            SearchParameters boundaryP = SearchParameters.CreateDefault();
+            boundaryP.SimplifiedNamePenalty = 1.0;
+            boundaryP.NameGroupPenalty = 1.0;
+            boundaryP.SortedBigramPenalty = 1.0;
+            boundaryP.EditexPenalty = 1.0;
+            boundaryP.DamerauPenalty = 1.0;
+            boundaryP.JaroWinklerPenalty = 1.0;
+            boundaryP.AmphonePenalty = 1.0;
+            boundaryP.DoubleMetaphonePenalty = 1.0;
+            boundaryP.BigramPenalty = 0.12;
+            boundaryP.MinWordMatchSimilarity = 0.50;
+            // "robert" (5 bigrams) vs "roberx" (5 bigrams): 4 shared -> raw = 8/10 = 0.80 -> 0.80 - 0.12 = 0.68.
+            // Check exact boundary 0.50 with BigramPenalty = 0.30 (0.80 - 0.30 = 0.50, while 0.50 + 0.30 = 0.80):
+            boundaryP.BigramPenalty = 0.30;
+            var boundaryScorer = new WordSimilarityScorer(boundaryP, null);
+            WordPairScore boundaryHit = boundaryScorer.Score(Info("robert"), Info("roberx"));
+            Assert.AreEqual(WordMatchMethod.Bigram, boundaryHit.Method);
+            Assert.AreEqual(0.50, boundaryHit.Similarity);
+
+            // Isolate DoubleMetaphone lazily when all other methods are disabled.
+            SearchParameters dmP = SearchParameters.CreateDefault();
+            dmP.SimplifiedNamePenalty = 1.0;
+            dmP.NameGroupPenalty = 1.0;
+            dmP.BigramPenalty = 1.0;
+            dmP.SortedBigramPenalty = 1.0;
+            dmP.EditexPenalty = 1.0;
+            dmP.DamerauPenalty = 1.0;
+            dmP.JaroWinklerPenalty = 1.0;
+            dmP.AmphonePenalty = 1.0;
+            var dmScorer = new WordSimilarityScorer(dmP, null);
+            WordPairScore dmHit = dmScorer.Score(Info("smith"), Info("schmidt"));
+            Assert.AreEqual(WordMatchMethod.DoubleMetaphone, dmHit.Method);
+            Assert.IsTrue(dmHit.Similarity >= 0.55);
+        }
+
+        [TestMethod]
+        public void CandidateScorerMonotonicInitialsConflictsTranspositionsAndSpacedFused() {
+            string dbPath = CreateTempSqliteDb(out SqliteConnection setupConn);
+            try {
+                var dob = new DateOnly(1988, 6, 15);
+                int idExact, idMatchInit, idOmitInit, idConflictInit, idConflictInitFull, idConflictMid, idConflictFirst;
+                int idPartialTarget, idFullTarget, idPosSwapTarget;
+                int idMaryAnnExact, idMaryannFused, idMaryannAnn, idDelosFused, idCrossFieldOmit;
+
+                using (setupConn) {
+                    var db = new PersonNameDatabase(setupConn, DatabaseKind.Sqlite);
+                    idExact = db.AddPerson(dob, "John A", "Smith").PersonId;
+                    idMatchInit = db.AddPerson(dob, "John Albert", "Smith").PersonId;
+                    idOmitInit = db.AddPerson(dob, "John", "Smith").PersonId;
+                    idConflictInit = db.AddPerson(dob, "John B", "Smith").PersonId;
+                    idConflictInitFull = db.AddPerson(dob, "John Brian", "Smith").PersonId;
+                    idConflictMid = db.AddPerson(dob, "John Alan", "Smith").PersonId;
+                    idConflictFirst = db.AddPerson(dob, "Robert", "Smith").PersonId;
+
+                    idPartialTarget = db.AddPerson(dob, "Juan", "Gomez Portillo").PersonId;
+                    idFullTarget = db.AddPerson(dob, "Mary", "Jones").PersonId;
+                    idPosSwapTarget = db.AddPerson(dob, "Mary Ann", "Miller").PersonId;
+
+                    idMaryAnnExact = db.AddPerson(dob, "Mary Ann", "Wilson").PersonId;
+                    idMaryannFused = db.AddPerson(dob, "Maryann", "Wilson").PersonId;
+                    idMaryannAnn = db.AddPerson(dob, "Maryann Ann", "Wilson").PersonId;
+                    idDelosFused = db.AddPerson(dob, "Maria", "Delos Santos").PersonId;
+                    idCrossFieldOmit = db.AddPerson(dob, "Mary", "Miller Lopez").PersonId;
+                    db.UpdateFrequencies();
+                }
+
+                SearchParameters p = SearchParameters.CreateDefault();
+
+                // 1. Monotonic initial & conflict ordering for query "John A | Smith" (name-only + with DOB).
+                ScoredSearchResult initNameRes = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("John A", "Smith", null), p);
+                double ScoreOf(ScoredSearchResult r, int pid) => r.Candidates.Single(c => c.Candidate.PersonId == pid).NameScore!.Value;
+                Assert.AreEqual(1.000, ScoreOf(initNameRes, idExact));
+                Assert.IsTrue(ScoreOf(initNameRes, idMatchInit) > ScoreOf(initNameRes, idOmitInit), "Matching initial must outrank omitted initial.");
+                Assert.IsTrue(ScoreOf(initNameRes, idOmitInit) > ScoreOf(initNameRes, idConflictInit), "Omitted initial must outrank conflicting initial.");
+                Assert.IsTrue(ScoreOf(initNameRes, idConflictInit) > ScoreOf(initNameRes, idConflictInitFull));
+
+                // Conflicting first name ("John Smith" vs "Robert Smith") on exact DOB drops to Non-Match (< 0.80).
+                ScoredSearchResult firstConflictDob = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("John", "Smith", dob), p);
+                ScoredCandidate robert = firstConflictDob.Candidates.Single(c => c.Candidate.PersonId == idConflictFirst);
+                Assert.AreEqual(MatchTier.NoMatch, robert.Tier);
+                Assert.IsTrue(robert.CompositeScore < 0.80, $"Expected conflicting first name < 0.80 even on exact DOB, got {robert.CompositeScore:F3}.");
+
+                // Conflicting middle name ("John Alan Smith" vs "John Brian Smith") triggers 1.0 conflict weight.
+                ScoredSearchResult midConflict = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("John Alan", "Smith", dob), p);
+                ScoredCandidate brian = midConflict.Candidates.Single(c => c.Candidate.PersonId == idConflictInitFull);
+                Assert.AreEqual(1.0, brian.BestName!.ConflictWeight);
+                Assert.AreEqual(MatchTier.Possible, brian.Tier);
+
+                // Per-field conflict isolation: "Mary Ann | Miller" vs "Mary | Miller Lopez" has 0 conflict weight!
+                ScoredSearchResult crossOmit = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Mary Ann", "Miller", dob), p);
+                ScoredCandidate crossCand = crossOmit.Candidates.Single(c => c.Candidate.PersonId == idCrossFieldOmit);
+                Assert.AreEqual(0.0, crossCand.BestName!.ConflictWeight, "Omitted middle name + extra surname must not count as a conflict.");
+
+                // 2. Partial dual-surname transposition, full transposition, and within-field position swap.
+                ScoredSearchResult partialRes = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Juan Gomez", "Portillo", dob), p);
+                ScoredCandidate partialCand = partialRes.Candidates.Single(c => c.Candidate.PersonId == idPartialTarget);
+                Assert.AreEqual(MatchTier.Solid, partialCand.Tier);
+
+                ScoredSearchResult fullSwapRes = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Jones", "Mary", dob), p);
+                ScoredCandidate fullSwapCand = fullSwapRes.Candidates.Single(c => c.Candidate.PersonId == idFullTarget);
+                Assert.AreEqual(0.750, fullSwapCand.NameScore!.Value);
+                Assert.AreEqual(0.900, fullSwapCand.CompositeScore);
+                Assert.AreEqual(MatchTier.Possible, fullSwapCand.Tier);
+
+                ScoredSearchResult posSwapRes = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Ann Mary", "Miller", null), p);
+                ScoredCandidate posSwapCand = posSwapRes.Candidates.Single(c => c.Candidate.PersonId == idPosSwapTarget);
+                Assert.IsTrue(posSwapCand.NameScore!.Value > 0.90 && posSwapCand.NameScore.Value < 1.0);
+
+                // 3. Spaced vs. fused: exact "Mary Ann" > fused "Maryann" (SpacedFusedPenalty = 0.02); "Maryann Ann" does not steal exact "ann".
+                ScoredSearchResult fusedRes = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Mary Ann", "Wilson", null), p);
+                ScoredCandidate exactMa = fusedRes.Candidates.Single(c => c.Candidate.PersonId == idMaryAnnExact);
+                ScoredCandidate fusedMa = fusedRes.Candidates.Single(c => c.Candidate.PersonId == idMaryannFused);
+                ScoredCandidate stealGuard = fusedRes.Candidates.Single(c => c.Candidate.PersonId == idMaryannAnn);
+                Assert.AreEqual(1.000, exactMa.NameScore!.Value);
+                Assert.IsTrue(fusedMa.NameScore!.Value < exactMa.NameScore.Value && fusedMa.NameScore.Value >= 0.98);
+                Assert.IsTrue(stealGuard.BestName!.Matches.Any(m => m.QueryWord == "ann" && m.CandidateWord == "ann" && !m.IsSpacedFused));
+
+                // "De Los Santos" vs "Delos Santos": fused token inherits "delos" DB weight (0.3), scoring ~0.99+.
+                ScoredSearchResult delosRes = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Maria", "De Los Santos", dob), p);
+                ScoredCandidate delosCand = delosRes.Candidates.Single(c => c.Candidate.PersonId == idDelosFused);
+                Assert.AreEqual(MatchTier.Solid, delosCand.Tier);
+                Assert.IsTrue(delosCand.NameScore!.Value >= 0.98);
+
+                // 4. Duplicate query words ("John John" vs "John" on DOB) and degenerate punctuation-only query ("!!!").
+                ScoredSearchResult dupRes = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("John John", "Smith", dob), p);
+                ScoredCandidate johnCand = dupRes.Candidates.Single(c => c.Candidate.PersonId == idOmitInit);
+                Assert.IsTrue(johnCand.NameScore!.Value < 1.0, "Duplicate query word must not score 1.0 against single stored word.");
+
+                ScoredSearchResult punctRes = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("!!!", "???", null), p);
+                Assert.AreEqual(0, punctRes.Candidates.Count);
+            } finally {
+                if (File.Exists(dbPath)) File.Delete(dbPath);
+            }
+        }
+
+        [TestMethod]
+        public void CandidateScorerMultiAliasFuzzyDobCompositeTiersAndSorting() {
+            string dbPath = CreateTempSqliteDb(out SqliteConnection setupConn);
+            try {
+                var dob = new DateOnly(1992, 4, 12);
+                int idAlias, idFuzzyDob, idNonMatch;
+                using (setupConn) {
+                    var db = new PersonNameDatabase(setupConn, DatabaseKind.Sqlite);
+                    idAlias = db.AddPerson(dob, "Maria", "Lopez").PersonId;
+                    db.AddName(idAlias, "Mary", "Smith"); // Alternate married name on same Person
+                    idFuzzyDob = db.AddPerson(new DateOnly(1992, 4, 13), "Mary", "Smith").PersonId; // Day +1 (0.80)
+                    idNonMatch = db.AddPerson(dob, "Katherine", "Smith").PersonId; // Conflicting first name on same DOB
+                    db.UpdateFrequencies();
+                }
+
+                SearchParameters p = SearchParameters.CreateDefault();
+
+                // 1. Combined DOB + Name search: alias picks "Mary Smith" (1.0 Solid), fuzzy DOB scores 0.880 (Possible), Katherine scores Non-Match.
+                ScoredSearchResult res = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Mary", "Smith", dob), p);
+                Assert.AreEqual(3, res.Candidates.Count);
+                Assert.AreEqual(1, res.SolidCount);
+                Assert.AreEqual(1, res.PossibleCount);
+                Assert.AreEqual(1, res.NoMatchCount);
+
+                Assert.AreEqual(idAlias, res.Candidates[0].Candidate.PersonId);
+                Assert.AreEqual("Mary", res.Candidates[0].DisplayName.GivenNames);
+                Assert.AreEqual(1.000, res.Candidates[0].CompositeScore);
+                Assert.AreEqual(MatchTier.Solid, res.Candidates[0].Tier);
+
+                Assert.AreEqual(idFuzzyDob, res.Candidates[1].Candidate.PersonId);
+                Assert.AreEqual(0.80, res.Candidates[1].BirthdateScore);
+                Assert.AreEqual(1.00, res.Candidates[1].NameScore);
+                Assert.AreEqual(0.880, res.Candidates[1].CompositeScore);
+                Assert.AreEqual(MatchTier.Possible, res.Candidates[1].Tier);
+
+                Assert.AreEqual(idNonMatch, res.Candidates[2].Candidate.PersonId);
+                Assert.AreEqual(MatchTier.NoMatch, res.Candidates[2].Tier);
+
+                // 2. Birthdate-only search: NameScore is null, CompositeScore == BirthdateScore.
+                ScoredSearchResult dobOnly = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("", "", dob), p);
+                Assert.IsTrue(dobOnly.Candidates.All(c => c.NameScore == null && c.BirthdateScore == c.CompositeScore));
+                Assert.AreEqual(MatchTier.Solid, dobOnly.Candidates[0].Tier);
+
+                // 3. Name-only search: BirthdateScore is null, CompositeScore == NameScore.
+                ScoredSearchResult nameOnly = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Mary", "Smith", null), p);
+                Assert.IsTrue(nameOnly.Candidates.All(c => c.BirthdateScore == null && c.NameScore == c.CompositeScore));
+                Assert.AreEqual(1.000, nameOnly.Candidates[0].CompositeScore);
+            } finally {
+                if (File.Exists(dbPath)) File.Delete(dbPath);
+            }
+        }
+
+        [TestMethod]
+        public void CandidateScorerHandlesAllTiesDpGreedyFallbackSingleLetterNoFuseAndSimplifiedFusedWeight() {
+            string dbPath = CreateTempSqliteDb(out SqliteConnection setupConn);
+            try {
+                var dob = new DateOnly(1990, 8, 20);
+                int idJr, idDeLoz, idAllTies12, idGreedy13;
+                using (setupConn) {
+                    var db = new PersonNameDatabase(setupConn, DatabaseKind.Sqlite);
+                    idJr = db.AddPerson(dob, "John Jr", "Smith").PersonId;
+                    idDeLoz = db.AddPerson(dob, "Maria", "De Loz Santos").PersonId;
+                    idAllTies12 = db.AddPerson(dob, "A A A A A A A A A A A A", "Ties").PersonId; // 12 identical initials + 1 surname
+                    idGreedy13 = db.AddPerson(dob, "A A A A A A A A A A A A A", "Greedy").PersonId; // 13 identical initials + 1 surname
+                    db.UpdateFrequencies();
+                }
+
+                SearchParameters p = SearchParameters.CreateDefault();
+
+                // 1. Single-letter initials "J R" must NOT fuse into suffix "jr" (matching Stage 1).
+                ScoredSearchResult jrRes = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("John J R", "Smith", dob), p);
+                ScoredCandidate jrCand = jrRes.Candidates.Single(c => c.Candidate.PersonId == idJr);
+                Assert.IsFalse(jrCand.BestName!.Matches.Any(m => m.IsSpacedFused), "1-letter initials must not fuse into 'jr'.");
+
+                // 2. Simplified fused weight: candidate "De Loz" fused to "deloz" matching query "Delos" (weight 0.3) inherits 0.3.
+                ScoredSearchResult delozRes = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Maria", "Delos Santos", dob), p);
+                ScoredCandidate delozCand = delozRes.Candidates.Single(c => c.Candidate.PersonId == idDeLoz);
+                WordAlignmentDetail? fusedHit = delozCand.BestName!.Matches.FirstOrDefault(m => m.IsSpacedFused);
+                Assert.IsNotNull(fusedHit);
+                Assert.AreEqual(0.3, fusedHit.EffectiveWeight, 1e-9);
+
+                // 3. 8 x 12 all-ties bitmask DP completes in milliseconds (never exponential hang) and matches all 8.
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                ScoredSearchResult tiesRes = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("A A A A A A A", "Ties", dob), p);
+                sw.Stop();
+                Assert.IsTrue(sw.ElapsedMilliseconds < 2000, $"8x12 all-ties DP took too long: {sw.ElapsedMilliseconds} ms.");
+                ScoredCandidate tiesCand = tiesRes.Candidates.Single(c => c.Candidate.PersonId == idAllTies12);
+                Assert.AreEqual(8, tiesCand.BestName!.Matches.Count);
+
+                // 4. > 8 x 12 triggers greedy fallback cleanly without error and matches all 10 query tokens.
+                ScoredSearchResult greedyRes = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("A A A A A A A A A", "Greedy", dob), p);
+                ScoredCandidate greedyCand = greedyRes.Candidates.Single(c => c.Candidate.PersonId == idGreedy13);
+                Assert.AreEqual(10, greedyCand.BestName!.Matches.Count);
             } finally {
                 if (File.Exists(dbPath)) File.Delete(dbPath);
             }

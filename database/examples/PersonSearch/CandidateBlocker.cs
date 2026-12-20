@@ -23,8 +23,8 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Environment variable overriding the default example database path.</summary>
         public const string EnvVarName = "SOFTWX_EXAMPLE_DB";
 
-        private const int GivenNameType = 1;
-        private const int FamilyNameType = 2;
+        internal const int GivenNameType = 1;
+        internal const int FamilyNameType = 2;
         private const double SameNameTypeTiebreaker = 1e-6;
         private const int MaxPhoneticRowsPerCode = 2000;
 
@@ -672,8 +672,8 @@ namespace SoftWx.Match.PersonSearch {
             return pairs;
         }
 
-        // Fetches exact NameWord rows via Sql/fetch_words_by_exact.sql.
-        private static Dictionary<string, NameWordRow> FetchWordsByExact(SqliteConnection conn, HashSet<string> words) {
+        // Fetches exact NameWord rows via Sql/fetch_words_by_exact.sql (shared with CandidateScorer).
+        internal static Dictionary<string, NameWordRow> FetchWordsByExact(SqliteConnection conn, HashSet<string> words) {
             var result = new Dictionary<string, NameWordRow>(StringComparer.Ordinal);
             if (words.Count == 0) return result;
             using SqliteCommand cmd = conn.CreateCommand();
@@ -681,7 +681,8 @@ namespace SoftWx.Match.PersonSearch {
             cmd.Parameters.AddWithValue("@WordsJson", SerializeStringArray(words));
             using SqliteDataReader reader = cmd.ExecuteReader();
             while (reader.Read()) {
-                var row = new NameWordRow(reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.GetDouble(3), reader.GetInt32(4));
+                string? phonetic = reader.IsDBNull(5) ? null : reader.GetString(5);
+                var row = new NameWordRow(reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.GetDouble(3), reader.GetInt32(4), phonetic);
                 result[row.Word] = row;
             }
             return result;
@@ -745,13 +746,13 @@ namespace SoftWx.Match.PersonSearch {
             return Encoding.UTF8.GetString(buffer.WrittenSpan);
         }
 
-        private static string SerializeStringArray(IEnumerable<string> values) => SerializeJson(writer => {
+        internal static string SerializeStringArray(IEnumerable<string> values) => SerializeJson(writer => {
             writer.WriteStartArray();
             foreach (string v in values) writer.WriteStringValue(v);
             writer.WriteEndArray();
         });
 
-        private static string SerializeIntArray(IEnumerable<int> values) => SerializeJson(writer => {
+        internal static string SerializeIntArray(IEnumerable<int> values) => SerializeJson(writer => {
             writer.WriteStartArray();
             foreach (int v in values) writer.WriteNumberValue(v);
             writer.WriteEndArray();
@@ -819,8 +820,14 @@ namespace SoftWx.Match.PersonSearch {
             int PrimarySlot,
             bool IsFullFused);
 
-        // NameWord row projection returned by Pass-1 SQL lookups.
-        private sealed record NameWordRow(int Id, string Word, string Simplified, double Weight, int Frequency);
+        // NameWord row projection returned by Pass-1 and Stage-2 SQL lookups.
+        internal sealed record NameWordRow(
+            int Id,
+            string Word,
+            string Simplified,
+            double Weight,
+            int Frequency,
+            string? PhoneticCode = null);
 
         // Grouped Pass-1 expansion results returned by Sql/expand_name_words.sql.
         private sealed record ExpandedWordSets(

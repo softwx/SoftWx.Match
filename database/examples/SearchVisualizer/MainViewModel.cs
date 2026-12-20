@@ -27,31 +27,75 @@ namespace SoftWx.Match.SearchVisualizer {
         Error
     }
 
-    /// <summary>Display row representing one blocked candidate person in the main candidate list.</summary>
-    public sealed record CandidateRow(
-        int PersonId,
-        string GivenNames,
-        string FamilyNames,
-        string BirthdateText,
-        string AlternateNamesText,
-        string BlockedBy,
-        bool IsRandomSource) {
-        /// <summary>Formatted person ID for right-aligned display.</summary>
-        public string PersonIdText => PersonId.ToString(CultureInfo.InvariantCulture);
+    /// <summary>Base type for items rendered inside the virtualized candidate list (tier dividers and candidate rows).</summary>
+    public abstract record ResultListItem;
 
-        /// <summary>Builds a display row from a <see cref="CandidatePerson"/>.</summary>
-        public static CandidateRow FromCandidate(CandidatePerson person, int? randomSourcePersonId) => new(
-            person.PersonId,
-            person.PrimaryName.GivenNames,
-            person.PrimaryName.FamilyNames,
-            person.BirthdateText,
-            person.AlternateNamesText,
-            person.BlockedBySummary,
-            randomSourcePersonId.HasValue && person.PersonId == randomSourcePersonId.Value);
+    /// <summary>Section divider bar separating Solid Matches, Possible Matches, and Non-Matches.</summary>
+    public sealed record TierDividerRow(MatchTier Tier, string HeaderText, int Count) : ResultListItem {
+        /// <summary>True when this divider is for Solid Matches.</summary>
+        public bool IsSolid => Tier == MatchTier.Solid;
+        /// <summary>True when this divider is for Possible Matches.</summary>
+        public bool IsPossible => Tier == MatchTier.Possible;
+        /// <summary>True when this divider is for Non-Matches.</summary>
+        public bool IsNoMatch => Tier == MatchTier.NoMatch;
     }
 
-    /// <summary>View model driving <see cref="MainWindow"/>: database loading, blocking searches, random mangled
-    /// searches, and active <see cref="SearchParameters"/>.</summary>
+    /// <summary>Display row representing one scored candidate person in the main candidate list.
+    /// Computes <see cref="MatchDetails"/> and <see cref="MatchTooltip"/> lazily so off-screen rows in large
+    /// virtualized lists allocate no explanation strings.</summary>
+    public sealed record CandidateRow : ResultListItem {
+        private readonly ScoredCandidate scored;
+        private string? matchDetails;
+        private string? matchTooltip;
+
+        private CandidateRow(ScoredCandidate scored, bool isRandomSource) {
+            this.scored = scored;
+            IsRandomSource = isRandomSource;
+        }
+
+        /// <summary>Candidate <c>PersonId</c>.</summary>
+        public int PersonId => scored.Candidate.PersonId;
+
+        /// <summary>Formatted composite score (<c>0.000</c>).</summary>
+        public string ScoreText => scored.CompositeScore.ToString("0.000", CultureInfo.InvariantCulture);
+
+        /// <summary>Formatted birthdate score (<c>0.00</c>) or dash when no birthdate was entered.</summary>
+        public string DobScoreText => scored.BirthdateScore?.ToString("0.00", CultureInfo.InvariantCulture) ?? "—";
+
+        /// <summary>Formatted name score (<c>0.00</c>) or dash when no name was entered.</summary>
+        public string NameScoreText => scored.NameScore?.ToString("0.00", CultureInfo.InvariantCulture) ?? "—";
+
+        /// <summary>Formatted person ID for right-aligned display.</summary>
+        public string PersonIdText => scored.Candidate.PersonId.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>Winning candidate given name(s).</summary>
+        public string GivenNames => scored.DisplayName.GivenNames;
+
+        /// <summary>Winning candidate family name(s).</summary>
+        public string FamilyNames => scored.DisplayName.FamilyNames;
+
+        /// <summary>Formatted birthdate (<c>yyyy-MM-dd</c>) or empty.</summary>
+        public string BirthdateText => scored.Candidate.BirthdateText;
+
+        /// <summary>Alternate name indicator (e.g. <c>+1 alt</c>).</summary>
+        public string AlternateNamesText => scored.Candidate.AlternateNamesText;
+
+        /// <summary>Lazily formatted inline match summary.</summary>
+        public string MatchDetails => matchDetails ??= scored.MatchSummary;
+
+        /// <summary>Lazily formatted multi-line tooltip breakdown.</summary>
+        public string MatchTooltip => matchTooltip ??= scored.MatchTooltip;
+
+        /// <summary>True when this row is the source person picked by Random Search.</summary>
+        public bool IsRandomSource { get; }
+
+        /// <summary>Builds a display row from a <see cref="ScoredCandidate"/>.</summary>
+        public static CandidateRow FromScored(ScoredCandidate scored, int? randomSourcePersonId) =>
+            new(scored, randomSourcePersonId.HasValue && scored.Candidate.PersonId == randomSourcePersonId.Value);
+    }
+
+    /// <summary>View model driving <see cref="MainWindow"/>: database loading, blocking &amp; scoring searches,
+    /// random mangled searches, and active <see cref="SearchParameters"/>.</summary>
     public sealed class MainViewModel : INotifyPropertyChanged {
         private string databasePath;
         private bool databaseReady;
@@ -66,7 +110,7 @@ namespace SoftWx.Match.SearchVisualizer {
         private bool isBusy;
         private string statusText = "Ready.";
         private StatusKind statusKind = StatusKind.Normal;
-        private IReadOnlyList<CandidateRow> candidates = [];
+        private IReadOnlyList<ResultListItem> candidates = [];
         private int searchSequence;
 
         /// <summary>Initializes the view model, resolving the startup database path.</summary>
@@ -82,8 +126,8 @@ namespace SoftWx.Match.SearchVisualizer {
         /// <summary>Active blocking/scoring levers (editable via the Parameters dialog).</summary>
         public SearchParameters Parameters { get; private set; }
 
-        /// <summary>Current candidate rows displayed in the scrollable list (swapped atomically for 1 UI notification).</summary>
-        public IReadOnlyList<CandidateRow> Candidates {
+        /// <summary>Current candidate rows and tier dividers displayed in the scrollable list (swapped atomically for 1 UI notification).</summary>
+        public IReadOnlyList<ResultListItem> Candidates {
             get => candidates;
             private set => SetProperty(ref candidates, value);
         }
@@ -307,12 +351,14 @@ namespace SoftWx.Match.SearchVisualizer {
         /// the search boxes, and runs the search.</summary>
         public async Task RunRandomSearchAsync() {
             if (!DatabaseReady || IsBusy) return;
+            int seq = ++searchSequence;
             string dbPath = DatabasePath;
             SearchParameters snapshot = Parameters.Clone();
             IsBusy = true;
             SetStatus("Picking random person...", StatusKind.Normal);
             try {
                 RandomSearchSample sample = await Task.Run(() => RandomSearchGenerator.Generate(dbPath, snapshot));
+                if (seq != searchSequence) return; // Discard if Clear or Reload occurred while generating.
                 suppressRandomClear = true;
                 try {
                     GivenNames = sample.MangledQuery.GivenNames;
@@ -326,11 +372,13 @@ namespace SoftWx.Match.SearchVisualizer {
                 ValidateBirthdateInput();
                 UpdateQueryPreview();
             } catch (Exception ex) {
+                if (seq != searchSequence) return;
                 IsBusy = false;
                 SetStatus($"Random search failed: {ex.Message}", StatusKind.Error);
                 return;
             }
 
+            if (seq != searchSequence) return;
             IsBusy = false;
             await ExecuteSearchAsync();
         }
@@ -362,47 +410,47 @@ namespace SoftWx.Match.SearchVisualizer {
             SetStatus("Searching...", StatusKind.Normal);
 
             try {
-                (BlockingResult result, List<CandidateRow> rows, bool targetFound) = await Task.Run(() => {
-                    BlockingResult blocked = CandidateBlocker.Block(dbPath, query, snapshot);
-                    var builtRows = new List<CandidateRow>(blocked.Candidates.Count);
-                    bool found = false;
-                    foreach (CandidatePerson person in blocked.Candidates) {
-                        bool isSource = highlightId.HasValue && person.PersonId == highlightId.Value;
-                        if (isSource) found = true;
-                        builtRows.Add(CandidateRow.FromCandidate(person, highlightId));
-                    }
-                    return (blocked, builtRows, found);
+                (ScoredSearchResult scored, List<ResultListItem> items, int targetRank, ScoredCandidate? targetMatch) = await Task.Run(() => {
+                    ScoredSearchResult res = CandidateScorer.SearchAndScore(dbPath, query, snapshot);
+                    List<ResultListItem> builtItems = BuildTieredItems(res, snapshot, highlightId, out int rank, out ScoredCandidate? match);
+                    return (res, builtItems, rank, match);
                 });
                 if (seq != searchSequence) return; // Discard stale result if a newer search or Clear occurred.
 
-                Candidates = rows;
+                Candidates = items;
 
-                if (!string.IsNullOrEmpty(result.Notice)) {
-                    SetStatus(result.Notice, StatusKind.Warning);
+                BlockingResult blocking = scored.Blocking;
+                if (!string.IsNullOrEmpty(blocking.Notice)) {
+                    SetStatus(blocking.Notice, StatusKind.Warning);
                     return;
                 }
 
-                bool hasName = !string.IsNullOrEmpty(result.StandardizedGiven) || !string.IsNullOrEmpty(result.StandardizedFamily);
-                string modeDesc = result.Mode switch {
+                bool hasName = !string.IsNullOrEmpty(blocking.StandardizedGiven) || !string.IsNullOrEmpty(blocking.StandardizedFamily);
+                string modeDesc = blocking.Mode switch {
                     BlockingMode.Birthdate => hasName
-                        ? $"Birthdate blocking ({result.BirthdateVariantCount} dates, ≥1 name-word overlap across {result.ExpandedWordCount} words)"
-                        : $"Birthdate blocking ({result.BirthdateVariantCount} dates)",
-                    BlockingMode.NameOnly => $"Name blocking ({result.ExpandedWordCount} words, {result.FilteredPhoneticWordCount} phonetic filtered)",
+                        ? $"Birthdate ({blocking.BirthdateVariantCount} dates, ≥1 word overlap)"
+                        : $"Birthdate only ({blocking.BirthdateVariantCount} dates)",
+                    BlockingMode.NameOnly => $"Name only ({blocking.ExpandedWordCount} words, {blocking.FilteredPhoneticWordCount} phonetic)",
                     _ => "None"
                 };
 
-                string countPart = result.Truncated
-                    ? $"{result.Candidates.Count:N0}+ candidates (capped at {snapshot.MaxNameCandidates:N0})"
-                    : $"{result.Candidates.Count:N0} candidate{(result.Candidates.Count == 1 ? "" : "s")}";
+                string countPart = blocking.Truncated
+                    ? $"{scored.Candidates.Count:N0}+ candidates (capped at {snapshot.MaxNameCandidates:N0})"
+                    : $"{scored.Candidates.Count:N0} candidate{(scored.Candidates.Count == 1 ? "" : "s")}";
+                string tiersPart = $"({scored.SolidCount:N0} solid · {scored.PossibleCount:N0} possible · {scored.NoMatchCount:N0} non-match)";
+                string timingPart = $"{scored.TotalElapsed.TotalMilliseconds:F1} ms (block {blocking.Elapsed.TotalMilliseconds:F1}, score {scored.ScoringElapsed.TotalMilliseconds:F1})";
 
-                string sourceHit = highlightId.HasValue
-                    ? (targetFound ? $" · Target #{highlightId.Value} FOUND" : $" · Target #{highlightId.Value} NOT in candidates")
-                    : "";
+                string sourceHit = "";
+                if (highlightId.HasValue) {
+                    sourceHit = targetMatch != null
+                        ? $" · Target #{highlightId.Value} ranked #{targetRank} ({FormatTierName(targetMatch.Tier)}, {targetMatch.CompositeScore.ToString("0.000", CultureInfo.InvariantCulture)})"
+                        : $" · Target #{highlightId.Value} NOT in candidates";
+                }
 
-                StatusKind kind = result.Truncated || (highlightId.HasValue && !targetFound)
+                StatusKind kind = blocking.Truncated || (highlightId.HasValue && targetMatch == null)
                     ? StatusKind.Warning
                     : StatusKind.Success;
-                SetStatus($"{countPart} in {result.Elapsed.TotalMilliseconds:F1} ms — {modeDesc}{sourceHit}", kind);
+                SetStatus($"{countPart} {tiersPart} in {timingPart} — {modeDesc}{sourceHit}", kind);
             } catch (Exception ex) {
                 if (seq != searchSequence) return;
                 Candidates = [];
@@ -413,6 +461,52 @@ namespace SoftWx.Match.SearchVisualizer {
                 }
             }
         }
+
+        // Builds the flat list of all 3 tier divider headers interleaved with sorted CandidateRows.
+        private static List<ResultListItem> BuildTieredItems(
+            ScoredSearchResult scored,
+            SearchParameters parameters,
+            int? highlightId,
+            out int targetRank,
+            out ScoredCandidate? targetMatch) {
+            targetRank = -1;
+            targetMatch = null;
+            if (scored.Candidates.Count == 0) return [];
+
+            string solidText = parameters.SolidMatchThreshold.ToString("0.00##", CultureInfo.InvariantCulture);
+            string possibleText = parameters.PossibleMatchThreshold.ToString("0.00##", CultureInfo.InvariantCulture);
+
+            var items = new List<ResultListItem>(scored.Candidates.Count + 3);
+            int idx = 0;
+
+            int foundRank = -1;
+            ScoredCandidate? foundMatch = null;
+            void AppendTier(MatchTier tier, string header, int count) {
+                items.Add(new TierDividerRow(tier, header, count));
+                while (idx < scored.Candidates.Count && scored.Candidates[idx].Tier == tier) {
+                    ScoredCandidate cand = scored.Candidates[idx];
+                    if (highlightId.HasValue && cand.Candidate.PersonId == highlightId.Value) {
+                        foundRank = idx + 1;
+                        foundMatch = cand;
+                    }
+                    items.Add(CandidateRow.FromScored(cand, highlightId));
+                    idx++;
+                }
+            }
+
+            AppendTier(MatchTier.Solid, $"Solid Matches (≥ {solidText}) — {scored.SolidCount:N0}", scored.SolidCount);
+            AppendTier(MatchTier.Possible, $"Possible Matches ({possibleText} – < {solidText}) — {scored.PossibleCount:N0}", scored.PossibleCount);
+            AppendTier(MatchTier.NoMatch, $"Non-Matches (< {possibleText}) — {scored.NoMatchCount:N0}", scored.NoMatchCount);
+            targetRank = foundRank;
+            targetMatch = foundMatch;
+            return items;
+        }
+
+        private static string FormatTierName(MatchTier tier) => tier switch {
+            MatchTier.Solid => "Solid",
+            MatchTier.Possible => "Possible",
+            _ => "Non-Match"
+        };
 
         // Clears the random-search banner whenever the user edits any search box manually.
         private void ClearRandomBannerOnManualEdit() {

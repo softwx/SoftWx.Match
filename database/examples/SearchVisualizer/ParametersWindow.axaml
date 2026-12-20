@@ -33,11 +33,11 @@
               <Grid ColumnDefinitions="235,85,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Solid match threshold:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
                 <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding SolidMatchThreshold}" />
-                <TextBlock Grid.Row="0" Grid.Column="2" Text="Phase 3 solid-match divider" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
+                <TextBlock Grid.Row="0" Grid.Column="2" Text="Solid Matches tier divider" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
 
                 <TextBlock Grid.Row="1" Grid.Column="0" Text="Possible match threshold:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
                 <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding PossibleMatchThreshold}" />
-                <TextBlock Grid.Row="1" Grid.Column="2" Text="Phase 3 possible-match divider" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="Possible Matches tier divider" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
 
                 <TextBlock Grid.Row="2" Grid.Column="0" Text="Birthdate scoring weight:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
                 <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BirthdateWeight}" />
@@ -92,7 +92,7 @@
                 <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding PhoneticBlockingMinDamerau}" />
                 <TextBlock Grid.Row="0" Grid.Column="2" Text="Drops noisy Amphone hits in Pass 1" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
 
-                <TextBlock Grid.Row="1" Grid.Column="0" Text="Rare-word max frequency (0 = off):" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Rare-word max freq. (0 = off):" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
                 <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding RareWordMaxFrequency}" />
                 <TextBlock Grid.Row="1" Grid.Column="2" Text="Per query slot total frequency" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
 
@@ -101,10 +101,10 @@
                 <TextBlock Grid.Row="2" Grid.Column="2" Text="1 to 50,000" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
               </Grid>
 
-              <TextBlock Text="Name Alignment &amp; Structure Penalties (0–1.0; Phase 3 scoring)" Classes="sectionHeader" Margin="0,12,0,2" />
-              <TextBlock Text="Penalties reduce a match score (0 = no penalty, larger = stronger penalty), matching Word Similarity Penalties."
+              <TextBlock Text="Name Alignment &amp; Scoring Structure (0–1.0)" Classes="sectionHeader" Margin="0,12,0,2" />
+              <TextBlock Text="Penalties reduce match scores (0 = no penalty, larger = stronger penalty), matching Word Similarity Penalties."
                          Classes="dim" TextWrapping="Wrap" Margin="0,0,0,4" />
-              <Grid ColumnDefinitions="235,85,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
+              <Grid ColumnDefinitions="235,85,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Mismatched name type penalty:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
                 <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding MismatchedNameTypePenalty}" />
                 <TextBlock Grid.Row="0" Grid.Column="2" Text="Given ↔ Family word match" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
@@ -115,7 +115,19 @@
 
                 <TextBlock Grid.Row="2" Grid.Column="0" Text="Mismatched word penalty:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
                 <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding MismatchedWordPenalty}" />
-                <TextBlock Grid.Row="2" Grid.Column="2" Text="Per conflicting / unmatched word" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
+                <TextBlock Grid.Row="2" Grid.Column="2" Text="Per conflicting word weight in same field" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
+
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Min word match similarity:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding MinWordMatchSimilarity}" />
+                <TextBlock Grid.Row="3" Grid.Column="2" Text="Floor below which words count as unmatched" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
+
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="Single-letter initial weight:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding InitialWeight}" />
+                <TextBlock Grid.Row="4" Grid.Column="2" Text="Effective weight for 1-letter initials" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
+
+                <TextBlock Grid.Row="5" Grid.Column="0" Text="Spaced / fused match penalty:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding SpacedFusedPenalty}" />
+                <TextBlock Grid.Row="5" Grid.Column="2" Text="e.g. Mary Ann ↔ MaryAnn" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
               </Grid>
             </StackPanel>
           </ScrollViewer>
@@ -128,7 +140,7 @@
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="6">
               <TextBlock Text="Method Confidence Penalties (0–1.0; defaults match Data/matchadjustments.csv)" Classes="sectionHeader" Margin="0,0,0,4" />
-              <TextBlock Text="Penalties are subtracted from a method's similarity (0 = no penalty). Simplified Name, Name Group, and Amphone also weight Pass-2 blocking priority; the remaining methods apply in Phase 3 scoring."
+              <TextBlock Text="Penalties are subtracted from a method's similarity (0 = no penalty). Simplified Name, Name Group, and Amphone also weight Pass-2 blocking priority."
                          Classes="dim" TextWrapping="Wrap" Margin="0,0,0,4" />
 
               <Grid ColumnDefinitions="185,85,28,185,85" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">

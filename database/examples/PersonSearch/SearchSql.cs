@@ -26,6 +26,12 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Static SQL query for Pass-2 name-only blocking using <c>json_each</c> and CTEs (no temp tables).</summary>
         public static string BlockByNameSql { get; } = Load("Sql/block_by_name.sql");
 
+        /// <summary>Static SQL query fetching all tokenized <c>NameWord</c> rows for a batch of candidate <c>PersonNameId</c>s.</summary>
+        public static string FetchCandidateWordsSql { get; } = Load("Sql/fetch_candidate_words.sql");
+
+        /// <summary>Static SQL query fetching reviewed 1-hop and 2-hop <c>SimplifiedNameGroup</c> links with deterministic tie-breaking.</summary>
+        public static string FetchGroupLinksSql { get; } = Load("Sql/fetch_group_links.sql");
+
         // Temp-view fallback derived from views.sql for databases created without views.sql (e.g. sqlite/example.db).
         internal static readonly string TempViewsSql =
             ViewsSql.Replace("CREATE VIEW IF NOT EXISTS", "CREATE TEMP VIEW IF NOT EXISTS", StringComparison.Ordinal);

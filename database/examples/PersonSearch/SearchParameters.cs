@@ -7,12 +7,12 @@ using System;
 using System.Collections.Generic;
 
 namespace SoftWx.Match.PersonSearch {
-    /// <summary>Editable tuning levers governing candidate blocking (Phase 2) and composite scoring (Phase 3).</summary>
+    /// <summary>Editable tuning levers governing candidate blocking (Stage 1) and composite scoring (Stage 2).</summary>
     public sealed class SearchParameters {
-        /// <summary>Minimum composite score (0..1) for a solid match (Phase 3).</summary>
+        /// <summary>Minimum composite score (0..1) for a solid match.</summary>
         public double SolidMatchThreshold { get; set; } = 0.95;
 
-        /// <summary>Minimum composite score (0..1) for a possible match (used for blocking mode selection and Phase 3 dividers).</summary>
+        /// <summary>Minimum composite score (0..1) for a possible match.</summary>
         public double PossibleMatchThreshold { get; set; } = 0.80;
 
         /// <summary>Weight of the birthdate score (0..1) when a birthdate is provided; <see cref="NameWeight"/> is <c>1 - BirthdateWeight</c>.</summary>
@@ -33,14 +33,23 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Score (0..1) when day, month, or year is off by 1 without crossing boundaries. Setting to 0 disables off-by-1 variants.</summary>
         public double BirthdateOffByOneScore { get; set; } = 0.80;
 
-        /// <summary>Penalty (0..1) applied when a given-name word matches a family-name word or vice versa (Phase 3 scoring).</summary>
+        /// <summary>Penalty (0..1) reducing word match similarity when a given-name word matches a family-name word or vice versa.</summary>
         public double MismatchedNameTypePenalty { get; set; } = 0.25;
 
-        /// <summary>Penalty (0..1) per position step when matched words appear at different positions within the same name field (Phase 3 scoring).</summary>
+        /// <summary>Penalty (0..1) per position step reducing word match similarity when matched words appear at different positions within the same field.</summary>
         public double MismatchedPositionPenalty { get; set; } = 0.10;
 
-        /// <summary>Penalty (0..1) applied for conflicting/unmatched substantive words (Phase 3 scoring).</summary>
+        /// <summary>Penalty (0..1) subtracted from the name score per conflicting unmatched word weight within the same field.</summary>
         public double MismatchedWordPenalty { get; set; } = 0.15;
+
+        /// <summary>Minimum adjusted word-pair similarity (0..1) required for two words to count as a match; lower scores are treated as unmatched.</summary>
+        public double MinWordMatchSimilarity { get; set; } = 0.50;
+
+        /// <summary>Effective scoring weight (0..1) for single-character initials (defaults to 0.50, matching <c>lowweightwords.sql</c>).</summary>
+        public double InitialWeight { get; set; } = 0.50;
+
+        /// <summary>Penalty (0..1) subtracted from a word match when adjacent words were fused or split to match (e.g. <c>Mary Ann</c> ↔ <c>MaryAnn</c>).</summary>
+        public double SpacedFusedPenalty { get; set; } = 0.02;
 
         /// <summary>Confidence penalty (0..1) subtracted from <c>SimplifiedWord</c> matches (matches <c>Data/matchadjustments.csv</c>).</summary>
         public double SimplifiedNamePenalty { get; set; } = 0.04;
@@ -48,25 +57,25 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Confidence penalty (0..1) subtracted from <c>SimplifiedNameGroup</c> matches (matches <c>Data/matchadjustments.csv</c>).</summary>
         public double NameGroupPenalty { get; set; } = 0.05;
 
-        /// <summary>Confidence penalty (0..1) subtracted from <c>BigramDice</c> matches (Phase 3 scoring; matches <c>Data/matchadjustments.csv</c>).</summary>
+        /// <summary>Confidence penalty (0..1) subtracted from <c>BigramDice</c> matches (matches <c>Data/matchadjustments.csv</c>).</summary>
         public double BigramPenalty { get; set; } = 0.12;
 
-        /// <summary>Confidence penalty (0..1) subtracted from sorted <c>BigramDice</c> matches (Phase 3 scoring; matches <c>Data/matchadjustments.csv</c>).</summary>
+        /// <summary>Confidence penalty (0..1) subtracted from sorted <c>BigramDice</c> matches (matches <c>Data/matchadjustments.csv</c>).</summary>
         public double SortedBigramPenalty { get; set; } = 0.12;
 
-        /// <summary>Confidence penalty (0..1) subtracted from <c>Editex</c> matches (Phase 3 scoring; matches <c>Data/matchadjustments.csv</c>).</summary>
+        /// <summary>Confidence penalty (0..1) subtracted from <c>Editex</c> matches (matches <c>Data/matchadjustments.csv</c>).</summary>
         public double EditexPenalty { get; set; } = 0.15;
 
-        /// <summary>Confidence penalty (0..1) subtracted from <c>DamerauOSA</c> matches (Phase 3 scoring; matches <c>Data/matchadjustments.csv</c>).</summary>
+        /// <summary>Confidence penalty (0..1) subtracted from <c>DamerauOSA</c> matches (matches <c>Data/matchadjustments.csv</c>).</summary>
         public double DamerauPenalty { get; set; } = 0.15;
 
-        /// <summary>Confidence penalty (0..1) subtracted from <c>JaroWinkler</c> matches (Phase 3 scoring; matches <c>Data/matchadjustments.csv</c>).</summary>
+        /// <summary>Confidence penalty (0..1) subtracted from <c>JaroWinkler</c> matches (matches <c>Data/matchadjustments.csv</c>).</summary>
         public double JaroWinklerPenalty { get; set; } = 0.22;
 
         /// <summary>Confidence penalty (0..1) subtracted from <c>Amphone</c> matches (matches <c>Data/matchadjustments.csv</c>).</summary>
         public double AmphonePenalty { get; set; } = 0.22;
 
-        /// <summary>Confidence penalty (0..1) subtracted from <c>DoubleMetaphone</c> matches (Phase 3 scoring; matches <c>Data/matchadjustments.csv</c>).</summary>
+        /// <summary>Confidence penalty (0..1) subtracted from <c>DoubleMetaphone</c> matches (matches <c>Data/matchadjustments.csv</c>).</summary>
         public double DoubleMetaphonePenalty { get; set; } = 0.25;
 
         /// <summary>Additional penalty (0..1) for 1-letter simplified keys (matches <c>Data/matchadjustments.csv</c>).</summary>
@@ -124,6 +133,9 @@ namespace SoftWx.Match.PersonSearch {
             MismatchedNameTypePenalty = defaults.MismatchedNameTypePenalty;
             MismatchedPositionPenalty = defaults.MismatchedPositionPenalty;
             MismatchedWordPenalty = defaults.MismatchedWordPenalty;
+            MinWordMatchSimilarity = defaults.MinWordMatchSimilarity;
+            InitialWeight = defaults.InitialWeight;
+            SpacedFusedPenalty = defaults.SpacedFusedPenalty;
             SimplifiedNamePenalty = defaults.SimplifiedNamePenalty;
             NameGroupPenalty = defaults.NameGroupPenalty;
             BigramPenalty = defaults.BigramPenalty;
@@ -190,6 +202,9 @@ namespace SoftWx.Match.PersonSearch {
             CheckUnit(MismatchedNameTypePenalty, nameof(MismatchedNameTypePenalty), errors);
             CheckUnit(MismatchedPositionPenalty, nameof(MismatchedPositionPenalty), errors);
             CheckUnit(MismatchedWordPenalty, nameof(MismatchedWordPenalty), errors);
+            CheckUnit(MinWordMatchSimilarity, nameof(MinWordMatchSimilarity), errors);
+            CheckUnit(InitialWeight, nameof(InitialWeight), errors);
+            CheckUnit(SpacedFusedPenalty, nameof(SpacedFusedPenalty), errors);
             CheckUnit(SimplifiedNamePenalty, nameof(SimplifiedNamePenalty), errors);
             CheckUnit(NameGroupPenalty, nameof(NameGroupPenalty), errors);
             CheckUnit(BigramPenalty, nameof(BigramPenalty), errors);

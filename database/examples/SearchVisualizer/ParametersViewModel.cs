@@ -35,6 +35,9 @@ namespace SoftWx.Match.SearchVisualizer {
         private string mismatchedNameTypePenalty = "";
         private string mismatchedPositionPenalty = "";
         private string mismatchedWordPenalty = "";
+        private string minWordMatchSimilarity = "";
+        private string initialWeight = "";
+        private string spacedFusedPenalty = "";
 
         private string simplifiedNamePenalty = "";
         private string nameGroupPenalty = "";
@@ -100,12 +103,18 @@ namespace SoftWx.Match.SearchVisualizer {
         /// <summary>Max candidates returned by name blocking (1..50,000).</summary>
         public string MaxNameCandidates { get => maxNameCandidates; set => SetField(ref maxNameCandidates, value); }
 
-        /// <summary>Mismatched name type penalty (Phase 3 scoring, 0..1).</summary>
+        /// <summary>Mismatched name type penalty (0..1).</summary>
         public string MismatchedNameTypePenalty { get => mismatchedNameTypePenalty; set => SetField(ref mismatchedNameTypePenalty, value); }
-        /// <summary>Mismatched position penalty per step within same field (Phase 3 scoring, 0..1).</summary>
+        /// <summary>Mismatched position penalty per step within same field (0..1).</summary>
         public string MismatchedPositionPenalty { get => mismatchedPositionPenalty; set => SetField(ref mismatchedPositionPenalty, value); }
-        /// <summary>Mismatched word penalty (Phase 3 scoring, 0..1).</summary>
+        /// <summary>Mismatched word penalty per conflicting unmatched word weight (0..1).</summary>
         public string MismatchedWordPenalty { get => mismatchedWordPenalty; set => SetField(ref mismatchedWordPenalty, value); }
+        /// <summary>Minimum word-pair similarity to count as a match (0..1).</summary>
+        public string MinWordMatchSimilarity { get => minWordMatchSimilarity; set => SetField(ref minWordMatchSimilarity, value); }
+        /// <summary>Effective scoring weight for single-character initials (0..1).</summary>
+        public string InitialWeight { get => initialWeight; set => SetField(ref initialWeight, value); }
+        /// <summary>Penalty subtracted from spaced/fused word matches (0..1).</summary>
+        public string SpacedFusedPenalty { get => spacedFusedPenalty; set => SetField(ref spacedFusedPenalty, value); }
 
         /// <summary>SimplifiedName confidence penalty (0..1).</summary>
         public string SimplifiedNamePenalty { get => simplifiedNamePenalty; set => SetField(ref simplifiedNamePenalty, value); }
@@ -167,6 +176,9 @@ namespace SoftWx.Match.SearchVisualizer {
             p.MismatchedNameTypePenalty = ParseUnit(MismatchedNameTypePenalty, "Mismatched name type penalty", errors);
             p.MismatchedPositionPenalty = ParseUnit(MismatchedPositionPenalty, "Mismatched position penalty", errors);
             p.MismatchedWordPenalty = ParseUnit(MismatchedWordPenalty, "Mismatched word penalty", errors);
+            p.MinWordMatchSimilarity = ParseUnit(MinWordMatchSimilarity, "Min word match similarity", errors);
+            p.InitialWeight = ParseUnit(InitialWeight, "Initial weight", errors);
+            p.SpacedFusedPenalty = ParseUnit(SpacedFusedPenalty, "Spaced / fused penalty", errors);
 
             p.SimplifiedNamePenalty = ParseUnit(SimplifiedNamePenalty, "Simplified name penalty", errors);
             p.NameGroupPenalty = ParseUnit(NameGroupPenalty, "Name group penalty", errors);
@@ -218,6 +230,9 @@ namespace SoftWx.Match.SearchVisualizer {
             mismatchedNameTypePenalty = FormatDecimal(p.MismatchedNameTypePenalty);
             mismatchedPositionPenalty = FormatDecimal(p.MismatchedPositionPenalty);
             mismatchedWordPenalty = FormatDecimal(p.MismatchedWordPenalty);
+            minWordMatchSimilarity = FormatDecimal(p.MinWordMatchSimilarity);
+            initialWeight = FormatDecimal(p.InitialWeight);
+            spacedFusedPenalty = FormatDecimal(p.SpacedFusedPenalty);
 
             simplifiedNamePenalty = FormatDecimal(p.SimplifiedNamePenalty);
             nameGroupPenalty = FormatDecimal(p.NameGroupPenalty);

@@ -74,6 +74,23 @@ namespace SoftWx.Match.SearchVisualizer {
             GivenBox.Focus();
         }
 
+        // Keeps TierDividerRow containers non-selectable and non-focusable without dimming their text.
+        private void OnCandidateContainerPrepared(object? sender, ContainerPreparedEventArgs e) {
+            if (e.Container is ListBoxItem item) {
+                bool isDivider = item.DataContext is TierDividerRow;
+                item.Focusable = !isDivider;
+                item.IsHitTestVisible = !isDivider;
+            }
+        }
+
+        // Restores recycled ListBoxItem containers to normal interactive state before reuse.
+        private void OnCandidateContainerClearing(object? sender, ContainerClearingEventArgs e) {
+            if (e.Container is ListBoxItem item) {
+                item.Focusable = true;
+                item.IsHitTestVisible = true;
+            }
+        }
+
         private void OnThemeSystemClick(object? sender, RoutedEventArgs e) => SetTheme(ThemeVariant.Default);
         private void OnThemeLightClick(object? sender, RoutedEventArgs e) => SetTheme(ThemeVariant.Light);
         private void OnThemeDarkClick(object? sender, RoutedEventArgs e) => SetTheme(ThemeVariant.Dark);

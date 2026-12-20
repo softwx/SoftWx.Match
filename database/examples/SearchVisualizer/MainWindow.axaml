@@ -4,7 +4,7 @@
         x:Class="SoftWx.Match.SearchVisualizer.MainWindow"
         x:DataType="sv:MainViewModel"
         Title="{Binding Title}"
-        Width="1120" Height="740" MinWidth="880" MinHeight="480"
+        Width="1180" Height="740" MinWidth="960" MinHeight="480"
         WindowStartupLocation="CenterScreen">
 
   <Window.Styles>
@@ -97,33 +97,53 @@
       <Border Grid.Row="4" Padding="8,4" BorderThickness="1,1,1,0"
               BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
               Background="{DynamicResource InfoPanelBackgroundBrush}">
-        <Grid ColumnDefinitions="72,230,230,96,64,*">
-          <TextBlock Grid.Column="0" Text="PersonId" Classes="columnHeader" TextAlignment="Right" Margin="0,0,10,0" />
-          <TextBlock Grid.Column="1" Text="Given Names" Classes="columnHeader" Margin="0,0,8,0" />
-          <TextBlock Grid.Column="2" Text="Family Names" Classes="columnHeader" Margin="0,0,8,0" />
-          <TextBlock Grid.Column="3" Text="Birthdate" Classes="columnHeader" Margin="0,0,8,0" />
-          <TextBlock Grid.Column="4" Text="Alts" Classes="columnHeader" Margin="0,0,8,0" />
-          <TextBlock Grid.Column="5" Text="Blocked By" Classes="columnHeader" />
+        <Grid ColumnDefinitions="56,48,48,80,170,170,92,52,*">
+          <TextBlock Grid.Column="0" Text="Score" Classes="columnHeader" TextAlignment="Right" Margin="0,0,8,0" />
+          <TextBlock Grid.Column="1" Text="DOB" Classes="columnHeader" TextAlignment="Right" Margin="0,0,8,0" />
+          <TextBlock Grid.Column="2" Text="Name" Classes="columnHeader" TextAlignment="Right" Margin="0,0,8,0" />
+          <TextBlock Grid.Column="3" Text="PersonId" Classes="columnHeader" TextAlignment="Right" Margin="0,0,10,0" />
+          <TextBlock Grid.Column="4" Text="Given Names" Classes="columnHeader" Margin="0,0,8,0" />
+          <TextBlock Grid.Column="5" Text="Family Names" Classes="columnHeader" Margin="0,0,8,0" />
+          <TextBlock Grid.Column="6" Text="Birthdate" Classes="columnHeader" Margin="0,0,8,0" />
+          <TextBlock Grid.Column="7" Text="Alts" Classes="columnHeader" Margin="0,0,8,0" />
+          <TextBlock Grid.Column="8" Text="Match Details" Classes="columnHeader" />
         </Grid>
       </Border>
 
-      <!-- Scrollable virtualized candidate list -->
-      <ListBox Grid.Row="5" ItemsSource="{Binding Candidates}" Classes="dense"
-               ScrollViewer.HorizontalScrollBarVisibility="Auto">
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="sv:CandidateRow">
-            <Border Classes.randomSource="{Binding IsRandomSource}" Padding="2,1">
-              <Grid ColumnDefinitions="72,230,230,96,64,*">
-                <TextBlock Grid.Column="0" Text="{Binding PersonIdText}" TextAlignment="Right" Margin="0,0,10,0" />
-                <TextBlock Grid.Column="1" Text="{Binding GivenNames}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
-                <TextBlock Grid.Column="2" Text="{Binding FamilyNames}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
-                <TextBlock Grid.Column="3" Text="{Binding BirthdateText}" Margin="0,0,8,0" />
-                <TextBlock Grid.Column="4" Text="{Binding AlternateNamesText}" Classes="dim" Margin="0,0,8,0" />
-                <TextBlock Grid.Column="5" Text="{Binding BlockedBy}" TextTrimming="CharacterEllipsis" />
+      <!-- Scrollable virtualized candidate list with Solid / Possible / Non-Match section dividers -->
+      <ListBox Grid.Row="5" x:Name="CandidateList" ItemsSource="{Binding Candidates}" Classes="dense"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+               ContainerPrepared="OnCandidateContainerPrepared"
+               ContainerClearing="OnCandidateContainerClearing">
+        <ListBox.DataTemplates>
+          <DataTemplate DataType="sv:TierDividerRow">
+            <Border Classes="tierDivider"
+                    Classes.tierSolid="{Binding IsSolid}"
+                    Classes.tierPossible="{Binding IsPossible}"
+                    Classes.tierNoMatch="{Binding IsNoMatch}">
+              <TextBlock Text="{Binding HeaderText}"
+                         Classes.tierSolidText="{Binding IsSolid}"
+                         Classes.tierPossibleText="{Binding IsPossible}"
+                         Classes.tierNoMatchText="{Binding IsNoMatch}" />
+            </Border>
+          </DataTemplate>
+          <DataTemplate DataType="sv:CandidateRow">
+            <Border Classes.randomSource="{Binding IsRandomSource}" Padding="2,1"
+                    ToolTip.Tip="{Binding MatchTooltip}">
+              <Grid ColumnDefinitions="56,48,48,80,170,170,92,52,*">
+                <TextBlock Grid.Column="0" Text="{Binding ScoreText}" FontWeight="SemiBold" TextAlignment="Right" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="1" Text="{Binding DobScoreText}" Classes="dim" TextAlignment="Right" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="2" Text="{Binding NameScoreText}" Classes="dim" TextAlignment="Right" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="3" Text="{Binding PersonIdText}" TextAlignment="Right" Margin="0,0,10,0" />
+                <TextBlock Grid.Column="4" Text="{Binding GivenNames}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="5" Text="{Binding FamilyNames}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="6" Text="{Binding BirthdateText}" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="7" Text="{Binding AlternateNamesText}" Classes="dim" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="8" Text="{Binding MatchDetails}" TextTrimming="CharacterEllipsis" />
               </Grid>
             </Border>
           </DataTemplate>
-        </ListBox.ItemTemplate>
+        </ListBox.DataTemplates>
       </ListBox>
     </Grid>
   </DockPanel>
