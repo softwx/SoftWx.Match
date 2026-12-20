@@ -111,6 +111,11 @@ namespace SoftWx.Match.NameDatabase.Test {
             Assert.AreEqual(expected["ShortKey1"], p.ShortKey1Penalty);
             Assert.AreEqual(expected["ShortKey2"], p.ShortKey2Penalty);
             Assert.AreEqual(expected["ShortKey3"], p.ShortKey3Penalty);
+
+            // Alignment & structure levers all use the consistent penalty model (0 = none, defaults < 0.40).
+            Assert.AreEqual(0.25, p.MismatchedNameTypePenalty);
+            Assert.AreEqual(0.10, p.MismatchedPositionPenalty);
+            Assert.AreEqual(0.15, p.MismatchedWordPenalty);
         }
 
         [TestMethod]
@@ -503,19 +508,68 @@ namespace SoftWx.Match.NameDatabase.Test {
                     double nameRecall = (double)nameFound / truthPairs.Count;
                     Assert.IsTrue(nameRecall >= 0.90, $"Expected >= 90% name-only recall on truth pairs, got {nameRecall:P1}.");
 
-                    // 2. RandomSearchGenerator picks a valid person and applies at least one mangling.
+                    // 2. RandomSearchGenerator picks a valid person, never returns an exact match, and exercises DB variants.
                     var rng = new Random(123);
-                    for (int i = 0; i < 20; i++) {
+                    int dbVariantsSeen = 0;
+                    for (int i = 0; i < 60; i++) {
                         RandomSearchSample sample = RandomSearchGenerator.Generate(conn, p, rng);
                         Assert.IsTrue(sample.SourcePersonId > 0);
                         Assert.IsTrue(sample.AppliedManglings.Count >= 1);
-                        BlockingResult res = CandidateBlocker.Block(conn, sample.MangledQuery, p);
-                        Assert.IsNotNull(res.Candidates);
+                        bool unchanged = sample.MangledQuery.Birthdate == sample.OriginalBirthdate
+                            && string.Equals(sample.MangledQuery.GivenNames.Trim(), sample.OriginalGivenNames.Trim(), StringComparison.OrdinalIgnoreCase)
+                            && string.Equals(sample.MangledQuery.FamilyNames.Trim(), sample.OriginalFamilyNames.Trim(), StringComparison.OrdinalIgnoreCase);
+                        Assert.IsFalse(unchanged, $"Random search must always apply visible mangling (got exact match for {sample.OriginalGivenNames} {sample.OriginalFamilyNames}).");
+                        if (sample.AppliedManglings.Any(m => m.EndsWith("variant", StringComparison.Ordinal))) {
+                            dbVariantsSeen++;
+                        }
+                        if (i < 15) {
+                            BlockingResult res = CandidateBlocker.Block(conn, sample.MangledQuery, p);
+                            Assert.IsNotNull(res.Candidates);
+                        }
                     }
+                    Assert.IsTrue(dbVariantsSeen > 0, "Expected RandomSearchGenerator to produce at least one DB-backed spelling or nickname variant.");
                 }
             } finally {
                 if (File.Exists(dbPath)) File.Delete(dbPath);
             }
+        }
+
+        [TestMethod]
+        public void RandomSearchMangleNeverReturnsExactMatchAndFavorsRealisticNameEdits() {
+            SearchParameters p = SearchParameters.CreateDefault();
+            var rng = new Random(2026);
+            var dob = new DateOnly(1985, 4, 12);
+
+            int nameMangled = 0;
+            int dobMangled = 0;
+            int fullTransposes = 0;
+            int wordCountEdits = 0;
+            int spellingEdits = 0;
+
+            const int trials = 500;
+            for (int i = 0; i < trials; i++) {
+                (string g, string f) = (i % 2 == 0)
+                    ? ("Mary", "Smith")
+                    : ("Maria Elena", "Garcia Lopez");
+                RandomSearchSample sample = RandomSearchGenerator.Mangle(i + 1, g, f, dob, p, rng);
+
+                Assert.IsTrue(sample.AppliedManglings.Count >= 1);
+                bool nameChanged = !string.Equals(sample.MangledQuery.GivenNames.Trim(), g, StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(sample.MangledQuery.FamilyNames.Trim(), f, StringComparison.OrdinalIgnoreCase);
+                bool dobChanged = sample.MangledQuery.Birthdate != dob;
+                Assert.IsTrue(nameChanged || dobChanged, $"Trial {i} produced an exact match ({sample.Description}).");
+
+                if (nameChanged) nameMangled++;
+                if (dobChanged) dobMangled++;
+                if (sample.AppliedManglings.Contains("transposed given/family")) fullTransposes++;
+                if (sample.AppliedManglings.Any(m => m is "dropped word" or "added middle word")) wordCountEdits++;
+                if (sample.AppliedManglings.Any(m => m is "swapped letters" or "dropped letter" or "doubled letter")) spellingEdits++;
+            }
+
+            Assert.IsTrue(nameMangled > dobMangled * 2, $"Expected name mangling ({nameMangled}) to occur much more often than birthdate mangling ({dobMangled}).");
+            Assert.IsTrue(fullTransposes < trials * 0.12, $"Expected full given/family transposition to be rare, got {fullTransposes}/{trials}.");
+            Assert.IsTrue(wordCountEdits > fullTransposes * 3, $"Expected missing/added word edits ({wordCountEdits}) to far outnumber full transpositions ({fullTransposes}).");
+            Assert.IsTrue(spellingEdits > fullTransposes * 3, $"Expected spelling edits ({spellingEdits}) to far outnumber full transpositions ({fullTransposes}).");
         }
 
         private static string CreateTempSqliteDb(out SqliteConnection openConn) {

@@ -33,11 +33,11 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Score (0..1) when day, month, or year is off by 1 without crossing boundaries. Setting to 0 disables off-by-1 variants.</summary>
         public double BirthdateOffByOneScore { get; set; } = 0.80;
 
-        /// <summary>Factor (0..1) applied when a given name word matches a family name word or vice versa (Phase 3 scoring).</summary>
-        public double MismatchedNameTypeFactor { get; set; } = 0.20;
+        /// <summary>Penalty (0..1) applied when a given-name word matches a family-name word or vice versa (Phase 3 scoring).</summary>
+        public double MismatchedNameTypePenalty { get; set; } = 0.25;
 
-        /// <summary>Penalty factor (0..1) applied when matched words appear at different positions within the same name field (Phase 3 scoring).</summary>
-        public double MismatchedPositionPenaltyFactor { get; set; } = 0.70;
+        /// <summary>Penalty (0..1) per position step when matched words appear at different positions within the same name field (Phase 3 scoring).</summary>
+        public double MismatchedPositionPenalty { get; set; } = 0.10;
 
         /// <summary>Penalty (0..1) applied for conflicting/unmatched substantive words (Phase 3 scoring).</summary>
         public double MismatchedWordPenalty { get; set; } = 0.15;
@@ -121,8 +121,8 @@ namespace SoftWx.Match.PersonSearch {
             BirthdateTransposedDayDigitsScore = defaults.BirthdateTransposedDayDigitsScore;
             BirthdateTransposedYearDigitsScore = defaults.BirthdateTransposedYearDigitsScore;
             BirthdateOffByOneScore = defaults.BirthdateOffByOneScore;
-            MismatchedNameTypeFactor = defaults.MismatchedNameTypeFactor;
-            MismatchedPositionPenaltyFactor = defaults.MismatchedPositionPenaltyFactor;
+            MismatchedNameTypePenalty = defaults.MismatchedNameTypePenalty;
+            MismatchedPositionPenalty = defaults.MismatchedPositionPenalty;
             MismatchedWordPenalty = defaults.MismatchedWordPenalty;
             SimplifiedNamePenalty = defaults.SimplifiedNamePenalty;
             NameGroupPenalty = defaults.NameGroupPenalty;
@@ -187,8 +187,8 @@ namespace SoftWx.Match.PersonSearch {
             CheckUnit(BirthdateTransposedDayDigitsScore, nameof(BirthdateTransposedDayDigitsScore), errors);
             CheckUnit(BirthdateTransposedYearDigitsScore, nameof(BirthdateTransposedYearDigitsScore), errors);
             CheckUnit(BirthdateOffByOneScore, nameof(BirthdateOffByOneScore), errors);
-            CheckUnit(MismatchedNameTypeFactor, nameof(MismatchedNameTypeFactor), errors);
-            CheckUnit(MismatchedPositionPenaltyFactor, nameof(MismatchedPositionPenaltyFactor), errors);
+            CheckUnit(MismatchedNameTypePenalty, nameof(MismatchedNameTypePenalty), errors);
+            CheckUnit(MismatchedPositionPenalty, nameof(MismatchedPositionPenalty), errors);
             CheckUnit(MismatchedWordPenalty, nameof(MismatchedWordPenalty), errors);
             CheckUnit(SimplifiedNamePenalty, nameof(SimplifiedNamePenalty), errors);
             CheckUnit(NameGroupPenalty, nameof(NameGroupPenalty), errors);

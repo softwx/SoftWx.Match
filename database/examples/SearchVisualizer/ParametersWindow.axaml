@@ -4,7 +4,7 @@
         x:Class="SoftWx.Match.SearchVisualizer.ParametersWindow"
         x:DataType="sv:ParametersViewModel"
         Title="Search &amp; Matching Parameters"
-        Width="600" Height="560" MinWidth="540" MinHeight="480"
+        Width="700" Height="600" MinWidth="640" MinHeight="500"
         WindowStartupLocation="CenterOwner"
         CanResize="True">
 
@@ -26,143 +26,150 @@
     <TabControl>
       <!-- Tab 1: General thresholds, composite weights, and birthdate variant scores -->
       <TabItem Header="General &amp; Birthdate">
-        <ScrollViewer Padding="4,8">
-          <StackPanel Spacing="6">
-            <TextBlock Text="Match Thresholds &amp; Composite Weights" Classes="sectionHeader" />
-            <Grid ColumnDefinitions="260,90,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
-              <TextBlock Grid.Row="0" Grid.Column="0" Text="Solid match threshold (0–1.0):" VerticalAlignment="Center" />
-              <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding SolidMatchThreshold}" />
-              <TextBlock Grid.Row="0" Grid.Column="2" Text="Phase 3 divider" Classes="dim" VerticalAlignment="Center" Margin="10,0,0,0" />
+        <Border Classes="tabPage">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="6">
+              <TextBlock Text="Match Thresholds &amp; Composite Weights (0–1.0)" Classes="sectionHeader" Margin="0,0,0,4" />
+              <Grid ColumnDefinitions="235,85,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Solid match threshold:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding SolidMatchThreshold}" />
+                <TextBlock Grid.Row="0" Grid.Column="2" Text="Phase 3 solid-match divider" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
 
-              <TextBlock Grid.Row="1" Grid.Column="0" Text="Possible match threshold (0–1.0):" VerticalAlignment="Center" />
-              <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding PossibleMatchThreshold}" />
-              <TextBlock Grid.Row="1" Grid.Column="2" Text="Blocking mode &amp; Phase 3" Classes="dim" VerticalAlignment="Center" Margin="10,0,0,0" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Possible match threshold:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding PossibleMatchThreshold}" />
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="Phase 3 possible-match divider" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
 
-              <TextBlock Grid.Row="2" Grid.Column="0" Text="Birthdate scoring weight (0–1.0):" VerticalAlignment="Center" />
-              <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BirthdateWeight}" />
-              <TextBlock Grid.Row="2" Grid.Column="2" Text="Used when birthdate is entered" Classes="dim" VerticalAlignment="Center" Margin="10,0,0,0" />
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Birthdate scoring weight:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BirthdateWeight}" />
+                <TextBlock Grid.Row="2" Grid.Column="2" Text="Used when birthdate is entered" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
 
-              <TextBlock Grid.Row="3" Grid.Column="0" Text="Name scoring weight (1 − Birthdate):" VerticalAlignment="Center" />
-              <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding NameWeightDisplay}" IsReadOnly="True" IsTabStop="False" />
-              <TextBlock Grid.Row="3" Grid.Column="2" Text="Computed automatically" Classes="dim" VerticalAlignment="Center" Margin="10,0,0,0" />
-            </Grid>
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Name scoring weight (1 − Birthdate):" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding NameWeightDisplay}" IsReadOnly="True" IsTabStop="False" />
+                <TextBlock Grid.Row="3" Grid.Column="2" Text="Computed automatically" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
+              </Grid>
 
-            <TextBlock Text="Birthdate Variant Scores (0 disables a variant)" Classes="sectionHeader" Margin="0,12,0,4" />
-            <Grid ColumnDefinitions="260,90,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
-              <TextBlock Grid.Row="0" Grid.Column="0" Text="Transposed day / month score (0–1.0):" VerticalAlignment="Center" />
-              <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding BirthdateTransposedDayMonthScore}" />
-              <TextBlock Grid.Row="0" Grid.Column="2" Text="e.g. 1990-04-12 ↔ 1990-12-04" Classes="dim" VerticalAlignment="Center" Margin="10,0,0,0" />
+              <TextBlock Text="Birthdate Variant Scores (0–1.0; 0 disables a variant)" Classes="sectionHeader" Margin="0,12,0,4" />
+              <Grid ColumnDefinitions="235,85,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Transposed day / month score:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding BirthdateTransposedDayMonthScore}" />
+                <TextBlock Grid.Row="0" Grid.Column="2" Text="e.g. 1990-04-12 ↔ 1990-12-04" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
 
-              <TextBlock Grid.Row="1" Grid.Column="0" Text="Transposed day digits score (0–1.0):" VerticalAlignment="Center" />
-              <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding BirthdateTransposedDayDigitsScore}" />
-              <TextBlock Grid.Row="1" Grid.Column="2" Text="e.g. 12 ↔ 21, 13 ↔ 31 (no 0-pad)" Classes="dim" VerticalAlignment="Center" Margin="10,0,0,0" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Transposed day digits score:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding BirthdateTransposedDayDigitsScore}" />
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="e.g. 12 ↔ 21, 13 ↔ 31 (no 0-pad)" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
 
-              <TextBlock Grid.Row="2" Grid.Column="0" Text="Transposed year digits score (0–1.0):" VerticalAlignment="Center" />
-              <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BirthdateTransposedYearDigitsScore}" />
-              <TextBlock Grid.Row="2" Grid.Column="2" Text="Last two digits, e.g. 1978 ↔ 1987" Classes="dim" VerticalAlignment="Center" Margin="10,0,0,0" />
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Transposed year digits score:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BirthdateTransposedYearDigitsScore}" />
+                <TextBlock Grid.Row="2" Grid.Column="2" Text="Last two digits, e.g. 1978 ↔ 1987" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
 
-              <TextBlock Grid.Row="3" Grid.Column="0" Text="Off by 1 score (0–1.0):" VerticalAlignment="Center" />
-              <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding BirthdateOffByOneScore}" />
-              <TextBlock Grid.Row="3" Grid.Column="2" Text="Day / month / year ±1 (no wrap)" Classes="dim" VerticalAlignment="Center" Margin="10,0,0,0" />
-            </Grid>
-          </StackPanel>
-        </ScrollViewer>
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Off by 1 score:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding BirthdateOffByOneScore}" />
+                <TextBlock Grid.Row="3" Grid.Column="2" Text="Day / month / year ±1 (no wrap)" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
+              </Grid>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
       </TabItem>
 
-      <!-- Tab 2: Name Blocking controls, reviewed Name Group toggles, and Name scoring structure -->
+      <!-- Tab 2: Name Blocking controls, reviewed Name Group toggles, and Name alignment penalties -->
       <TabItem Header="Name Blocking &amp; Structure">
-        <ScrollViewer Padding="4,8">
-          <StackPanel Spacing="6">
-            <TextBlock Text="Reviewed Name Group Categories (always reviewed-only)" Classes="sectionHeader" />
-            <Grid ColumnDefinitions="*,*,*,*" Margin="0,0,0,6">
-              <CheckBox Grid.Column="0" Content="Spelling" IsChecked="{Binding UseSpellingGroupings}" />
-              <CheckBox Grid.Column="1" Content="Nickname" IsChecked="{Binding UseNicknames}" />
-              <CheckBox Grid.Column="2" Content="Abbreviation" IsChecked="{Binding UseAbbreviationGroupings}" />
-              <CheckBox Grid.Column="3" Content="Cultural" IsChecked="{Binding UseCultureGroupings}" />
-            </Grid>
+        <Border Classes="tabPage">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="6">
+              <TextBlock Text="Reviewed Name Group Categories (always reviewed-only)" Classes="sectionHeader" Margin="0,0,0,4" />
+              <Grid ColumnDefinitions="*,*,*,*" Margin="0,0,0,6">
+                <CheckBox Grid.Column="0" Content="Spelling" IsChecked="{Binding UseSpellingGroupings}" />
+                <CheckBox Grid.Column="1" Content="Nickname" IsChecked="{Binding UseNicknames}" />
+                <CheckBox Grid.Column="2" Content="Abbreviation" IsChecked="{Binding UseAbbreviationGroupings}" />
+                <CheckBox Grid.Column="3" Content="Cultural" IsChecked="{Binding UseCultureGroupings}" />
+              </Grid>
 
-            <TextBlock Text="Name Blocking Controls (used when blocking by name)" Classes="sectionHeader" />
-            <CheckBox Content="Use Amphone phonetic blocking (filtered by Damerau below)" IsChecked="{Binding UseAmphoneBlocking}" />
-            <CheckBox Content="Use spaced vs. fused word expansion (e.g. Mary Ann ↔ MaryAnn)" IsChecked="{Binding UseSpacedFusedBlocking}" />
-            <Grid ColumnDefinitions="260,90,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" Margin="0,4,0,0">
-              <TextBlock Grid.Row="0" Grid.Column="0" Text="Phonetic min Damerau similarity (0–1.0):" VerticalAlignment="Center" />
-              <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding PhoneticBlockingMinDamerau}" />
-              <TextBlock Grid.Row="0" Grid.Column="2" Text="Drops noisy Amphone hits in Pass 1" Classes="dim" VerticalAlignment="Center" Margin="10,0,0,0" />
+              <TextBlock Text="Name Blocking Controls (used when blocking by name)" Classes="sectionHeader" />
+              <CheckBox Content="Use Amphone phonetic blocking (filtered by Damerau below)" IsChecked="{Binding UseAmphoneBlocking}" />
+              <CheckBox Content="Use spaced vs. fused word expansion (e.g. Mary Ann ↔ MaryAnn)" IsChecked="{Binding UseSpacedFusedBlocking}" />
+              <Grid ColumnDefinitions="235,85,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" Margin="0,4,0,0">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Phonetic min Damerau (0–1.0):" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding PhoneticBlockingMinDamerau}" />
+                <TextBlock Grid.Row="0" Grid.Column="2" Text="Drops noisy Amphone hits in Pass 1" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
 
-              <TextBlock Grid.Row="1" Grid.Column="0" Text="Rare-word rescue max frequency (0 = off):" VerticalAlignment="Center" />
-              <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding RareWordMaxFrequency}" />
-              <TextBlock Grid.Row="1" Grid.Column="2" Text="Per query slot total frequency" Classes="dim" VerticalAlignment="Center" Margin="10,0,0,0" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Rare-word max frequency (0 = off):" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding RareWordMaxFrequency}" />
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="Per query slot total frequency" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
 
-              <TextBlock Grid.Row="2" Grid.Column="0" Text="Max name-blocked candidates:" VerticalAlignment="Center" />
-              <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding MaxNameCandidates}" />
-              <TextBlock Grid.Row="2" Grid.Column="2" Text="1 to 50,000" Classes="dim" VerticalAlignment="Center" Margin="10,0,0,0" />
-            </Grid>
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Max name-blocked candidates:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding MaxNameCandidates}" />
+                <TextBlock Grid.Row="2" Grid.Column="2" Text="1 to 50,000" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
+              </Grid>
 
-            <TextBlock Text="Name Alignment &amp; Structure (Phase 3 scoring)" Classes="sectionHeader" Margin="0,12,0,4" />
-            <Grid ColumnDefinitions="260,90,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
-              <TextBlock Grid.Row="0" Grid.Column="0" Text="Mismatched name type factor (0–1.0):" VerticalAlignment="Center" />
-              <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding MismatchedNameTypeFactor}" />
-              <TextBlock Grid.Row="0" Grid.Column="2" Text="Given ↔ Family word match" Classes="dim" VerticalAlignment="Center" Margin="10,0,0,0" />
+              <TextBlock Text="Name Alignment &amp; Structure Penalties (0–1.0; Phase 3 scoring)" Classes="sectionHeader" Margin="0,12,0,2" />
+              <TextBlock Text="Penalties reduce a match score (0 = no penalty, larger = stronger penalty), matching Word Similarity Penalties."
+                         Classes="dim" TextWrapping="Wrap" Margin="0,0,0,4" />
+              <Grid ColumnDefinitions="235,85,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Mismatched name type penalty:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding MismatchedNameTypePenalty}" />
+                <TextBlock Grid.Row="0" Grid.Column="2" Text="Given ↔ Family word match" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
 
-              <TextBlock Grid.Row="1" Grid.Column="0" Text="Mismatched position penalty factor (0–1.0):" VerticalAlignment="Center" />
-              <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding MismatchedPositionPenaltyFactor}" />
-              <TextBlock Grid.Row="1" Grid.Column="2" Text="Same field, different position" Classes="dim" VerticalAlignment="Center" Margin="10,0,0,0" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Mismatched position penalty:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding MismatchedPositionPenalty}" />
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="Per position step within same field" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
 
-              <TextBlock Grid.Row="2" Grid.Column="0" Text="Mismatched word penalty (0–1.0):" VerticalAlignment="Center" />
-              <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding MismatchedWordPenalty}" />
-              <TextBlock Grid.Row="2" Grid.Column="2" Text="Conflicting / unmatched words" Classes="dim" VerticalAlignment="Center" Margin="10,0,0,0" />
-            </Grid>
-          </StackPanel>
-        </ScrollViewer>
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Mismatched word penalty:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding MismatchedWordPenalty}" />
+                <TextBlock Grid.Row="2" Grid.Column="2" Text="Per conflicting / unmatched word" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
+              </Grid>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
       </TabItem>
 
       <!-- Tab 3: Word Similarity Confidence Penalties + Short-Key Penalties (matching WordMatchVisualizer) -->
       <TabItem Header="Word Similarity Penalties">
-        <ScrollViewer Padding="4,8">
-          <StackPanel Spacing="6">
-            <TextBlock Text="Method Confidence Penalties (0–1.0; defaults match Data/matchadjustments.csv)" Classes="sectionHeader" />
-            <TextBlock Text="Simplified Name, Name Group, and Amphone penalties also weight Pass-2 blocking priority; the remaining methods apply in Phase 3 scoring."
-                       Classes="dim" TextWrapping="Wrap" Margin="0,0,0,4" />
+        <Border Classes="tabPage">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="6">
+              <TextBlock Text="Method Confidence Penalties (0–1.0; defaults match Data/matchadjustments.csv)" Classes="sectionHeader" Margin="0,0,0,4" />
+              <TextBlock Text="Penalties are subtracted from a method's similarity (0 = no penalty). Simplified Name, Name Group, and Amphone also weight Pass-2 blocking priority; the remaining methods apply in Phase 3 scoring."
+                         Classes="dim" TextWrapping="Wrap" Margin="0,0,0,4" />
 
-            <Grid ColumnDefinitions="175,80,24,175,80" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
-              <TextBlock Grid.Row="0" Grid.Column="0" Text="Simplified name:" VerticalAlignment="Center" />
-              <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding SimplifiedNamePenalty}" />
-              <TextBlock Grid.Row="0" Grid.Column="3" Text="Damerau:" VerticalAlignment="Center" />
-              <TextBox Grid.Row="0" Grid.Column="4" Text="{Binding DamerauPenalty}" />
+              <Grid ColumnDefinitions="185,85,28,185,85" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Simplified name:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding SimplifiedNamePenalty}" />
+                <TextBlock Grid.Row="0" Grid.Column="3" Text="Damerau:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                <TextBox Grid.Row="0" Grid.Column="4" Text="{Binding DamerauPenalty}" />
 
-              <TextBlock Grid.Row="1" Grid.Column="0" Text="Name group:" VerticalAlignment="Center" />
-              <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding NameGroupPenalty}" />
-              <TextBlock Grid.Row="1" Grid.Column="3" Text="Jaro-Winkler:" VerticalAlignment="Center" />
-              <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding JaroWinklerPenalty}" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Name group:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding NameGroupPenalty}" />
+                <TextBlock Grid.Row="1" Grid.Column="3" Text="Jaro-Winkler:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding JaroWinklerPenalty}" />
 
-              <TextBlock Grid.Row="2" Grid.Column="0" Text="Bigram:" VerticalAlignment="Center" />
-              <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BigramPenalty}" />
-              <TextBlock Grid.Row="2" Grid.Column="3" Text="Amphone:" VerticalAlignment="Center" />
-              <TextBox Grid.Row="2" Grid.Column="4" Text="{Binding AmphonePenalty}" />
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Bigram:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BigramPenalty}" />
+                <TextBlock Grid.Row="2" Grid.Column="3" Text="Amphone:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                <TextBox Grid.Row="2" Grid.Column="4" Text="{Binding AmphonePenalty}" />
 
-              <TextBlock Grid.Row="3" Grid.Column="0" Text="Sorted bigram:" VerticalAlignment="Center" />
-              <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding SortedBigramPenalty}" />
-              <TextBlock Grid.Row="3" Grid.Column="3" Text="Double Metaphone:" VerticalAlignment="Center" />
-              <TextBox Grid.Row="3" Grid.Column="4" Text="{Binding DoubleMetaphonePenalty}" />
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Sorted bigram:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding SortedBigramPenalty}" />
+                <TextBlock Grid.Row="3" Grid.Column="3" Text="Double Metaphone:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                <TextBox Grid.Row="3" Grid.Column="4" Text="{Binding DoubleMetaphonePenalty}" />
 
-              <TextBlock Grid.Row="4" Grid.Column="0" Text="Editex:" VerticalAlignment="Center" />
-              <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding EditexPenalty}" />
-            </Grid>
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="Editex:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding EditexPenalty}" />
+              </Grid>
 
-            <TextBlock Text="Simplified Word Short-Key Penalties (added for 1–3 letter keys)" Classes="sectionHeader" Margin="0,12,0,4" />
-            <Grid ColumnDefinitions="175,80,24,175,80" RowDefinitions="Auto,Auto" RowSpacing="6">
-              <TextBlock Grid.Row="0" Grid.Column="0" Text="1-letter key (ShortKey1):" VerticalAlignment="Center" />
-              <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding ShortKey1Penalty}" />
-              <TextBlock Grid.Row="0" Grid.Column="3" Text="2-letter key (ShortKey2):" VerticalAlignment="Center" />
-              <TextBox Grid.Row="0" Grid.Column="4" Text="{Binding ShortKey2Penalty}" />
+              <TextBlock Text="Simplified Word Short-Key Penalties (0–1.0; added for 1–3 letter keys)" Classes="sectionHeader" Margin="0,12,0,4" />
+              <Grid ColumnDefinitions="185,85,28,185,85" RowDefinitions="Auto,Auto" RowSpacing="6">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="1-letter key (ShortKey1):" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding ShortKey1Penalty}" />
+                <TextBlock Grid.Row="0" Grid.Column="3" Text="2-letter key (ShortKey2):" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                <TextBox Grid.Row="0" Grid.Column="4" Text="{Binding ShortKey2Penalty}" />
 
-              <TextBlock Grid.Row="1" Grid.Column="0" Text="3-letter key (ShortKey3):" VerticalAlignment="Center" />
-              <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ShortKey3Penalty}" />
-            </Grid>
-          </StackPanel>
-        </ScrollViewer>
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="3-letter key (ShortKey3):" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ShortKey3Penalty}" />
+              </Grid>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
       </TabItem>
     </TabControl>
   </DockPanel>
 </Window>
-

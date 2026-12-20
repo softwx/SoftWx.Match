@@ -32,8 +32,8 @@ namespace SoftWx.Match.SearchVisualizer {
         private string rareWordMaxFrequency = "";
         private string maxNameCandidates = "";
 
-        private string mismatchedNameTypeFactor = "";
-        private string mismatchedPositionPenaltyFactor = "";
+        private string mismatchedNameTypePenalty = "";
+        private string mismatchedPositionPenalty = "";
         private string mismatchedWordPenalty = "";
 
         private string simplifiedNamePenalty = "";
@@ -100,10 +100,10 @@ namespace SoftWx.Match.SearchVisualizer {
         /// <summary>Max candidates returned by name blocking (1..50,000).</summary>
         public string MaxNameCandidates { get => maxNameCandidates; set => SetField(ref maxNameCandidates, value); }
 
-        /// <summary>Mismatched name type factor (Phase 3 scoring, 0..1).</summary>
-        public string MismatchedNameTypeFactor { get => mismatchedNameTypeFactor; set => SetField(ref mismatchedNameTypeFactor, value); }
-        /// <summary>Mismatched position penalty factor (Phase 3 scoring, 0..1).</summary>
-        public string MismatchedPositionPenaltyFactor { get => mismatchedPositionPenaltyFactor; set => SetField(ref mismatchedPositionPenaltyFactor, value); }
+        /// <summary>Mismatched name type penalty (Phase 3 scoring, 0..1).</summary>
+        public string MismatchedNameTypePenalty { get => mismatchedNameTypePenalty; set => SetField(ref mismatchedNameTypePenalty, value); }
+        /// <summary>Mismatched position penalty per step within same field (Phase 3 scoring, 0..1).</summary>
+        public string MismatchedPositionPenalty { get => mismatchedPositionPenalty; set => SetField(ref mismatchedPositionPenalty, value); }
         /// <summary>Mismatched word penalty (Phase 3 scoring, 0..1).</summary>
         public string MismatchedWordPenalty { get => mismatchedWordPenalty; set => SetField(ref mismatchedWordPenalty, value); }
 
@@ -164,8 +164,8 @@ namespace SoftWx.Match.SearchVisualizer {
             p.RareWordMaxFrequency = ParseIntRange(RareWordMaxFrequency, "Rare-word max frequency", 0, 1_000_000, errors);
             p.MaxNameCandidates = ParseIntRange(MaxNameCandidates, "Max name candidates", 1, 50_000, errors);
 
-            p.MismatchedNameTypeFactor = ParseUnit(MismatchedNameTypeFactor, "Mismatched name type factor", errors);
-            p.MismatchedPositionPenaltyFactor = ParseUnit(MismatchedPositionPenaltyFactor, "Mismatched position penalty factor", errors);
+            p.MismatchedNameTypePenalty = ParseUnit(MismatchedNameTypePenalty, "Mismatched name type penalty", errors);
+            p.MismatchedPositionPenalty = ParseUnit(MismatchedPositionPenalty, "Mismatched position penalty", errors);
             p.MismatchedWordPenalty = ParseUnit(MismatchedWordPenalty, "Mismatched word penalty", errors);
 
             p.SimplifiedNamePenalty = ParseUnit(SimplifiedNamePenalty, "Simplified name penalty", errors);
@@ -215,8 +215,8 @@ namespace SoftWx.Match.SearchVisualizer {
             rareWordMaxFrequency = p.RareWordMaxFrequency.ToString(CultureInfo.InvariantCulture);
             maxNameCandidates = p.MaxNameCandidates.ToString(CultureInfo.InvariantCulture);
 
-            mismatchedNameTypeFactor = FormatDecimal(p.MismatchedNameTypeFactor);
-            mismatchedPositionPenaltyFactor = FormatDecimal(p.MismatchedPositionPenaltyFactor);
+            mismatchedNameTypePenalty = FormatDecimal(p.MismatchedNameTypePenalty);
+            mismatchedPositionPenalty = FormatDecimal(p.MismatchedPositionPenalty);
             mismatchedWordPenalty = FormatDecimal(p.MismatchedWordPenalty);
 
             simplifiedNamePenalty = FormatDecimal(p.SimplifiedNamePenalty);

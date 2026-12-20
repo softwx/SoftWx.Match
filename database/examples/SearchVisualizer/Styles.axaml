@@ -13,6 +13,10 @@
           <SolidColorBrush x:Key="ListBackgroundBrush" Color="#FFFFFF" />
           <SolidColorBrush x:Key="InfoPanelBackgroundBrush" Color="#F9F9F9" />
           <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="TabStripBorderBrush" Color="#C8C8C8" />
+          <SolidColorBrush x:Key="TabInactiveBackgroundBrush" Color="#E5E5E5" />
+          <SolidColorBrush x:Key="TabHoverBackgroundBrush" Color="#ECECEC" />
+          <SolidColorBrush x:Key="TabSelectedBackgroundBrush" Color="#FFFFFF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="StatusSuccessBrush" Color="#6CCB7E" />
@@ -24,6 +28,10 @@
           <SolidColorBrush x:Key="InfoPanelBackgroundBrush" Color="#1A1A1A" />
           <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#383838" />
           <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#5A5A5A" />
+          <SolidColorBrush x:Key="TabStripBorderBrush" Color="#4F4F4F" />
+          <SolidColorBrush x:Key="TabInactiveBackgroundBrush" Color="#1A1A1A" />
+          <SolidColorBrush x:Key="TabHoverBackgroundBrush" Color="#252525" />
+          <SolidColorBrush x:Key="TabSelectedBackgroundBrush" Color="#2B2B2B" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
@@ -74,6 +82,39 @@
   </Style>
   <Style Selector="Button">
     <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+
+  <!-- Compact desktop tab strip overriding FluentTheme's oversized 24px borderless tab headers. -->
+  <Style Selector="TabControl">
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="TabItem">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="MinHeight" Value="30" />
+    <Setter Property="Padding" Value="12,5" />
+    <Setter Property="Margin" Value="0,0,3,0" />
+    <Setter Property="CornerRadius" Value="4,4,0,0" />
+    <Setter Property="BorderThickness" Value="1,1,1,0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource TabStripBorderBrush}" />
+    <Setter Property="Background" Value="{DynamicResource TabInactiveBackgroundBrush}" />
+  </Style>
+  <Style Selector="TabItem:pointerover /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{DynamicResource TabHoverBackgroundBrush}" />
+  </Style>
+  <Style Selector="TabItem:selected">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Background" Value="{DynamicResource TabSelectedBackgroundBrush}" />
+  </Style>
+  <Style Selector="TabItem:selected /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{DynamicResource TabSelectedBackgroundBrush}" />
+  </Style>
+  <Style Selector="Border.tabPage">
+    <Setter Property="Background" Value="{DynamicResource TabSelectedBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource TabStripBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="0,4,4,4" />
+    <Setter Property="Padding" Value="12,10" />
   </Style>
 </Styles>
 
