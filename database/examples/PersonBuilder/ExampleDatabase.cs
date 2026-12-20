@@ -9,6 +9,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using Microsoft.Data.Sqlite;
+using SoftWx.Match.PersonSearch;
 
 namespace SoftWx.Match.PersonBuilder {
     /// <summary>Resolves example database paths, guards against overwriting protected files, and initializes
@@ -24,16 +25,16 @@ namespace SoftWx.Match.PersonBuilder {
             "main", "simplified", "similarity", "reason", "main_example", "example", "note", "reviewed"
         ];
 
-        /// <summary>Resolves the target SQLite database path from CLI argument, environment variable, or the
-        /// default relative location under <c>database/examples/people.db</c>.</summary>
+        /// <summary>Resolves the target SQLite database path from CLI argument, environment variable, or
+        /// <c>people.db</c> in the executable's folder (<see cref="AppContext.BaseDirectory"/>).</summary>
         public static string ResolveDatabasePath(string? cliDbPath, string? envDbPath = null) {
             if (!string.IsNullOrWhiteSpace(cliDbPath)) return Path.GetFullPath(cliDbPath);
             string? env = envDbPath ?? Environment.GetEnvironmentVariable(EnvVarName);
             if (!string.IsNullOrWhiteSpace(env)) return Path.GetFullPath(env);
-            if (TryFindRepoRoot() is string root) {
-                return Path.GetFullPath(Path.Combine(root, "database", "examples", "people.db"));
-            }
-            return Path.GetFullPath("people.db");
+            string baseDir = !string.IsNullOrEmpty(AppContext.BaseDirectory)
+                ? AppContext.BaseDirectory
+                : Environment.CurrentDirectory;
+            return Path.GetFullPath(Path.Combine(baseDir, "people.db"));
         }
 
         /// <summary>Walks up from the application directory (and current working directory) to locate the repository root.</summary>
@@ -50,28 +51,50 @@ namespace SoftWx.Match.PersonBuilder {
             return null;
         }
 
-        /// <summary>Locates the shared <c>Data/</c> folder at the repository root.</summary>
+        /// <summary>Locates the <c>Data/</c> folder beside the executable first, then walks up to the repository root.</summary>
         public static string FindDataFolder() {
+            string localData = Path.Combine(AppContext.BaseDirectory, "Data");
+            if (File.Exists(Path.Combine(localData, "NCnamewordcounts.csv"))
+                && File.Exists(Path.Combine(localData, "namegroups.csv"))) {
+                return localData;
+            }
             string? root = TryFindRepoRoot();
             if (root != null) {
                 string data = Path.Combine(root, "Data");
                 if (Directory.Exists(data)) return data;
             }
-            throw new DirectoryNotFoundException("Could not locate the repository Data/ folder.");
+            throw new DirectoryNotFoundException("Could not locate the Data/ folder (checked next to the executable and above it).");
         }
 
-        /// <summary>Locates the raw Wikidata name data folder (either <paramref name="overrideFolder"/> or
-        /// <c>SoftWx.Match.Test/NameData</c>), failing clearly if absent.</summary>
+        /// <summary>Locates the raw Wikidata name data folder (<paramref name="overrideFolder"/>, beside the executable,
+        /// or <c>SoftWx.Match.Test/NameData</c> above it), failing clearly if absent.</summary>
         public static string FindNameDataFolder(string? overrideFolder = null) {
-            string folder = !string.IsNullOrWhiteSpace(overrideFolder)
-                ? Path.GetFullPath(overrideFolder)
-                : Path.Combine(TryFindRepoRoot() ?? throw new DirectoryNotFoundException("Could not locate the repository root for NameData."),
-                    "SoftWx.Match.Test", "NameData");
-            if (!File.Exists(Path.Combine(folder, "givennames.txt")) || !File.Exists(Path.Combine(folder, "familynames.txt"))) {
+            if (!string.IsNullOrWhiteSpace(overrideFolder)) {
+                string full = Path.GetFullPath(overrideFolder);
+                if (HasNameDataFiles(full)) return full;
+                throw new DirectoryNotFoundException($"NameData files (givennames.txt and familynames.txt) were not found in '{full}'.");
+            }
+
+            foreach (string candidate in new[] {
+                Path.Combine(AppContext.BaseDirectory, "Data", "NameData"),
+                Path.Combine(AppContext.BaseDirectory, "NameData"),
+                Path.Combine(AppContext.BaseDirectory, "Data")
+            }) {
+                if (HasNameDataFiles(candidate)) return candidate;
+            }
+
+            string repoRoot = TryFindRepoRoot()
+                ?? throw new DirectoryNotFoundException("Could not locate NameData files (checked next to the executable and above it).");
+            string folder = Path.Combine(repoRoot, "SoftWx.Match.Test", "NameData");
+            if (!HasNameDataFiles(folder)) {
                 throw new DirectoryNotFoundException($"NameData files (givennames.txt and familynames.txt) were not found in '{folder}'.");
             }
             return folder;
         }
+
+        private static bool HasNameDataFiles(string folder) =>
+            File.Exists(Path.Combine(folder, "givennames.txt"))
+            && File.Exists(Path.Combine(folder, "familynames.txt"));
 
         /// <summary>Validates that <paramref name="dbPath"/> is safe to overwrite.</summary>
         /// <exception cref="InvalidOperationException">The path points to a protected schema folder or to an
@@ -133,6 +156,7 @@ namespace SoftWx.Match.PersonBuilder {
 
                 Execute(connection, null, ReadLinkedScript(Path.Combine("sqlite", "schema.sql")));
                 Execute(connection, null, ReadLinkedScript("lowweightwords.sql"));
+                SearchSql.ApplyViews(connection);
 
                 // Compact truth table created only in PersonBuilder-generated DBs (sqlite/schema.sql stays untouched).
                 Execute(connection, null, """

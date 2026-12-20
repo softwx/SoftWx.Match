@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using SoftWx.Match.PersonSearch;
 
 namespace SoftWx.Match.PersonBuilder {
     /// <summary>One generated person record ready to insert into the database.</summary>
@@ -88,22 +89,20 @@ namespace SoftWx.Match.PersonBuilder {
             return count < 20 ? count : Math.Max(20, (int)Math.Ceiling(count / 100.0));
         }
 
-        /// <summary>Generates a realistic fuzzy birthdate variant (month/day swap, year last-two-digit swap, or
-        /// off-by-1 day) guaranteed to be a valid date distinct from <paramref name="original"/> and at most
-        /// <see cref="EndDate"/>.</summary>
+        private static readonly SearchParameters DefaultVariantParameters = SearchParameters.CreateDefault();
+
+        /// <summary>Generates a realistic fuzzy birthdate variant using <see cref="BirthdateVariants"/> (transposed
+        /// day/month, day digits, year last-two digits, or non-boundary-crossing day/month/year ±1), guaranteed to be
+        /// distinct from <paramref name="original"/> and at most <see cref="EndDate"/>.</summary>
         public static DateOnly CreateFuzzyBirthdate(DateOnly original, Random random) {
-            int[] order = [0, 1, 2];
-            random.Shuffle(order);
-            foreach (int mode in order) {
-                DateOnly? candidate = mode switch {
-                    0 => TrySwapMonthDay(original),
-                    1 => TrySwapYearDigits(original),
-                    _ => TryOffsetDay(original, random.Next(2) == 0 ? 1 : -1)
-                };
-                if (candidate is DateOnly valid && valid != original && valid <= EndDate) return valid;
+            List<DateOnly> candidates = BirthdateVariants.GetVariants(original, DefaultVariantParameters)
+                .Where(v => v.Kind != BirthdateMatchKind.Exact && v.Date <= EndDate)
+                .Select(v => v.Date)
+                .ToList();
+            if (candidates.Count == 0) {
+                throw new InvalidOperationException($"No valid fuzzy birthdate variants exist for {original:yyyy-MM-dd} <= {EndDate:yyyy-MM-dd}.");
             }
-            // Guaranteed fallback: step back 1 day if on EndDate, forward 1 day otherwise.
-            return original == EndDate ? original.AddDays(-1) : original.AddDays(1);
+            return candidates[random.Next(candidates.Count)];
         }
 
         /// <summary>Applies lean pre-standardization formatting to an NC word that round-trips identically through
@@ -487,28 +486,6 @@ namespace SoftWx.Match.PersonBuilder {
                 if (!string.Equals(candidate, avoidStd, StringComparison.Ordinal)) return candidate;
             }
             return NameDataSources.SampleWeighted(pool, random);
-        }
-
-        private static DateOnly? TrySwapMonthDay(DateOnly d) {
-            if (d.Day > 12 || d.Day == d.Month) return null;
-            int maxDay = DateTime.DaysInMonth(d.Year, d.Day);
-            return d.Month <= maxDay ? new DateOnly(d.Year, d.Day, d.Month) : null;
-        }
-
-        private static DateOnly? TrySwapYearDigits(DateOnly d) {
-            int century = (d.Year / 100) * 100;
-            int tens = (d.Year % 100) / 10;
-            int ones = d.Year % 10;
-            if (tens == ones) return null;
-            int newYear = century + (ones * 10) + tens;
-            if (newYear < 1900 || newYear > EndDate.Year) return null;
-            if (d.Day > DateTime.DaysInMonth(newYear, d.Month)) return null;
-            return new DateOnly(newYear, d.Month, d.Day);
-        }
-
-        private static DateOnly? TryOffsetDay(DateOnly d, int delta) {
-            DateOnly shifted = d.AddDays(delta);
-            return shifted <= EndDate ? shifted : null;
         }
 
         private static bool IsValidNamePair(string given, string family) {

@@ -319,7 +319,7 @@ namespace SoftWx.Match.PersonBuilder {
 
                 Options:
                   count, --count <n>  Number of people to generate (1..500,000; default: 10,000)
-                  --db <path>         SQLite output file (default: SOFTWX_EXAMPLE_DB or database/examples/people.db)
+                  --db <path>         SQLite output file (default: SOFTWX_EXAMPLE_DB or people.db next to the executable)
                   --seed <int>        Random seed for reproducible generation (default: 42)
                   --namedata <dir>    Folder containing givennames.txt and familynames.txt (default: SoftWx.Match.Test/NameData)
                   --force             Overwrite an existing database without prompting (also allows files outside database/examples/)

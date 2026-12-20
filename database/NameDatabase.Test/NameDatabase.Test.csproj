@@ -16,6 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="..\NameDatabase\NameDatabase.csproj" />
     <ProjectReference Include="..\examples\PersonBuilder\PersonBuilder.csproj" />
+    <ProjectReference Include="..\examples\PersonSearch\PersonSearch.csproj" />
   </ItemGroup>
 
   <ItemGroup>

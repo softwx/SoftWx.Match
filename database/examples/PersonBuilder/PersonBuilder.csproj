@@ -7,12 +7,6 @@
     <Product>Person Builder</Product>
     <Description>Generates a sample SQLite person-matching database for SoftWx.Match.</Description>
     <Version>1.0.0</Version>
-    <!-- Single-file framework-dependent publish when a RuntimeIdentifier (-r win-x64 / linux-x64) is given. -->
-    <PublishSingleFile Condition="'$(RuntimeIdentifier)' != ''">true</PublishSingleFile>
-    <SelfContained>false</SelfContained>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <DebugType>embedded</DebugType>
-    <AllowedReferenceRelatedFileExtensions>none</AllowedReferenceRelatedFileExtensions>
     <!-- Inline static lookup arrays and command-line tables read better without analyzer noise. -->
     <NoWarn>$(NoWarn);CA1861</NoWarn>
   </PropertyGroup>
@@ -27,11 +21,14 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\NameDatabase\NameDatabase.csproj" />
+    <ProjectReference Include="..\PersonSearch\PersonSearch.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="..\..\sqlite\schema.sql" Link="sqlite\schema.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\lowweightwords.sql" Link="lowweightwords.sql" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Copied alongside schema.sql for educational inspection in publish/<rid>/ (applied via SearchSql.ApplyViews). -->
+    <None Include="..\PersonSearch\Sql\views.sql" Link="sqlite\views.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

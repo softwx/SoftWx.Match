@@ -111,6 +111,9 @@ namespace SoftWx.Match.NameDatabase.Test {
             Assert.IsTrue(Program.TryParseArgs(["500", "--seed", "99"], out BuilderOptions? opts, out _));
             Assert.AreEqual(500, opts!.Count);
             Assert.AreEqual(99, opts.Seed);
+            Assert.AreEqual(
+                Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "people.db")),
+                ExampleDatabase.ResolveDatabasePath(null, envDbPath: ""));
         }
 
         [TestMethod]

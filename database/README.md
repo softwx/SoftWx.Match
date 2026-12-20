@@ -19,10 +19,13 @@ part of the NuGet package.
   ```bash
   sqlite3 sqlite/example.db ".read sqlite/schema.sql" ".read lowweightwords.sql" ".read sqlite/example.sql" "VACUUM"
   ```
-- **Generate a larger sample SQLite database** (default `10,000` people, up to `500,000`, written to
-  `database/examples/people.db` without touching `sqlite/example.db`):
+- **Generate a larger sample SQLite database** (default `10,000` people, up to `500,000`, written to `people.db` next to
+  the executable without touching `sqlite/example.db`) and **explore blocking interactively** with `SearchVisualizer`
+  (when using `dotnet run`, pass `--db` or set `SOFTWX_EXAMPLE_DB` so both apps point at the same file; published builds
+  share `database/examples/publish/<rid>/people.db` automatically):
   ```bash
   dotnet run --project examples/PersonBuilder -c Release -- 10000
+  dotnet run --project examples/SearchVisualizer -c Release
   ```
 - **Run tests:** `dotnet test NameDatabase.Test` (see [Tests](#tests)).
 
@@ -34,8 +37,10 @@ part of the NuGet package.
 | `sqlite/example.db` | Pre-built SQLite database generated from `sqlite/schema.sql`, `lowweightwords.sql`, and `sqlite/example.sql`. |
 | `NameDatabase/` | `PersonNameDatabase` C# class (`.NET 10`, zero database-driver NuGet dependencies). |
 | `examples/PersonBuilder/` | Console app that generates a realistic, reproducible SQLite sample database (`people.db`, git-ignored) for blocking and scoring experiments. |
-| `NameDatabase.Test/` | MSTest suite covering `PersonNameDatabase`, `PersonBuilder`, the example search queries, and `sqlite/example.db` parity. |
-| `SoftWx.Match.Database.sln`, `Directory.Build.props` | Solution and build settings for `NameDatabase`, `examples/PersonBuilder`, and `NameDatabase.Test`. |
+| `examples/PersonSearch/` | Shared `.NET 10` SQLite blocking library (pure UDF-free SQL, birthdate variants, tunable parameters, and random mangled search generator). |
+| `examples/SearchVisualizer/` | Cross-platform Avalonia desktop app (Windows & Linux) for interactive person search, random mangled tests, and live parameter tuning. |
+| `NameDatabase.Test/` | MSTest suite covering `PersonNameDatabase`, `PersonBuilder`, `PersonSearch`, the example search queries, and `sqlite/example.db` parity. |
+| `SoftWx.Match.Database.sln`, `Directory.Build.props` | Solution and build settings for `NameDatabase`, `examples/*`, and `NameDatabase.Test`. |
 
 ---
 
@@ -443,20 +448,22 @@ dotnet run --project examples/PersonBuilder -c Release -- 10000
 dotnet run --project examples/PersonBuilder -c Release -- 50000 --db C:\Temp\people.db --seed 42
 ```
 
-To publish a single-file executable (`PersonBuilder.exe` on Windows or `PersonBuilder` on Linux, without loose `.dll`
-files — requires `.NET 10` installed; `lowweightwords.sql` and `sqlite/schema.sql` sit beside it):
+To publish a self-contained single-file executable (`PersonBuilder.exe` on Windows or `PersonBuilder` on Linux, no
+`.NET` install needed, with `lowweightwords.sql` and `sqlite/schema.sql` next to it in git-ignored
+`database/examples/publish/<rid>/`):
 
 ```bash
-dotnet publish examples/PersonBuilder -c Release -r win-x64
-dotnet publish examples/PersonBuilder -c Release -r linux-x64
+dotnet publish examples/PersonBuilder -p:PublishProfile=win-x64
+dotnet publish examples/PersonBuilder -p:PublishProfile=linux-x64
 ```
 
-- **Target path:** Uses `--db <path>`, then the `SOFTWX_EXAMPLE_DB` environment variable, then
-  `database/examples/people.db` (git-ignored). Paths under `database/sqlite/` and `database/sqlserver/` are always
-  refused. If the target file already exists, `PersonBuilder` asks for `[y/N]` confirmation before overwriting it
-  unless `--force` is passed (existing files outside `database/examples/` without `PersonBuilder`'s SQLite
-  `application_id` marker also require `--force`).
-- **Data sources (no US Census data):** Combines `Data/NCnamewordcounts.csv` (frequency-weighted NC voter words with
+- **Target path:** Uses `--db <path>`, then the `SOFTWX_EXAMPLE_DB` environment variable, then `people.db` in the
+  executable's folder (e.g., `database/examples/publish/<rid>/people.db`, git-ignored). Paths under `database/sqlite/`
+  and `database/sqlserver/` are always refused. If the target file already exists, `PersonBuilder` asks for `[y/N]`
+  confirmation before overwriting it unless `--force` is passed (existing files outside `database/examples/` without
+  `PersonBuilder`'s SQLite `application_id` marker also require `--force`).
+- **Data sources (no US Census data):** Checks for `Data/` (and `NameData/`) beside the executable first, then walks up
+  to the repository root. Combines `Data/NCnamewordcounts.csv` (frequency-weighted NC voter words with
   light de-normalization for accents/`ñ`/`ç`, `O'` apostrophes, hyphens, and `Mc`/`St.`/`de la`/`van der`/`Abd al-`
   forms), the Wikidata non-census rows of `SoftWx.Match.Test/NameData/givennames.txt` & `familynames.txt` (verbatim
   raw names across scripts and cultures), and `Data/namegroups.csv` (always loaded in full into `SimplifiedNameGroup`).
@@ -467,6 +474,43 @@ dotnet publish examples/PersonBuilder -c Release -r linux-x64
   words, conflicting middle names/surnames/suffixes, spaced vs. fused forms, and a small slice of full/partial field
   transpositions — with 75% exact and 25% fuzzy birthdates. Derived pairs are recorded in a compact
   `PersonBuilderTruth` table (only in generated databases) to evaluate blocking and scoring.
+
+## Interactive Search & Blocking (`examples/PersonSearch` & `examples/SearchVisualizer`)
+
+`examples/PersonSearch` implements Stage-1 candidate blocking over SQLite using **pure, UDF-free SQL** (no custom
+SQLite functions, keeping the SQL easy to port to SQL Server without CLR). `examples/SearchVisualizer` is a
+cross-platform Avalonia desktop app (Windows & Linux) that lets you run ad-hoc or randomized mangled searches and
+experiment with every blocking and scoring lever:
+
+```bash
+dotnet publish examples/PersonBuilder -p:PublishProfile=win-x64
+dotnet publish examples/SearchVisualizer -p:PublishProfile=win-x64
+# (or linux-x64 — both apps publish side by side into database/examples/publish/<rid>/)
+```
+
+- **Database lookup & zero file locks:** Opens `--db <path>`, then `SOFTWX_EXAMPLE_DB`, then `people.db` next to the
+  executable (plus **File > Open Database...** / **Browse...**). Uses non-pooled read-only connections per search so
+  you can rebuild `people.db` with `PersonBuilder` while `SearchVisualizer` stays open.
+- **Database views & static SQL scripts (no temp tables, no SQL UDFs):** Reusable relational logic lives in SQLite
+  views (`examples/PersonSearch/Sql/views.sql`: `ReviewedSimplifiedNameGroupLink` and `PersonNameWordDetail`, applied
+  by `PersonBuilder` into `people.db`), and blocking queries live in static `.sql` scripts under
+  `examples/PersonSearch/Sql/` (using SQLite's `json_each` + CTEs so there is no dynamic SQL string building and no
+  `CREATE TEMP TABLE`).
+- **Blocking modes:**
+  - **Birthdate provided:** blocks by birthdate across exact + valid fuzzy variants (transposed day/month,
+    non-zero-padded day digits, transposed year last-2 digits, and non-boundary-crossing day/month/year ±1) **plus**
+    requiring ≥ 1 name-word match via `Exact | Simplified | Reviewed Group | Amphone` whenever a name is also entered
+    (skipped when searching by birthdate with blank name fields).
+  - **Name-only search (no birthdate):** runs 2-pass pure-SQL name blocking — Pass 1 looks up Exact, Simplified,
+    reviewed `SimplifiedNameGroup` links (filterable by `Spelling`, `Nickname`, `Abbreviation`, `Cultural`), optional
+    `Amphone` codes (filtered in C# with `DamerauOSA` before joining `PersonNameToNameWord`), and optional spaced/fused
+    variants; Pass 2 aggregates matching slots (`>= 2` substantive slots, or single-rare-word rescue evaluated on the
+    query slot's total frequency).
+- **Random Search & Parameters dialog:** **Random Search** pulls a random person from the database, applies one or
+  more realistic manglings (birthdate variant, swapped letters, dropped/added word, full or partial field transposition),
+  fills the search fields, highlights the source person if found, and runs the search. **Options > Parameters...** opens
+  a tabbed dialog to edit or reset all thresholds, weights, birthdate variant scores, blocking controls, and word
+  similarity penalties.
 
 ## Tests
 

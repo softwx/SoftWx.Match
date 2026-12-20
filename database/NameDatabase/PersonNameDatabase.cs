@@ -71,9 +71,28 @@ namespace SoftWx.Match.NameDatabase {
             if (!isSqlServer) Execute(null, "PRAGMA foreign_keys = ON");
 
             if (!validateDatabaseInfo) return;
-            (int version, string digitHandling, string phonetics) = Query(null,
-                "SELECT TransformOutputVersion, DigitHandling, PhoneticAlgorithm FROM DatabaseInfo",
-                row => (row.GetInt32(0), row.GetString(1), row.GetString(2))).Single();
+            ValidateDatabaseInfo(connection);
+        }
+
+        /// <summary>Verifies that an open database's <c>DatabaseInfo</c> settings match this library's transform
+        /// version, digit handling, and phonetic algorithm, without writing to the database.</summary>
+        /// <param name="connection">An open connection to the database.</param>
+        /// <exception cref="InvalidOperationException">The database was built with another transform version,
+        /// digit handling, or phonetic algorithm, or <c>DatabaseInfo</c> does not contain exactly one row.</exception>
+        public static void ValidateDatabaseInfo(DbConnection connection) {
+            ArgumentNullException.ThrowIfNull(connection);
+            using DbCommand command = connection.CreateCommand();
+            command.CommandText = "SELECT TransformOutputVersion, DigitHandling, PhoneticAlgorithm FROM DatabaseInfo";
+            using DbDataReader reader = command.ExecuteReader();
+            if (!reader.Read()) {
+                throw new InvalidOperationException("DatabaseInfo table is empty.");
+            }
+            int version = reader.GetInt32(0);
+            string digitHandling = reader.GetString(1);
+            string phonetics = reader.GetString(2);
+            if (reader.Read()) {
+                throw new InvalidOperationException("DatabaseInfo table contains more than one row.");
+            }
             if (version != Transform.OutputVersion || digitHandling != NameDigitHandlingName || phonetics != PhoneticAlgorithm) {
                 throw new InvalidOperationException(
                     $"The database was built with transform version {version}, digit handling '{digitHandling}', and phonetic " +
@@ -234,18 +253,32 @@ namespace SoftWx.Match.NameDatabase {
                     WHERE nw.NameWordId = NameWord.NameWordId)
                 """));
 
-        // Computes a word's SimplifiedWord key, capped at MaxSimplifiedLength.
-        private static string SimplifiedKey(string word) => Truncate(word.SimplifiedWord()!, MaxSimplifiedLength);
+        /// <summary>Computes a word's <see cref="Transform.SimplifiedWord(string)"/> key, capped at
+        /// <see cref="MaxSimplifiedLength"/> characters without splitting surrogate pairs.</summary>
+        /// <param name="word">A standardized name word.</param>
+        /// <returns>The simplified key.</returns>
+        public static string SimplifiedKey(string word) {
+            ArgumentNullException.ThrowIfNull(word);
+            return Truncate(word.SimplifiedWord()!, MaxSimplifiedLength);
+        }
 
-        // To use another phonetic algorithm, change this, PhoneticVersion, and PhoneticMaxLength. Returns null,
-        // not empty, for a word that has no code, so that such words don't match each other.
-        private static string? PhoneticCode(string word) {
+        /// <summary>Computes a word's stored phonetic code using the database's configured algorithm
+        /// (<see cref="Amphone"/> with default max length), or <see langword="null"/> if the word has no code.</summary>
+        /// <param name="word">A standardized name word.</param>
+        /// <returns>The phonetic code, or <see langword="null"/> when empty.</returns>
+        public static string? PhoneticCode(string word) {
+            ArgumentNullException.ThrowIfNull(word);
             string code = Amphone.Encode(word, PhoneticMaxLength);
             return code.Length > 0 ? code : null;
         }
 
-        private static string Standardize(string name) =>
-            name.NormalizeString(digitHandling: NameDigitHandling).StandardizeName();
+        /// <summary>Normalizes and standardizes a raw name string using the database's configured digit handling.</summary>
+        /// <param name="name">The raw name text.</param>
+        /// <returns>The standardized name.</returns>
+        public static string Standardize(string name) {
+            ArgumentNullException.ThrowIfNull(name);
+            return name.NormalizeString(digitHandling: NameDigitHandling).StandardizeName();
+        }
 
         private int AddName(DbTransaction transaction, int personId, string givenNames, string familyNames) {
             int personNameId = Insert(transaction,
@@ -301,9 +334,13 @@ namespace SoftWx.Match.NameDatabase {
             }
         }
 
-        // Splits a standardized name into words and caps any unusually long token to MaxWordLength.
-        private static string[] SplitWords(string name) {
-            string[] words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        /// <summary>Splits a standardized name into space-delimited words, capping any token exceeding
+        /// <see cref="MaxWordLength"/> characters without splitting surrogate pairs.</summary>
+        /// <param name="standardizedName">The standardized name.</param>
+        /// <returns>The array of words.</returns>
+        public static string[] SplitWords(string standardizedName) {
+            ArgumentNullException.ThrowIfNull(standardizedName);
+            string[] words = standardizedName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             for (int i = 0; i < words.Length; i++) {
                 words[i] = Truncate(words[i], MaxWordLength);
             }
