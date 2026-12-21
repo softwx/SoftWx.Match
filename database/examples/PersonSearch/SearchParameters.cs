@@ -36,8 +36,11 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Penalty (0..1) reducing word match similarity when a given-name word matches a family-name word or vice versa.</summary>
         public double MismatchedNameTypePenalty { get; set; } = 0.25;
 
-        /// <summary>Penalty (0..1) per position step reducing word match similarity when matched words appear at different positions within the same field.</summary>
+        /// <summary>Flat penalty (0..1) reducing word match similarity when matched words appear at different positions within the same field (other than Given position 1).</summary>
         public double MismatchedPositionPenalty { get; set; } = 0.10;
+
+        /// <summary>Penalty (0..1) reducing word match similarity when a Given Name position-1 word matches a non-position-1 Given Name word (replaces <see cref="MismatchedPositionPenalty"/>).</summary>
+        public double MismatchedFirstNamePenalty { get; set; } = 0.50;
 
         /// <summary>Penalty (0..1) subtracted from the name score per conflicting unmatched word weight within the same field.</summary>
         public double MismatchedWordPenalty { get; set; } = 0.15;
@@ -132,6 +135,7 @@ namespace SoftWx.Match.PersonSearch {
             BirthdateOffByOneScore = defaults.BirthdateOffByOneScore;
             MismatchedNameTypePenalty = defaults.MismatchedNameTypePenalty;
             MismatchedPositionPenalty = defaults.MismatchedPositionPenalty;
+            MismatchedFirstNamePenalty = defaults.MismatchedFirstNamePenalty;
             MismatchedWordPenalty = defaults.MismatchedWordPenalty;
             MinWordMatchSimilarity = defaults.MinWordMatchSimilarity;
             InitialWeight = defaults.InitialWeight;
@@ -201,6 +205,7 @@ namespace SoftWx.Match.PersonSearch {
             CheckUnit(BirthdateOffByOneScore, nameof(BirthdateOffByOneScore), errors);
             CheckUnit(MismatchedNameTypePenalty, nameof(MismatchedNameTypePenalty), errors);
             CheckUnit(MismatchedPositionPenalty, nameof(MismatchedPositionPenalty), errors);
+            CheckUnit(MismatchedFirstNamePenalty, nameof(MismatchedFirstNamePenalty), errors);
             CheckUnit(MismatchedWordPenalty, nameof(MismatchedWordPenalty), errors);
             CheckUnit(MinWordMatchSimilarity, nameof(MinWordMatchSimilarity), errors);
             CheckUnit(InitialWeight, nameof(InitialWeight), errors);

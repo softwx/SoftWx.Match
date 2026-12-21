@@ -112,9 +112,10 @@ namespace SoftWx.Match.NameDatabase.Test {
             Assert.AreEqual(expected["ShortKey2"], p.ShortKey2Penalty);
             Assert.AreEqual(expected["ShortKey3"], p.ShortKey3Penalty);
 
-            // Alignment & structure levers all use the consistent penalty model (0 = none, defaults < 0.40).
+            // Alignment & structure levers all use the consistent penalty model (0 = none).
             Assert.AreEqual(0.25, p.MismatchedNameTypePenalty);
             Assert.AreEqual(0.10, p.MismatchedPositionPenalty);
+            Assert.AreEqual(0.50, p.MismatchedFirstNamePenalty);
             Assert.AreEqual(0.15, p.MismatchedWordPenalty);
             Assert.AreEqual(0.50, p.MinWordMatchSimilarity);
             Assert.AreEqual(0.50, p.InitialWeight);
@@ -711,9 +712,21 @@ namespace SoftWx.Match.NameDatabase.Test {
                 Assert.AreEqual(0.900, fullSwapCand.CompositeScore);
                 Assert.AreEqual(MatchTier.Possible, fullSwapCand.Tier);
 
-                ScoredSearchResult posSwapRes = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Ann Mary", "Miller", null), p);
+                // First given name swap ("Ann Mary | Miller" vs "Mary Ann | Miller") applies MismatchedFirstNamePenalty (0.50) ONCE
+                // and flat MismatchedPositionPenalty (0.10) on the other word: (0.50 + 0.90 + 1.00) / 3 = 0.800 Name / 0.920 Composite.
+                ScoredSearchResult posSwapRes = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Ann Mary", "Miller", dob), p);
                 ScoredCandidate posSwapCand = posSwapRes.Candidates.Single(c => c.Candidate.PersonId == idPosSwapTarget);
-                Assert.IsTrue(posSwapCand.NameScore!.Value > 0.90 && posSwapCand.NameScore.Value < 1.0);
+                Assert.AreEqual(0.800, Math.Round(posSwapCand.NameScore!.Value, 3));
+                Assert.AreEqual(0.920, Math.Round(posSwapCand.CompositeScore, 3));
+                Assert.AreEqual(MatchTier.Possible, posSwapCand.Tier);
+                Assert.AreEqual(1, posSwapCand.BestName!.Matches.Count(m => m.UsedFirstNamePenalty));
+                Assert.AreEqual(1, posSwapCand.BestName.Matches.Count(m => m.UsedPositionPenalty));
+
+                // Dual Hispanic surname swap ("Juan | Portillo Gomez" vs "Juan | Gomez Portillo") uses gentle flat MismatchedPositionPenalty (0.10).
+                ScoredSearchResult dualSwapRes = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Juan", "Portillo Gomez", dob), p);
+                ScoredCandidate dualSwapCand = dualSwapRes.Candidates.Single(c => c.Candidate.PersonId == idPartialTarget);
+                Assert.AreEqual(0.933, Math.Round(dualSwapCand.NameScore!.Value, 3));
+                Assert.AreEqual(MatchTier.Solid, dualSwapCand.Tier);
 
                 // 3. Spaced vs. fused: exact "Mary Ann" > fused "Maryann" (SpacedFusedPenalty = 0.02); "Maryann Ann" does not steal exact "ann".
                 ScoredSearchResult fusedRes = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Mary Ann", "Wilson", null), p);
@@ -835,6 +848,74 @@ namespace SoftWx.Match.NameDatabase.Test {
                 ScoredSearchResult greedyRes = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("A A A A A A A A A", "Greedy", dob), p);
                 ScoredCandidate greedyCand = greedyRes.Candidates.Single(c => c.Candidate.PersonId == idGreedy13);
                 Assert.AreEqual(10, greedyCand.BestName!.Matches.Count);
+
+                // 5. Flat position penalty (distance-independent), once-only first-name penalty, full-transpose reordering,
+                //    and strict Score(A, B) == Score(B, A) symmetry across all alignment shapes.
+                int idMaria, idJohnLong, idStephen, idStephenRev, idChrisOnly, idJohnHenry, idSmithJohnHenry, idSmithHenryJohn, idJuanPartial, idJuanNormal;
+                using (var rwConn = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = dbPath, Pooling = false }.ToString())) {
+                    rwConn.Open();
+                    var db2 = new PersonNameDatabase(rwConn, DatabaseKind.Sqlite);
+                    idMaria = db2.AddPerson(dob, "Maria de los Angeles", "Vargas").PersonId;
+                    idJohnLong = db2.AddPerson(dob, "John William Henry Robert", "Vargas").PersonId;
+                    idStephen = db2.AddPerson(dob, "Christopher Stephen", "Frank").PersonId;
+                    idStephenRev = db2.AddPerson(dob, "Stephen Christopher", "Frank").PersonId;
+                    idChrisOnly = db2.AddPerson(dob, "Christopher", "Frank").PersonId;
+                    idJohnHenry = db2.AddPerson(dob, "John Henry", "Tanner").PersonId;
+                    idSmithJohnHenry = db2.AddPerson(dob, "Tanner", "John Henry").PersonId;
+                    idSmithHenryJohn = db2.AddPerson(dob, "Tanner", "Henry John").PersonId;
+                    idJuanPartial = db2.AddPerson(dob, "Juan Gomez", "Portillo").PersonId;
+                    idJuanNormal = db2.AddPerson(dob, "Juan", "Gomez Portillo").PersonId;
+                    db2.UpdateFrequencies();
+                }
+
+                ScoredCandidate mariaCand = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Maria Angeles", "Vargas", dob), p)
+                    .Candidates.Single(c => c.Candidate.PersonId == idMaria);
+                ScoredCandidate johnLongCand = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("John Robert", "Vargas", dob), p)
+                    .Candidates.Single(c => c.Candidate.PersonId == idJohnLong);
+                ScoredCandidate stephenFwd = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Stephen Christopher", "Frank", dob), p)
+                    .Candidates.Single(c => c.Candidate.PersonId == idStephen);
+                ScoredCandidate stephenRev = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Christopher Stephen", "Frank", dob), p)
+                    .Candidates.Single(c => c.Candidate.PersonId == idStephenRev);
+
+                Assert.AreEqual(MatchTier.Solid, mariaCand.Tier);
+                Assert.AreEqual(MatchTier.Solid, johnLongCand.Tier);
+                Assert.AreEqual(MatchTier.Possible, stephenFwd.Tier);
+                Assert.AreEqual(0.800, Math.Round(stephenFwd.NameScore!.Value, 3));
+                Assert.AreEqual(stephenFwd.NameScore, stephenRev.NameScore, "F M <-> M F must be strictly symmetric.");
+                Assert.IsTrue(mariaCand.CompositeScore > johnLongCand.CompositeScore);
+                Assert.IsTrue(johnLongCand.CompositeScore > stephenFwd.CompositeScore);
+
+                // Omitted first name symmetry: Score("Christopher | Frank", "Stephen Christopher | Frank") == reverse.
+                ScoredCandidate omitFwd = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Christopher", "Frank", dob), p)
+                    .Candidates.Single(c => c.Candidate.PersonId == idStephenRev);
+                ScoredCandidate omitRev = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Stephen Christopher", "Frank", dob), p)
+                    .Candidates.Single(c => c.Candidate.PersonId == idChrisOnly);
+                Assert.AreEqual(omitFwd.NameScore, omitRev.NameScore, "Omitted first name must be strictly symmetric.");
+                Assert.AreEqual(MatchTier.Possible, omitFwd.Tier);
+
+                // Full transpose clean vs. full transpose + reordered, both strictly symmetric.
+                ScoredCandidate cleanTransFwd = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Tanner", "John Henry", dob), p)
+                    .Candidates.Single(c => c.Candidate.PersonId == idJohnHenry);
+                ScoredCandidate cleanTransRev = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("John Henry", "Tanner", dob), p)
+                    .Candidates.Single(c => c.Candidate.PersonId == idSmithJohnHenry);
+                Assert.AreEqual(0.750, cleanTransFwd.NameScore!.Value);
+                Assert.AreEqual(cleanTransFwd.NameScore, cleanTransRev.NameScore);
+
+                ScoredCandidate reordTransFwd = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Tanner", "Henry John", dob), p)
+                    .Candidates.Single(c => c.Candidate.PersonId == idJohnHenry);
+                ScoredCandidate reordTransRev = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("John Henry", "Tanner", dob), p)
+                    .Candidates.Single(c => c.Candidate.PersonId == idSmithHenryJohn);
+                Assert.AreEqual(0.600, Math.Round(reordTransFwd.NameScore!.Value, 3));
+                Assert.AreEqual(reordTransFwd.NameScore, reordTransRev.NameScore, "Full transpose + reorder must be strictly symmetric.");
+                Assert.IsTrue(reordTransFwd.NameScore < cleanTransFwd.NameScore);
+
+                // Partial transpose symmetry: only type penalty on 'gomez' (no stacked position penalty on 'gomez').
+                ScoredCandidate partFwd = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Juan Gomez", "Portillo", dob), p)
+                    .Candidates.Single(c => c.Candidate.PersonId == idJuanNormal);
+                ScoredCandidate partRev = CandidateScorer.SearchAndScore(dbPath, new SearchQuery("Juan", "Gomez Portillo", dob), p)
+                    .Candidates.Single(c => c.Candidate.PersonId == idJuanPartial);
+                Assert.AreEqual(partFwd.NameScore, partRev.NameScore, "Partial transpose must be strictly symmetric.");
+                Assert.AreEqual(0.883, Math.Round(partFwd.NameScore!.Value, 3));
             } finally {
                 if (File.Exists(dbPath)) File.Delete(dbPath);
             }

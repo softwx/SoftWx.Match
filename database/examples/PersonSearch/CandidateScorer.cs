@@ -200,9 +200,9 @@ namespace SoftWx.Match.PersonSearch {
 
                     bool sameType = qt.NameType == ct.NameType;
                     int posDelta = sameType ? Math.Abs(qt.Position - ct.Position) : 0;
-                    double alignFactor = sameType
-                        ? Math.Max(0.0, 1.0 - posDelta * parameters.MismatchedPositionPenalty)
-                        : Math.Max(0.0, 1.0 - parameters.MismatchedNameTypePenalty);
+                    double alignFactor = !sameType
+                        ? Math.Max(0.0, 1.0 - parameters.MismatchedNameTypePenalty)
+                        : (posDelta == 0 ? 1.0 : Math.Max(0.0, 1.0 - parameters.MismatchedPositionPenalty));
 
                     double alignedSim = Math.Round(baseSim * alignFactor, 12);
                     if (alignedSim <= 0.0) continue;
@@ -226,19 +226,89 @@ namespace SoftWx.Match.PersonSearch {
 
             List<(int QIdx, int CIdx)> chosen = FindBestAssignment(matrix, qCount, cCount);
 
+            // Detect a full Given <-> Family transpose: every matched word crossed fields and both directions are present.
+            bool allCrossField = chosen.Count > 0;
+            bool hasGivenToFamily = false;
+            bool hasFamilyToGiven = false;
+            foreach ((int qi, int ci) in chosen) {
+                ScoredToken qt = qTokens[qi];
+                ScoredToken ct = cTokens[ci];
+                if (qt.NameType == ct.NameType) {
+                    allCrossField = false;
+                    break;
+                }
+                if (qt.NameType == CandidateBlocker.GivenNameType) hasGivenToFamily = true;
+                else hasFamilyToGiven = true;
+            }
+            bool isFullTranspose = allCrossField && hasGivenToFamily && hasFamilyToGiven;
+
+            // Pick at most ONE matched pair to receive MismatchedFirstNamePenalty so F M <-> M F isn't penalized twice
+            // and Score(A, B) == Score(B, A) stays strictly symmetric (highest baseSim*weight, then symmetric word pair).
+            int firstNamePenaltyIdx = -1;
+            double bestFirstKey = -1.0;
+            string bestWordMin = "";
+            string bestWordMax = "";
+            for (int k = 0; k < chosen.Count; k++) {
+                (int qi, int ci) = chosen[k];
+                ScoredToken qt = qTokens[qi];
+                ScoredToken ct = cTokens[ci];
+                if (qt.Position == ct.Position) continue;
+                bool isFirstNameMove = isFullTranspose
+                    ? (qt.Position == 1 || ct.Position == 1)
+                    : (qt.NameType == CandidateBlocker.GivenNameType
+                        && ct.NameType == CandidateBlocker.GivenNameType
+                        && (qt.Position == 1 || ct.Position == 1));
+                if (!isFirstNameMove) continue;
+
+                PairCandidate pc = matrix[qi, ci];
+                double key = pc.BaseSimilarity * pc.EffectiveWeight;
+                (string wMin, string wMax) = string.CompareOrdinal(qt.Word, ct.Word) <= 0
+                    ? (qt.Word, ct.Word)
+                    : (ct.Word, qt.Word);
+                if (firstNamePenaltyIdx < 0
+                    || key > bestFirstKey + 1e-12
+                    || (Math.Abs(key - bestFirstKey) <= 1e-12
+                        && (string.CompareOrdinal(wMin, bestWordMin) < 0
+                            || (string.Equals(wMin, bestWordMin, StringComparison.Ordinal)
+                                && string.CompareOrdinal(wMax, bestWordMax) < 0)))) {
+                    firstNamePenaltyIdx = k;
+                    bestFirstKey = key;
+                    bestWordMin = wMin;
+                    bestWordMax = wMax;
+                }
+            }
+
             var matchedQ = new bool[qCount];
             var matchedC = new bool[cCount];
             var details = new List<WordAlignmentDetail>(chosen.Count);
             double matchedScore = 0.0;
             double matchedPairWeightSum = 0.0;
 
-            foreach ((int qi, int ci) in chosen) {
+            double typeFactor = Math.Max(0.0, 1.0 - parameters.MismatchedNameTypePenalty);
+            double posFactor = Math.Max(0.0, 1.0 - parameters.MismatchedPositionPenalty);
+            double firstFactor = Math.Max(0.0, 1.0 - parameters.MismatchedFirstNamePenalty);
+
+            for (int k = 0; k < chosen.Count; k++) {
+                (int qi, int ci) = chosen[k];
                 matchedQ[qi] = true;
                 matchedC[ci] = true;
                 ScoredToken qt = qTokens[qi];
                 ScoredToken ct = cTokens[ci];
                 PairCandidate pc = matrix[qi, ci];
-                matchedScore += pc.Contribution;
+
+                bool applyFirstPenalty = k == firstNamePenaltyIdx;
+                bool applyPosPenalty = !applyFirstPenalty && qt.Position != ct.Position && (qt.NameType == ct.NameType || isFullTranspose);
+                double finalFactor;
+                if (qt.NameType != ct.NameType) {
+                    finalFactor = applyFirstPenalty
+                        ? typeFactor * firstFactor
+                        : (applyPosPenalty ? typeFactor * posFactor : typeFactor);
+                } else {
+                    finalFactor = applyFirstPenalty ? firstFactor : (applyPosPenalty ? posFactor : 1.0);
+                }
+
+                double finalAlignedSim = Math.Round(pc.BaseSimilarity * finalFactor, 12);
+                matchedScore += finalAlignedSim * pc.EffectiveWeight;
                 matchedPairWeightSum += pc.EffectiveWeight;
                 details.Add(new WordAlignmentDetail(
                     qt.Word,
@@ -248,11 +318,13 @@ namespace SoftWx.Match.PersonSearch {
                     ct.NameType,
                     ct.Position,
                     pc.BaseSimilarity,
-                    pc.AlignedSimilarity,
+                    finalAlignedSim,
                     pc.EffectiveWeight,
                     pc.Method,
                     pc.GroupReason,
-                    pc.IsSpacedFused));
+                    pc.IsSpacedFused,
+                    UsedFirstNamePenalty: applyFirstPenalty,
+                    UsedPositionPenalty: applyPosPenalty));
             }
 
             // Effective total weights use matched pair weights + unmatched weights so initial-to-word matches

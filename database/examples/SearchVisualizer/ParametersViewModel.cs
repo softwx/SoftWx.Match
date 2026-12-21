@@ -34,6 +34,7 @@ namespace SoftWx.Match.SearchVisualizer {
 
         private string mismatchedNameTypePenalty = "";
         private string mismatchedPositionPenalty = "";
+        private string mismatchedFirstNamePenalty = "";
         private string mismatchedWordPenalty = "";
         private string minWordMatchSimilarity = "";
         private string initialWeight = "";
@@ -105,8 +106,10 @@ namespace SoftWx.Match.SearchVisualizer {
 
         /// <summary>Mismatched name type penalty (0..1).</summary>
         public string MismatchedNameTypePenalty { get => mismatchedNameTypePenalty; set => SetField(ref mismatchedNameTypePenalty, value); }
-        /// <summary>Mismatched position penalty per step within same field (0..1).</summary>
+        /// <summary>Flat mismatched position penalty within same field (0..1).</summary>
         public string MismatchedPositionPenalty { get => mismatchedPositionPenalty; set => SetField(ref mismatchedPositionPenalty, value); }
+        /// <summary>Mismatched first given name position penalty (0..1).</summary>
+        public string MismatchedFirstNamePenalty { get => mismatchedFirstNamePenalty; set => SetField(ref mismatchedFirstNamePenalty, value); }
         /// <summary>Mismatched word penalty per conflicting unmatched word weight (0..1).</summary>
         public string MismatchedWordPenalty { get => mismatchedWordPenalty; set => SetField(ref mismatchedWordPenalty, value); }
         /// <summary>Minimum word-pair similarity to count as a match (0..1).</summary>
@@ -175,6 +178,7 @@ namespace SoftWx.Match.SearchVisualizer {
 
             p.MismatchedNameTypePenalty = ParseUnit(MismatchedNameTypePenalty, "Mismatched name type penalty", errors);
             p.MismatchedPositionPenalty = ParseUnit(MismatchedPositionPenalty, "Mismatched position penalty", errors);
+            p.MismatchedFirstNamePenalty = ParseUnit(MismatchedFirstNamePenalty, "Mismatched first name penalty", errors);
             p.MismatchedWordPenalty = ParseUnit(MismatchedWordPenalty, "Mismatched word penalty", errors);
             p.MinWordMatchSimilarity = ParseUnit(MinWordMatchSimilarity, "Min word match similarity", errors);
             p.InitialWeight = ParseUnit(InitialWeight, "Initial weight", errors);
@@ -229,6 +233,7 @@ namespace SoftWx.Match.SearchVisualizer {
 
             mismatchedNameTypePenalty = FormatDecimal(p.MismatchedNameTypePenalty);
             mismatchedPositionPenalty = FormatDecimal(p.MismatchedPositionPenalty);
+            mismatchedFirstNamePenalty = FormatDecimal(p.MismatchedFirstNamePenalty);
             mismatchedWordPenalty = FormatDecimal(p.MismatchedWordPenalty);
             minWordMatchSimilarity = FormatDecimal(p.MinWordMatchSimilarity);
             initialWeight = FormatDecimal(p.InitialWeight);

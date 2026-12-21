@@ -181,7 +181,9 @@ namespace SoftWx.Match.PersonSearch {
         double EffectiveWeight,
         WordMatchMethod Method,
         string? GroupReason,
-        bool IsSpacedFused) {
+        bool IsSpacedFused,
+        bool UsedFirstNamePenalty = false,
+        bool UsedPositionPenalty = false) {
         /// <summary>Short display label for the winning method (e.g., <c>Exact</c>, <c>Nickname</c>, <c>Damerau</c>).</summary>
         public string MethodLabel => Method switch {
             WordMatchMethod.Exact => IsSpacedFused ? "Fused" : "Exact",
@@ -202,9 +204,15 @@ namespace SoftWx.Match.PersonSearch {
         public string CompactText {
             get {
                 bool swappedType = QueryNameType != CandidateNameType;
-                bool movedPos = !swappedType && QueryPosition != CandidatePosition;
-                string alignTag = swappedType ? " [G↔F]" : (movedPos ? " [pos]" : "");
-                if (Method == WordMatchMethod.Exact && !IsSpacedFused && !swappedType && !movedPos) {
+                string alignTag = (swappedType, UsedFirstNamePenalty, UsedPositionPenalty) switch {
+                    (true, true, _) => " [G↔F, 1st]",
+                    (true, false, true) => " [G↔F, pos]",
+                    (true, false, false) => " [G↔F]",
+                    (false, true, _) => " [1st]",
+                    (false, false, true) => " [pos]",
+                    _ => ""
+                };
+                if (Method == WordMatchMethod.Exact && !IsSpacedFused && alignTag.Length == 0) {
                     return $"{QueryWord}={CandidateWord}";
                 }
                 return $"{QueryWord}≈{CandidateWord} ({MethodLabel} {AlignedSimilarity.ToString("0.00", CultureInfo.InvariantCulture)}{alignTag})";

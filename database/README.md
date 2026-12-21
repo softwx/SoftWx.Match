@@ -514,8 +514,9 @@ dotnet publish examples/SearchVisualizer -p:PublishProfile=win-x64
     `Amphone`, lazy `DoubleMetaphone`), applying the same method and short-key penalties as `WordMatchVisualizer` plus
     `MinWordMatchSimilarity` to discard weak incidental letter noise.
   - Performs optimal 1-to-1 word alignment across each candidate's `PersonName` rows (with optional spaced/fused
-    collapsing penalized by `SpacedFusedPenalty`, `MismatchedNameTypePenalty`, `MismatchedPositionPenalty`,
-    `InitialWeight` for single-character initials — matching `lowweightwords.sql`'s `0.5` default for `'a'`–`'z'` —
+    collapsing penalized by `SpacedFusedPenalty`, `MismatchedNameTypePenalty`, flat `MismatchedPositionPenalty` —
+    also applied on full Given↔Family transposes — once-only `MismatchedFirstNamePenalty` when Given Name position 1
+    moves, `InitialWeight` for single-character initials matching `lowweightwords.sql`'s `0.5` default for `'a'`–`'z'`,
     a parameter-free denominator `min + (max(1, max) - max(1, min)) / (max(1, min) * max(1, max))`, and per-field
     `MismatchedWordPenalty` for conflicting words).
   - Combines birthdate and name scores via `BirthdateWeight` / `NameWeight` (`1 - BirthdateWeight`), sorts descending,
