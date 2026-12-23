@@ -11,32 +11,27 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
+using SoftWx.Match.Examples;
 using SoftWx.Match.NameDatabase;
 using SoftWx.Match.PersonSearch;
+using SoftWx.Match.SearchVisualizer.Sqlite;
 
 namespace SoftWx.Match.SearchVisualizer {
     /// <summary>Status severity for styling the status bar.</summary>
     public enum StatusKind {
-        /// <summary>Normal informational text.</summary>
         Normal,
-        /// <summary>Positive completion status.</summary>
         Success,
-        /// <summary>Non-fatal warning or notice.</summary>
         Warning,
-        /// <summary>Error status.</summary>
         Error
     }
 
     /// <summary>Base type for items rendered inside the virtualized candidate list (tier dividers and candidate rows).</summary>
     public abstract record ResultListItem;
 
-    /// <summary>Section divider bar separating Solid Matches, Possible Matches, and Non-Matches.</summary>
-    public sealed record TierDividerRow(MatchTier Tier, string HeaderText, int Count) : ResultListItem {
-        /// <summary>True when this divider is for Solid Matches.</summary>
+    /// <summary>Section divider bar separating the Solid, Possible, and No Match candidates.</summary>
+    public sealed record TierDividerRow(MatchTier Tier, string HeaderText) : ResultListItem {
         public bool IsSolid => Tier == MatchTier.Solid;
-        /// <summary>True when this divider is for Possible Matches.</summary>
         public bool IsPossible => Tier == MatchTier.Possible;
-        /// <summary>True when this divider is for Non-Matches.</summary>
         public bool IsNoMatch => Tier == MatchTier.NoMatch;
     }
 
@@ -44,59 +39,60 @@ namespace SoftWx.Match.SearchVisualizer {
     /// Computes <see cref="MatchDetails"/> and <see cref="MatchTooltip"/> lazily so off-screen rows in large
     /// virtualized lists allocate no explanation strings.</summary>
     public sealed record CandidateRow : ResultListItem {
+        internal const string CompositeScoreFormat = "0.000";
+        private const string ComponentScoreFormat = "0.00";
+
         private readonly ScoredCandidate scored;
+        private readonly bool heldBackByGivenName;
         private string? matchDetails;
         private string? matchTooltip;
 
-        private CandidateRow(ScoredCandidate scored, bool isRandomSource) {
+        private CandidateRow(ScoredCandidate scored, bool isRandomSource, bool heldBackByGivenName) {
             this.scored = scored;
             IsRandomSource = isRandomSource;
+            this.heldBackByGivenName = heldBackByGivenName;
         }
 
-        /// <summary>Candidate <c>PersonId</c>.</summary>
-        public int PersonId => scored.Candidate.PersonId;
-
         /// <summary>Formatted composite score (<c>0.000</c>).</summary>
-        public string ScoreText => scored.CompositeScore.ToString("0.000", CultureInfo.InvariantCulture);
+        public string ScoreText => scored.CompositeScore.ToString(CompositeScoreFormat, CultureInfo.InvariantCulture);
 
         /// <summary>Formatted birthdate score (<c>0.00</c>) or dash when no birthdate was entered.</summary>
-        public string DobScoreText => scored.BirthdateScore?.ToString("0.00", CultureInfo.InvariantCulture) ?? "—";
+        public string DobScoreText => scored.BirthdateScore?.ToString(ComponentScoreFormat, CultureInfo.InvariantCulture) ?? "—";
 
         /// <summary>Formatted name score (<c>0.00</c>) or dash when no name was entered.</summary>
-        public string NameScoreText => scored.NameScore?.ToString("0.00", CultureInfo.InvariantCulture) ?? "—";
+        public string NameScoreText => scored.NameScore?.ToString(ComponentScoreFormat, CultureInfo.InvariantCulture) ?? "—";
 
         /// <summary>Formatted person ID for right-aligned display.</summary>
         public string PersonIdText => scored.Candidate.PersonId.ToString(CultureInfo.InvariantCulture);
 
-        /// <summary>Winning candidate given name(s).</summary>
         public string GivenNames => scored.DisplayName.GivenNames;
 
-        /// <summary>Winning candidate family name(s).</summary>
         public string FamilyNames => scored.DisplayName.FamilyNames;
 
         /// <summary>Formatted birthdate (<c>yyyy-MM-dd</c>) or empty.</summary>
-        public string BirthdateText => scored.Candidate.BirthdateText;
+        public string BirthdateText => DisplayText.Birthdate(scored.Candidate.Birthdate);
 
         /// <summary>Alternate name indicator (e.g. <c>+1 alt</c>).</summary>
-        public string AlternateNamesText => scored.Candidate.AlternateNamesText;
+        public string AlternateNamesText => DisplayText.AlternateNames(scored.Candidate);
 
-        /// <summary>Lazily formatted inline match summary.</summary>
-        public string MatchDetails => matchDetails ??= scored.MatchSummary;
+        public string MatchDetails => matchDetails ??= DisplayText.MatchSummary(scored, heldBackByGivenName);
 
-        /// <summary>Lazily formatted multi-line tooltip breakdown.</summary>
-        public string MatchTooltip => matchTooltip ??= scored.MatchTooltip;
+        public string MatchTooltip => matchTooltip ??= DisplayText.MatchTooltip(scored);
 
         /// <summary>True when this row is the source person picked by Random Search.</summary>
         public bool IsRandomSource { get; }
 
-        /// <summary>Builds a display row from a <see cref="ScoredCandidate"/>.</summary>
-        public static CandidateRow FromScored(ScoredCandidate scored, int? randomSourcePersonId) =>
-            new(scored, randomSourcePersonId.HasValue && scored.Candidate.PersonId == randomSourcePersonId.Value);
+        public static CandidateRow FromScored(ScoredCandidate scored, int? randomSourcePersonId, double solidMatchThreshold) =>
+            new(scored,
+                randomSourcePersonId.HasValue && scored.Candidate.PersonId == randomSourcePersonId.Value,
+                scored.Tier == MatchTier.Possible && scored.CompositeScore >= solidMatchThreshold);
     }
 
     /// <summary>View model driving <see cref="MainWindow"/>: database loading, blocking &amp; scoring searches,
     /// random mangled searches, and active <see cref="SearchParameters"/>.</summary>
     public sealed class MainViewModel : INotifyPropertyChanged {
+        private const string WindowTitlePrefix = "SoftWx.Match — Search Visualizer";
+
         private string databasePath;
         private bool databaseReady;
         private string databaseStatsText = "";
@@ -112,15 +108,25 @@ namespace SoftWx.Match.SearchVisualizer {
         private StatusKind statusKind = StatusKind.Normal;
         private IReadOnlyList<ResultListItem> candidates = [];
         private int searchSequence;
+        private int loadSequence;
+        private bool isLoadingDatabase;
 
         /// <summary>Initializes the view model, resolving the startup database path.</summary>
         public MainViewModel(string? startupDbArg = null) {
             Parameters = SearchParameters.CreateDefault();
-            databasePath = CandidateBlocker.ResolveDefaultDatabasePath(startupDbArg);
+            databasePath = ResolveStartupPath(startupDbArg);
             UpdateQueryPreview();
         }
 
-        /// <inheritdoc/>
+        // Fall back to the raw string on invalid paths so the error surfaces during load instead of crashing startup.
+        private static string ResolveStartupPath(string? startupDbArg) {
+            try {
+                return ExampleDatabasePath.Resolve(startupDbArg);
+            } catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) {
+                return (startupDbArg ?? Environment.GetEnvironmentVariable(ExampleDatabasePath.EnvVarName))?.Trim() ?? "";
+            }
+        }
+
         public event PropertyChangedEventHandler? PropertyChanged;
 
         /// <summary>Active blocking/scoring levers (editable via the Parameters dialog).</summary>
@@ -134,16 +140,14 @@ namespace SoftWx.Match.SearchVisualizer {
 
         /// <summary>Window title, including the active database filename when loaded.</summary>
         public string Title => string.IsNullOrWhiteSpace(databasePath)
-            ? "SoftWx.Match — Search Visualizer"
-            : $"SoftWx.Match — Search Visualizer ({Path.GetFileName(databasePath)})";
+            ? WindowTitlePrefix
+            : $"{WindowTitlePrefix} ({Path.GetFileName(databasePath)})";
 
-        /// <summary>Path to the active SQLite database file.</summary>
         public string DatabasePath {
             get => databasePath;
             set {
                 if (SetProperty(ref databasePath, value)) {
                     OnPropertyChanged(nameof(Title));
-                    OnPropertyChanged(nameof(CanSearch));
                 }
             }
         }
@@ -164,22 +168,20 @@ namespace SoftWx.Match.SearchVisualizer {
             private set => SetProperty(ref databaseStatsText, value);
         }
 
-        /// <summary>User-entered given name(s).</summary>
         public string GivenNames {
             get => givenNames;
             set {
-                if (SetProperty(ref givenNames, value)) {
+                if (SetProperty(ref givenNames, value ?? "")) {
                     ClearRandomBannerOnManualEdit();
                     UpdateQueryPreview();
                 }
             }
         }
 
-        /// <summary>User-entered family name(s).</summary>
         public string FamilyNames {
             get => familyNames;
             set {
-                if (SetProperty(ref familyNames, value)) {
+                if (SetProperty(ref familyNames, value ?? "")) {
                     ClearRandomBannerOnManualEdit();
                     UpdateQueryPreview();
                 }
@@ -190,7 +192,7 @@ namespace SoftWx.Match.SearchVisualizer {
         public string BirthdateText {
             get => birthdateText;
             set {
-                if (SetProperty(ref birthdateText, value)) {
+                if (SetProperty(ref birthdateText, value ?? "")) {
                     ClearRandomBannerOnManualEdit();
                     ValidateBirthdateInput();
                     UpdateQueryPreview();
@@ -240,13 +242,11 @@ namespace SoftWx.Match.SearchVisualizer {
         /// <summary>Whether the Search and Random buttons should be enabled.</summary>
         public bool CanSearch => DatabaseReady && !IsBusy && IsBirthdateValid;
 
-        /// <summary>Status bar text.</summary>
         public string StatusText {
             get => statusText;
             private set => SetProperty(ref statusText, value);
         }
 
-        /// <summary>Status bar severity.</summary>
         public StatusKind StatusKind {
             get => statusKind;
             private set {
@@ -258,24 +258,17 @@ namespace SoftWx.Match.SearchVisualizer {
             }
         }
 
-        /// <summary>True when status severity is Success.</summary>
         public bool IsStatusSuccess => statusKind == StatusKind.Success;
 
-        /// <summary>True when status severity is Warning.</summary>
         public bool IsStatusWarning => statusKind == StatusKind.Warning;
 
-        /// <summary>True when status severity is Error.</summary>
         public bool IsStatusError => statusKind == StatusKind.Error;
-
-        private bool suppressRandomClear;
 
         /// <summary>Inspects and validates the database at <see cref="DatabasePath"/> asynchronously.</summary>
         public async Task LoadDatabaseAsync(string? newPath = null) {
-            if (!string.IsNullOrWhiteSpace(newPath)) {
-                DatabasePath = Path.GetFullPath(newPath);
-            }
-            int seq = ++searchSequence;
-            string pathToLoad = DatabasePath;
+            int loadSeq = ++loadSequence;
+            searchSequence++;
+            isLoadingDatabase = true;
             IsBusy = true;
             DatabaseReady = false;
             DatabaseStatsText = "";
@@ -283,7 +276,21 @@ namespace SoftWx.Match.SearchVisualizer {
             RandomSearchBanner = "";
             randomSourcePersonId = null;
 
+            string rawPath = !string.IsNullOrWhiteSpace(newPath) ? newPath : DatabasePath;
+            string pathToLoad;
+            try {
+                pathToLoad = Path.GetFullPath(rawPath);
+                DatabasePath = pathToLoad;
+            } catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) {
+                DatabasePath = rawPath;
+                isLoadingDatabase = false;
+                IsBusy = false;
+                SetStatus($"Invalid database path: {ex.Message}", StatusKind.Error);
+                return;
+            }
+
             if (!File.Exists(pathToLoad)) {
+                isLoadingDatabase = false;
                 IsBusy = false;
                 SetStatus(
                     $"Database not found: {pathToLoad} — run PersonBuilder to generate people.db or click Browse...",
@@ -293,21 +300,24 @@ namespace SoftWx.Match.SearchVisualizer {
 
             SetStatus($"Opening {Path.GetFileName(pathToLoad)}...", StatusKind.Normal);
             try {
-                DatabaseSummary summary = await Task.Run(() => CandidateBlocker.InspectDatabase(pathToLoad));
-                if (seq != searchSequence) return;
+                DatabaseSummary summary = await Task.Run(() => {
+                    using var database = OpenDatabase(pathToLoad);
+                    return database.GetSummary();
+                });
+                if (loadSeq != loadSequence) return;
                 DatabaseReady = true;
                 DatabaseStatsText = $"{summary.PersonCount:N0} people · {summary.PersonNameCount:N0} names · {summary.ReviewedGroupCount:N0} groups";
                 SetStatus(
                     $"Ready — {summary.PersonCount:N0} people, {summary.NameWordCount:N0} words, {summary.ReviewedGroupCount:N0} reviewed name groups.",
                     StatusKind.Success);
             } catch (Exception ex) {
-                if (seq != searchSequence) return;
+                if (loadSeq != loadSequence) return;
                 DatabaseReady = false;
                 SetStatus($"Error opening database: {ex.Message}", StatusKind.Error);
             } finally {
-                if (seq == searchSequence) {
+                if (loadSeq == loadSequence) {
+                    isLoadingDatabase = false;
                     IsBusy = false;
-                    UpdateQueryPreview();
                 }
             }
         }
@@ -328,23 +338,19 @@ namespace SoftWx.Match.SearchVisualizer {
             }
         }
 
-        /// <summary>Clears all search inputs and results, cancelling any in-flight search cleanly.</summary>
+        /// <summary>Clears all search inputs and results, cancelling any in-flight search without interrupting a database load.</summary>
         public void ClearInputs() {
             searchSequence++;
-            IsBusy = false;
-            suppressRandomClear = true;
-            try {
-                GivenNames = "";
-                FamilyNames = "";
-                BirthdateText = "";
-            } finally {
-                suppressRandomClear = false;
+            if (!isLoadingDatabase) {
+                IsBusy = false;
             }
+            SetQueryFields("", "", "");
             randomSourcePersonId = null;
             RandomSearchBanner = "";
             Candidates = [];
-            UpdateQueryPreview();
-            SetStatus(DatabaseReady ? "Cleared." : StatusText, StatusKind.Normal);
+            if (DatabaseReady && !isLoadingDatabase) {
+                SetStatus("Cleared.", StatusKind.Normal);
+            }
         }
 
         /// <summary>Picks a random person from the open database, mangles their name and/or birthdate, fills
@@ -357,20 +363,17 @@ namespace SoftWx.Match.SearchVisualizer {
             IsBusy = true;
             SetStatus("Picking random person...", StatusKind.Normal);
             try {
-                RandomSearchSample sample = await Task.Run(() => RandomSearchGenerator.Generate(dbPath, snapshot));
+                RandomSearchSample sample = await Task.Run(() => {
+                    using var database = OpenDatabase(dbPath);
+                    return RandomSearchGenerator.Generate(database, snapshot);
+                });
                 if (seq != searchSequence) return; // Discard if Clear or Reload occurred while generating.
-                suppressRandomClear = true;
-                try {
-                    GivenNames = sample.MangledQuery.GivenNames;
-                    FamilyNames = sample.MangledQuery.FamilyNames;
-                    BirthdateText = sample.MangledQuery.Birthdate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
-                } finally {
-                    suppressRandomClear = false;
-                }
+                SetQueryFields(
+                    sample.MangledQuery.GivenNames,
+                    sample.MangledQuery.FamilyNames,
+                    sample.MangledQuery.Birthdate?.ToString(SearchConstants.IsoDateFormat, CultureInfo.InvariantCulture) ?? "");
                 randomSourcePersonId = sample.SourcePersonId;
                 RandomSearchBanner = sample.Description;
-                ValidateBirthdateInput();
-                UpdateQueryPreview();
             } catch (Exception ex) {
                 if (seq != searchSequence) return;
                 IsBusy = false;
@@ -383,21 +386,17 @@ namespace SoftWx.Match.SearchVisualizer {
             await ExecuteSearchAsync();
         }
 
-        /// <summary>Runs Stage-1 blocking asynchronously on a background thread, discarding stale results via sequence number.</summary>
+        /// <summary>Runs Stage-1 blocking and Stage-2 scoring asynchronously on a background thread, discarding stale results via sequence number.</summary>
         public async Task ExecuteSearchAsync() {
             if (!DatabaseReady) {
                 SetStatus("Open a valid SQLite database first.", StatusKind.Warning);
                 return;
             }
 
-            DateOnly? parsedDob = null;
-            if (!string.IsNullOrWhiteSpace(BirthdateText)) {
-                if (!BirthdateVariants.TryParseInput(BirthdateText, out DateOnly dob)) {
-                    IsBirthdateValid = false;
-                    SetStatus("Invalid birthdate. Use YYYY-MM-DD or M/d/yyyy (or leave blank for name-only search).", StatusKind.Error);
-                    return;
-                }
-                parsedDob = dob;
+            if (!TryParseOptionalBirthdate(BirthdateText, out DateOnly? parsedDob)) {
+                IsBirthdateValid = false;
+                SetStatus("Invalid birthdate. Use YYYY-MM-DD or M/d/yyyy (or leave blank for name-only search).", StatusKind.Error);
+                return;
             }
 
             int seq = ++searchSequence;
@@ -411,46 +410,16 @@ namespace SoftWx.Match.SearchVisualizer {
 
             try {
                 (ScoredSearchResult scored, List<ResultListItem> items, int targetRank, ScoredCandidate? targetMatch) = await Task.Run(() => {
-                    ScoredSearchResult res = CandidateScorer.SearchAndScore(dbPath, query, snapshot);
-                    List<ResultListItem> builtItems = BuildTieredItems(res, snapshot, highlightId, out int rank, out ScoredCandidate? match);
+                    using var database = OpenDatabase(dbPath);
+                    ScoredSearchResult res = PersonSearcher.Search(database, query, snapshot, SearchOutput.Everything);
+                    (List<ResultListItem> builtItems, int rank, ScoredCandidate? match) = BuildTieredItems(res, snapshot, highlightId);
                     return (res, builtItems, rank, match);
                 });
                 if (seq != searchSequence) return; // Discard stale result if a newer search or Clear occurred.
 
                 Candidates = items;
-
-                BlockingResult blocking = scored.Blocking;
-                if (!string.IsNullOrEmpty(blocking.Notice)) {
-                    SetStatus(blocking.Notice, StatusKind.Warning);
-                    return;
-                }
-
-                bool hasName = !string.IsNullOrEmpty(blocking.StandardizedGiven) || !string.IsNullOrEmpty(blocking.StandardizedFamily);
-                string modeDesc = blocking.Mode switch {
-                    BlockingMode.Birthdate => hasName
-                        ? $"Birthdate ({blocking.BirthdateVariantCount} dates, ≥1 word overlap)"
-                        : $"Birthdate only ({blocking.BirthdateVariantCount} dates)",
-                    BlockingMode.NameOnly => $"Name only ({blocking.ExpandedWordCount} words, {blocking.FilteredPhoneticWordCount} phonetic)",
-                    _ => "None"
-                };
-
-                string countPart = blocking.Truncated
-                    ? $"{scored.Candidates.Count:N0}+ candidates (capped at {snapshot.MaxNameCandidates:N0})"
-                    : $"{scored.Candidates.Count:N0} candidate{(scored.Candidates.Count == 1 ? "" : "s")}";
-                string tiersPart = $"({scored.SolidCount:N0} solid · {scored.PossibleCount:N0} possible · {scored.NoMatchCount:N0} non-match)";
-                string timingPart = $"{scored.TotalElapsed.TotalMilliseconds:F1} ms (block {blocking.Elapsed.TotalMilliseconds:F1}, score {scored.ScoringElapsed.TotalMilliseconds:F1})";
-
-                string sourceHit = "";
-                if (highlightId.HasValue) {
-                    sourceHit = targetMatch != null
-                        ? $" · Target #{highlightId.Value} ranked #{targetRank} ({FormatTierName(targetMatch.Tier)}, {targetMatch.CompositeScore.ToString("0.000", CultureInfo.InvariantCulture)})"
-                        : $" · Target #{highlightId.Value} NOT in candidates";
-                }
-
-                StatusKind kind = blocking.Truncated || (highlightId.HasValue && targetMatch == null)
-                    ? StatusKind.Warning
-                    : StatusKind.Success;
-                SetStatus($"{countPart} {tiersPart} in {timingPart} — {modeDesc}{sourceHit}", kind);
+                (string statusMsg, StatusKind statusSeverity) = FormatSearchStatus(scored, snapshot, highlightId, targetRank, targetMatch);
+                SetStatus(statusMsg, statusSeverity);
             } catch (Exception ex) {
                 if (seq != searchSequence) return;
                 Candidates = [];
@@ -462,81 +431,119 @@ namespace SoftWx.Match.SearchVisualizer {
             }
         }
 
-        // Builds the flat list of all 3 tier divider headers interleaved with sorted CandidateRows.
-        private static List<ResultListItem> BuildTieredItems(
+        // Opens the database read-only, which also checks its DatabaseInfo. This is the only place that says which kind of
+        // database the app uses.
+        private static SqliteVisualizerDatabase OpenDatabase(string path) => new(path);
+
+        private static (string Text, StatusKind Kind) FormatSearchStatus(
             ScoredSearchResult scored,
             SearchParameters parameters,
             int? highlightId,
-            out int targetRank,
-            out ScoredCandidate? targetMatch) {
-            targetRank = -1;
-            targetMatch = null;
-            if (scored.Candidates.Count == 0) return [];
+            int targetRank,
+            ScoredCandidate? targetMatch) {
+            BlockingResult blocking = scored.Blocking;
+            if (!string.IsNullOrEmpty(blocking.Notice)) {
+                return (blocking.Notice, StatusKind.Warning);
+            }
 
-            string solidText = parameters.SolidMatchThreshold.ToString("0.00##", CultureInfo.InvariantCulture);
-            string possibleText = parameters.PossibleMatchThreshold.ToString("0.00##", CultureInfo.InvariantCulture);
+            bool hasName = !string.IsNullOrEmpty(blocking.StandardizedGiven) || !string.IsNullOrEmpty(blocking.StandardizedFamily);
+            string modeDesc = blocking.Mode switch {
+                BlockingMode.Birthdate => hasName
+                    ? $"Birthdate ({blocking.BirthdateVariantCount} dates, near-miss dates need a shared name word)"
+                    : $"Birthdate only ({blocking.BirthdateVariantCount} dates)",
+                BlockingMode.NameOnly => $"Name only ({blocking.ExpandedWordCount} words, {blocking.FilteredPhoneticWordCount} phonetic)",
+                _ => "None"
+            };
+
+            string countPart = blocking.Truncated
+                ? $"{scored.Candidates.Count:N0}+ candidates (capped at {parameters.MaxNameCandidates:N0})"
+                : $"{scored.Candidates.Count:N0} candidate{(scored.Candidates.Count == 1 ? "" : "s")}";
+            string tiersPart = $"({scored.SolidCount:N0} solid · {scored.PossibleCount:N0} possible · {scored.NoMatchCount:N0} no match)";
+            string timingPart = $"{scored.TotalElapsed.TotalMilliseconds:F1} ms (block {blocking.Elapsed.TotalMilliseconds:F1}, score {scored.ScoringElapsed.TotalMilliseconds:F1})";
+
+            string sourceHit = "";
+            if (highlightId.HasValue) {
+                sourceHit = targetMatch != null
+                    ? $" · Target #{highlightId.Value} ranked #{targetRank} ({FormatTierName(targetMatch.Tier)}, {targetMatch.CompositeScore.ToString(CandidateRow.CompositeScoreFormat, CultureInfo.InvariantCulture)})"
+                    : $" · Target #{highlightId.Value} NOT in candidates";
+            }
+
+            StatusKind kind = blocking.Truncated || (highlightId.HasValue && targetMatch == null)
+                ? StatusKind.Warning
+                : StatusKind.Success;
+            return ($"{countPart} {tiersPart} in {timingPart} — {modeDesc}{sourceHit}", kind);
+        }
+
+        // Requires scored.Candidates to be ordered Solid -> Possible -> NoMatch (grouped by tier, highest score first).
+        private static (List<ResultListItem> Items, int TargetRank, ScoredCandidate? TargetMatch) BuildTieredItems(
+            ScoredSearchResult scored,
+            SearchParameters parameters,
+            int? highlightId) {
+            if (scored.Candidates.Count == 0) return ([], -1, null);
 
             var items = new List<ResultListItem>(scored.Candidates.Count + 3);
             int idx = 0;
+            int targetRank = -1;
+            ScoredCandidate? targetMatch = null;
 
-            int foundRank = -1;
-            ScoredCandidate? foundMatch = null;
-            void AppendTier(MatchTier tier, string header, int count) {
-                items.Add(new TierDividerRow(tier, header, count));
+            (MatchTier Tier, int Count)[] tiers = [
+                (MatchTier.Solid, scored.SolidCount),
+                (MatchTier.Possible, scored.PossibleCount),
+                (MatchTier.NoMatch, scored.NoMatchCount)
+            ];
+
+            foreach ((MatchTier tier, int count) in tiers) {
+                items.Add(new TierDividerRow(tier, $"{FormatTierName(tier)} — {count:N0}"));
                 while (idx < scored.Candidates.Count && scored.Candidates[idx].Tier == tier) {
                     ScoredCandidate cand = scored.Candidates[idx];
                     if (highlightId.HasValue && cand.Candidate.PersonId == highlightId.Value) {
-                        foundRank = idx + 1;
-                        foundMatch = cand;
+                        targetRank = idx + 1;
+                        targetMatch = cand;
                     }
-                    items.Add(CandidateRow.FromScored(cand, highlightId));
+                    items.Add(CandidateRow.FromScored(cand, highlightId, parameters.SolidMatchThreshold));
                     idx++;
                 }
             }
 
-            AppendTier(MatchTier.Solid, $"Solid Matches (≥ {solidText}) — {scored.SolidCount:N0}", scored.SolidCount);
-            AppendTier(MatchTier.Possible, $"Possible Matches ({possibleText} – < {solidText}) — {scored.PossibleCount:N0}", scored.PossibleCount);
-            AppendTier(MatchTier.NoMatch, $"Non-Matches (< {possibleText}) — {scored.NoMatchCount:N0}", scored.NoMatchCount);
-            targetRank = foundRank;
-            targetMatch = foundMatch;
-            return items;
+            return (items, targetRank, targetMatch);
         }
 
         private static string FormatTierName(MatchTier tier) => tier switch {
             MatchTier.Solid => "Solid",
             MatchTier.Possible => "Possible",
-            _ => "Non-Match"
+            _ => "No Match"
         };
 
-        // Clears the random-search banner whenever the user edits any search box manually.
         private void ClearRandomBannerOnManualEdit() {
-            if (suppressRandomClear) return;
             randomSourcePersonId = null;
             RandomSearchBanner = "";
         }
 
-        // Validates that BirthdateText is either empty or parseable as YYYY-MM-DD / M/d/yyyy.
-        private void ValidateBirthdateInput() {
-            IsBirthdateValid = string.IsNullOrWhiteSpace(BirthdateText)
-                || BirthdateVariants.TryParseInput(BirthdateText, out _);
+        // Updates the three query fields programmatically without clearing the random-search banner.
+        private void SetQueryFields(string given, string family, string birthdate) {
+            SetProperty(ref givenNames, given, nameof(GivenNames));
+            SetProperty(ref familyNames, family, nameof(FamilyNames));
+            SetProperty(ref birthdateText, birthdate, nameof(BirthdateText));
+            ValidateBirthdateInput();
+            UpdateQueryPreview();
         }
 
-        // Recomputes the standardized preview line and active blocking mode indicator.
+        private void ValidateBirthdateInput() {
+            IsBirthdateValid = TryParseOptionalBirthdate(BirthdateText, out _);
+        }
+
         private void UpdateQueryPreview() {
-            string stdGiven = PersonNameDatabase.Standardize(GivenNames ?? "");
-            string stdFamily = PersonNameDatabase.Standardize(FamilyNames ?? "");
-            DateOnly? dob = null;
-            if (!string.IsNullOrWhiteSpace(BirthdateText) && BirthdateVariants.TryParseInput(BirthdateText, out DateOnly parsed)) {
-                dob = parsed;
-            }
+            string stdGiven = PersonNameDatabase.Standardize(GivenNames);
+            string stdFamily = PersonNameDatabase.Standardize(FamilyNames);
+            _ = TryParseOptionalBirthdate(BirthdateText, out DateOnly? dob);
 
             string keysGiven = string.Join(' ', PersonNameDatabase.SplitWords(stdGiven).Select(PersonNameDatabase.SimplifiedKey));
             string keysFamily = string.Join(' ', PersonNameDatabase.SplitWords(stdFamily).Select(PersonNameDatabase.SimplifiedKey));
 
-            BlockingMode mode = CandidateBlocker.SelectBlockingMode(new SearchQuery(GivenNames ?? "", FamilyNames ?? "", dob));
+            BlockingMode mode = CandidateBlocker.SelectBlockingMode(new SearchQuery(GivenNames, FamilyNames, dob));
             string modeLabel = mode switch {
                 BlockingMode.Birthdate => (stdGiven.Length > 0 || stdFamily.Length > 0)
-                    ? "Birthdate + ≥1 name-word overlap (Exact / Simplified / Reviewed Group / Amphone)"
+                    ? "Birthdate; near-miss dates need ≥1 shared name word (Exact / Simplified / Reviewed Group / Amphone)"
                     : "Birthdate only (no name entered)",
                 BlockingMode.NameOnly => "Name only (2-pass SQL; Name = 100% of score)",
                 _ => "Enter a name and/or birthdate"
@@ -547,6 +554,20 @@ namespace SoftWx.Match.SearchVisualizer {
             } else {
                 QueryPreviewText = $"Std: '{stdGiven}' | '{stdFamily}'  ·  Keys: '{keysGiven}' | '{keysFamily}'  ·  Mode: {modeLabel}";
             }
+        }
+
+        // Returns false only when text is non-blank and cannot be parsed as a birthdate.
+        private static bool TryParseOptionalBirthdate(string text, out DateOnly? date) {
+            if (string.IsNullOrWhiteSpace(text)) {
+                date = null;
+                return true;
+            }
+            if (BirthdateVariants.TryParseInput(text, out DateOnly parsed)) {
+                date = parsed;
+                return true;
+            }
+            date = null;
+            return false;
         }
 
         private void SetStatus(string text, StatusKind kind) {

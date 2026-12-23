@@ -8,41 +8,25 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using Microsoft.Data.Sqlite;
-using SoftWx.Match.PersonSearch;
+using SoftWx.Match.PersonBuilder.Sqlite;
 
 namespace SoftWx.Match.PersonBuilder {
-    /// <summary>Resolves example database paths, guards against overwriting protected files, and initializes
-    /// fresh SQLite sample databases with the schema, low-weight words, name groups, and truth table.</summary>
     internal static class ExampleDatabase {
-        /// <summary>SQLite PRAGMA application_id marker ("SWPB") written to generated databases.</summary>
-        public const int ApplicationId = 0x53575042;
-
-        /// <summary>Environment variable that overrides the default example database path.</summary>
-        public const string EnvVarName = "SOFTWX_EXAMPLE_DB";
+        internal const string NcWordCountsFileName = "NCnamewordcounts.csv";
+        internal const string NameGroupsFileName = "namegroups.csv";
+        internal const string GivenNamesFileName = "givennames.txt";
+        internal const string FamilyNamesFileName = "familynames.txt";
 
         private static readonly string[] ExpectedNameGroupsHeader = [
             "main", "simplified", "similarity", "reason", "main_example", "example", "note", "reviewed"
         ];
-
-        /// <summary>Resolves the target SQLite database path from CLI argument, environment variable, or
-        /// <c>people.db</c> in the executable's folder (<see cref="AppContext.BaseDirectory"/>).</summary>
-        public static string ResolveDatabasePath(string? cliDbPath, string? envDbPath = null) {
-            if (!string.IsNullOrWhiteSpace(cliDbPath)) return Path.GetFullPath(cliDbPath);
-            string? env = envDbPath ?? Environment.GetEnvironmentVariable(EnvVarName);
-            if (!string.IsNullOrWhiteSpace(env)) return Path.GetFullPath(env);
-            string baseDir = !string.IsNullOrEmpty(AppContext.BaseDirectory)
-                ? AppContext.BaseDirectory
-                : Environment.CurrentDirectory;
-            return Path.GetFullPath(Path.Combine(baseDir, "people.db"));
-        }
 
         /// <summary>Walks up from the application directory (and current working directory) to locate the repository root.</summary>
         public static string? TryFindRepoRoot() {
             foreach (string startDir in new[] { AppContext.BaseDirectory, Environment.CurrentDirectory }) {
                 if (string.IsNullOrEmpty(startDir)) continue;
                 for (DirectoryInfo? dir = new(startDir); dir != null; dir = dir.Parent) {
-                    if (File.Exists(Path.Combine(dir.FullName, "Data", "NCnamewordcounts.csv"))
+                    if (File.Exists(Path.Combine(dir.FullName, "Data", NcWordCountsFileName))
                         && Directory.Exists(Path.Combine(dir.FullName, "database"))) {
                         return dir.FullName;
                     }
@@ -54,8 +38,8 @@ namespace SoftWx.Match.PersonBuilder {
         /// <summary>Locates the <c>Data/</c> folder beside the executable first, then walks up to the repository root.</summary>
         public static string FindDataFolder() {
             string localData = Path.Combine(AppContext.BaseDirectory, "Data");
-            if (File.Exists(Path.Combine(localData, "NCnamewordcounts.csv"))
-                && File.Exists(Path.Combine(localData, "namegroups.csv"))) {
+            if (File.Exists(Path.Combine(localData, NcWordCountsFileName))
+                && File.Exists(Path.Combine(localData, NameGroupsFileName))) {
                 return localData;
             }
             string? root = TryFindRepoRoot();
@@ -72,7 +56,7 @@ namespace SoftWx.Match.PersonBuilder {
             if (!string.IsNullOrWhiteSpace(overrideFolder)) {
                 string full = Path.GetFullPath(overrideFolder);
                 if (HasNameDataFiles(full)) return full;
-                throw new DirectoryNotFoundException($"NameData files (givennames.txt and familynames.txt) were not found in '{full}'.");
+                throw new DirectoryNotFoundException($"NameData files ({GivenNamesFileName} and {FamilyNamesFileName}) were not found in '{full}'.");
             }
 
             foreach (string candidate in new[] {
@@ -87,23 +71,24 @@ namespace SoftWx.Match.PersonBuilder {
                 ?? throw new DirectoryNotFoundException("Could not locate NameData files (checked next to the executable and above it).");
             string folder = Path.Combine(repoRoot, "SoftWx.Match.Test", "NameData");
             if (!HasNameDataFiles(folder)) {
-                throw new DirectoryNotFoundException($"NameData files (givennames.txt and familynames.txt) were not found in '{folder}'.");
+                throw new DirectoryNotFoundException($"NameData files ({GivenNamesFileName} and {FamilyNamesFileName}) were not found in '{folder}'.");
             }
             return folder;
         }
 
         private static bool HasNameDataFiles(string folder) =>
-            File.Exists(Path.Combine(folder, "givennames.txt"))
-            && File.Exists(Path.Combine(folder, "familynames.txt"));
+            File.Exists(Path.Combine(folder, GivenNamesFileName))
+            && File.Exists(Path.Combine(folder, FamilyNamesFileName));
 
         /// <summary>Validates that <paramref name="dbPath"/> is safe to overwrite.</summary>
         /// <exception cref="InvalidOperationException">The path points to a protected schema folder or to an
         /// existing non-PersonBuilder file outside <c>database/examples/</c> without <paramref name="force"/>.</exception>
         public static void ValidateWritableTarget(string dbPath, bool force) {
             string fullPath = Path.GetFullPath(dbPath);
-            if (TryFindRepoRoot() is string root) {
-                string sqliteDir = Path.GetFullPath(Path.Combine(root, "database", "sqlite"));
-                string sqlServerDir = Path.GetFullPath(Path.Combine(root, "database", "sqlserver"));
+            string? repoRoot = TryFindRepoRoot();
+            if (repoRoot != null) {
+                string sqliteDir = Path.GetFullPath(Path.Combine(repoRoot, "database", "sqlite"));
+                string sqlServerDir = Path.GetFullPath(Path.Combine(repoRoot, "database", "sqlserver"));
                 if (IsInsideDirectory(fullPath, sqliteDir) || IsInsideDirectory(fullPath, sqlServerDir)) {
                     throw new InvalidOperationException(
                         $"Refusing to write to protected folder under database/sqlite or database/sqlserver: '{fullPath}'.");
@@ -112,67 +97,38 @@ namespace SoftWx.Match.PersonBuilder {
 
             if (!File.Exists(fullPath) || force) return;
 
-            if (TryFindRepoRoot() is string repoRoot) {
+            if (repoRoot != null) {
                 string examplesDir = Path.GetFullPath(Path.Combine(repoRoot, "database", "examples"));
                 if (IsInsideDirectory(fullPath, examplesDir)) return;
             }
 
-            if (HasPersonBuilderMarker(fullPath)) return;
+            if (SqliteBuilderDatabase.IsPersonBuilderDatabase(fullPath)) return;
 
             throw new InvalidOperationException(
                 $"Refusing to overwrite existing file '{fullPath}' because it is outside database/examples/ and was not created by PersonBuilder. " +
                 "Pass --force to overwrite it, or choose another --db path.");
         }
 
-        /// <summary>Creates a fresh SQLite database initialized with <c>sqlite/schema.sql</c>,
-        /// <c>lowweightwords.sql</c>, <c>Data/namegroups.csv</c>, and the <c>PersonBuilderTruth</c> table.</summary>
-        public static (SqliteConnection Connection, int NameGroupsLoaded) CreateFreshDatabase(string dbPath, string nameGroupsCsvPath, bool force) {
+        /// <summary>Creates a new database at <paramref name="dbPath"/> and loads the name groups into it. This is the only
+        /// place that says which kind of database PersonBuilder creates.</summary>
+        public static (IBuilderDatabase Database, int NameGroupsLoaded) CreateFreshDatabase(string dbPath, string nameGroupsCsvPath, bool force) {
             string fullPath = Path.GetFullPath(dbPath);
             ValidateWritableTarget(fullPath, force);
+            if (!File.Exists(nameGroupsCsvPath)) {
+                throw new FileNotFoundException($"{NameGroupsFileName} was not found.", nameGroupsCsvPath);
+            }
+            // Read the name groups before replacing any existing database so a malformed CSV leaves the old file intact.
+            List<NameGroupCsvRow> nameGroups = ReadNameGroups(nameGroupsCsvPath);
 
             string? directory = Path.GetDirectoryName(fullPath);
             if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
 
-            SqliteConnection.ClearAllPools();
-            DeleteIfExists(fullPath);
-            DeleteIfExists(fullPath + "-wal");
-            DeleteIfExists(fullPath + "-shm");
-
-            var connection = new SqliteConnection(new SqliteConnectionStringBuilder {
-                DataSource = fullPath,
-                Mode = SqliteOpenMode.ReadWriteCreate,
-                Pooling = false
-            }.ToString());
-            connection.Open();
+            var database = SqliteBuilderDatabase.Create(fullPath);
             try {
-                // Build-time pragmas are connection-scoped and safe while creating a brand-new reproducible file.
-                Execute(connection, null, $"""
-                    PRAGMA foreign_keys = ON;
-                    PRAGMA synchronous = OFF;
-                    PRAGMA temp_store = MEMORY;
-                    PRAGMA cache_size = -64000;
-                    PRAGMA application_id = {ApplicationId};
-                    """);
-
-                Execute(connection, null, ReadLinkedScript(Path.Combine("sqlite", "schema.sql")));
-                Execute(connection, null, ReadLinkedScript("lowweightwords.sql"));
-                SearchSql.ApplyViews(connection);
-
-                // Compact truth table created only in PersonBuilder-generated DBs (sqlite/schema.sql stays untouched).
-                Execute(connection, null, """
-                    CREATE TABLE PersonBuilderTruth (
-                        PersonId INTEGER NOT NULL PRIMARY KEY REFERENCES Person (PersonId),
-                        AnchorPersonId INTEGER NOT NULL REFERENCES Person (PersonId),
-                        Cohort TEXT NOT NULL,
-                        BirthdateMatch TEXT NOT NULL CHECK (BirthdateMatch IN ('Exact', 'Fuzzy'))
-                    );
-                    CREATE INDEX IX_PersonBuilderTruth_AnchorPersonId ON PersonBuilderTruth (AnchorPersonId);
-                    """);
-
-                int groupCount = LoadNameGroups(connection, nameGroupsCsvPath);
-                return (connection, groupCount);
+                database.AddNameGroups(nameGroups);
+                return (database, nameGroups.Count);
             } catch {
-                connection.Dispose();
+                database.Dispose();
                 throw;
             }
         }
@@ -209,9 +165,34 @@ namespace SoftWx.Match.PersonBuilder {
             return fields;
         }
 
-        // Loads Data/namegroups.csv into SimplifiedNameGroup, validating the exact 8-column header and failing on bad rows.
-        private static int LoadNameGroups(SqliteConnection connection, string csvPath) {
+        // Reads and validates every row of namegroups.csv up front before any existing database file is overwritten.
+        private static List<NameGroupCsvRow> ReadNameGroups(string csvPath) {
             using var reader = new StreamReader(csvPath, Encoding.UTF8);
+            ValidateNameGroupsHeader(reader, csvPath);
+
+            var rows = new List<NameGroupCsvRow>(1024);
+            int lineNumber = 1;
+            while (reader.ReadLine() is string line) {
+                lineNumber++;
+                if (string.IsNullOrWhiteSpace(line)) continue;
+                List<string> fields = ParseCsvLine(line);
+                if (fields.Count != ExpectedNameGroupsHeader.Length) {
+                    throw new InvalidDataException($"Line {lineNumber} in '{csvPath}' has {fields.Count} columns; expected {ExpectedNameGroupsHeader.Length}.");
+                }
+                if (!double.TryParse(fields[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double similarity)
+                    || similarity <= 0.0 || similarity > 1.0) {
+                    throw new InvalidDataException($"Line {lineNumber} in '{csvPath}' has invalid similarity '{fields[2]}' (expected 0 < similarity <= 1).");
+                }
+                string reason = fields[3];
+                if (reason is not ("Spelling" or "Nickname" or "Cultural" or "Abbreviation")) {
+                    throw new InvalidDataException($"Line {lineNumber} in '{csvPath}' has unknown reason '{reason}'.");
+                }
+                rows.Add(new NameGroupCsvRow(fields[0], fields[1], similarity, reason, string.IsNullOrEmpty(fields[7]) ? null : fields[7]));
+            }
+            return rows;
+        }
+
+        private static void ValidateNameGroupsHeader(StreamReader reader, string csvPath) {
             string? headerLine = reader.ReadLine() ?? throw new InvalidDataException($"'{csvPath}' is empty.");
             List<string> header = ParseCsvLine(headerLine);
             if (header.Count != ExpectedNameGroupsHeader.Length) {
@@ -223,64 +204,6 @@ namespace SoftWx.Match.PersonBuilder {
                         $"Unexpected header column {i} in '{csvPath}': expected '{ExpectedNameGroupsHeader[i]}', found '{header[i]}'.");
                 }
             }
-
-            using SqliteTransaction transaction = connection.BeginTransaction();
-            using SqliteCommand command = connection.CreateCommand();
-            command.Transaction = transaction;
-            command.CommandText = """
-                INSERT INTO SimplifiedNameGroup (MainSimplified, MemberSimplified, Similarity, Reason, Reviewed)
-                VALUES (@Main, @Member, @Similarity, @Reason, @Reviewed)
-                """;
-            SqliteParameter pMain = command.Parameters.Add("@Main", SqliteType.Text);
-            SqliteParameter pMember = command.Parameters.Add("@Member", SqliteType.Text);
-            SqliteParameter pSimilarity = command.Parameters.Add("@Similarity", SqliteType.Real);
-            SqliteParameter pReason = command.Parameters.Add("@Reason", SqliteType.Text);
-            SqliteParameter pReviewed = command.Parameters.Add("@Reviewed", SqliteType.Text);
-
-            int count = 0;
-            int lineNumber = 1;
-            while (reader.ReadLine() is string line) {
-                lineNumber++;
-                if (string.IsNullOrWhiteSpace(line)) continue;
-                List<string> fields = ParseCsvLine(line);
-                if (fields.Count != ExpectedNameGroupsHeader.Length) {
-                    throw new InvalidDataException($"Line {lineNumber} in '{csvPath}' has {fields.Count} columns; expected {ExpectedNameGroupsHeader.Length}.");
-                }
-                double similarity = double.Parse(fields[2], CultureInfo.InvariantCulture);
-                pMain.Value = fields[0];
-                pMember.Value = fields[1];
-                pSimilarity.Value = similarity;
-                pReason.Value = fields[3];
-                pReviewed.Value = string.IsNullOrEmpty(fields[7]) ? DBNull.Value : fields[7];
-                command.ExecuteNonQuery();
-                count++;
-            }
-            transaction.Commit();
-            return count;
-        }
-
-        private static string ReadLinkedScript(string relativePath) {
-            string path = Path.Combine(AppContext.BaseDirectory, relativePath);
-            if (!File.Exists(path)) {
-                throw new FileNotFoundException($"Required SQL script '{relativePath}' was not found next to the executable.", path);
-            }
-            return File.ReadAllText(path, Encoding.UTF8);
-        }
-
-        private static bool HasPersonBuilderMarker(string fullPath) {
-            try {
-                using var conn = new SqliteConnection(new SqliteConnectionStringBuilder {
-                    DataSource = fullPath,
-                    Mode = SqliteOpenMode.ReadOnly,
-                    Pooling = false
-                }.ToString());
-                conn.Open();
-                using SqliteCommand cmd = conn.CreateCommand();
-                cmd.CommandText = "PRAGMA application_id";
-                return Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture) == ApplicationId;
-            } catch (SqliteException) {
-                return false;
-            }
         }
 
         private static bool IsInsideDirectory(string fullPath, string directoryPath) {
@@ -288,17 +211,6 @@ namespace SoftWx.Match.PersonBuilder {
                 + Path.DirectorySeparatorChar;
             StringComparison comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             return fullPath.StartsWith(dirWithSep, comparison);
-        }
-
-        private static void DeleteIfExists(string path) {
-            if (File.Exists(path)) File.Delete(path);
-        }
-
-        private static void Execute(SqliteConnection connection, SqliteTransaction? transaction, string sql) {
-            using SqliteCommand cmd = connection.CreateCommand();
-            cmd.Transaction = transaction;
-            cmd.CommandText = sql;
-            cmd.ExecuteNonQuery();
         }
     }
 }

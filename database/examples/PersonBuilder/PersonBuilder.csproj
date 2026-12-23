@@ -20,6 +20,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\ExampleDatabasePath.cs" Link="Shared\ExampleDatabasePath.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\NameDatabase\NameDatabase.csproj" />
     <ProjectReference Include="..\PersonSearch\PersonSearch.csproj" />
   </ItemGroup>
@@ -28,7 +32,7 @@
     <None Include="..\..\sqlite\schema.sql" Link="sqlite\schema.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\lowweightwords.sql" Link="lowweightwords.sql" CopyToOutputDirectory="PreserveNewest" />
     <!-- Copied alongside schema.sql for educational inspection in publish/<rid>/ (applied via SearchSql.ApplyViews). -->
-    <None Include="..\PersonSearch\Sql\views.sql" Link="sqlite\views.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\PersonSearch\Sqlite\views.sql" Link="sqlite\views.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -19,6 +19,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\ExampleDatabasePath.cs" Link="Shared\ExampleDatabasePath.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\PersonSearch\PersonSearch.csproj" />
   </ItemGroup>
 

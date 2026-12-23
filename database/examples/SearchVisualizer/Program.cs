@@ -7,9 +7,7 @@ using System;
 using Avalonia;
 
 namespace SoftWx.Match.SearchVisualizer {
-    /// <summary>Desktop entry point for <c>SearchVisualizer</c>.</summary>
     internal static class Program {
-        /// <summary>Optional <c>--db</c> path parsed from command-line arguments.</summary>
         internal static string? StartupDatabaseArg { get; private set; }
 
         [STAThread]
@@ -26,12 +24,12 @@ namespace SoftWx.Match.SearchVisualizer {
                 .LogToTrace();
 
         private static string? ParseDbArgument(string[] args) {
-            for (int i = 0; i < args.Length; i++) {
-                if (string.Equals(args[i], "--db", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length) {
+            if (args.Length > 0 && !args[0].StartsWith('-')) {
+                return args[0];
+            }
+            for (int i = 0; i < args.Length - 1; i++) {
+                if (string.Equals(args[i], "--db", StringComparison.OrdinalIgnoreCase)) {
                     return args[i + 1];
-                }
-                if (!args[i].StartsWith('-') && i == 0) {
-                    return args[i];
                 }
             }
             return null;

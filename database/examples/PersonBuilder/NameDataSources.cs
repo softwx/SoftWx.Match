@@ -9,6 +9,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using SoftWx.Match.NameDatabase;
 
 namespace SoftWx.Match.PersonBuilder {
     /// <summary>A single name word with its cumulative frequency weight for binary-search sampling.</summary>
@@ -43,22 +44,16 @@ namespace SoftWx.Match.PersonBuilder {
         /// <summary>Frequency-weighted family-name words from <c>NCnamewordcounts.csv</c>.</summary>
         public WeightedWord[] FamilyWords { get; }
 
-        /// <summary>Total cumulative weight of <see cref="GivenWords"/>.</summary>
-        public long TotalGivenWeight => GivenWords[^1].CumulativeWeight;
-
-        /// <summary>Total cumulative weight of <see cref="FamilyWords"/>.</summary>
-        public long TotalFamilyWeight => FamilyWords[^1].CumulativeWeight;
-
-        /// <summary>Real NC given-word variants grouped by <c>SimplifiedWord</c> (words with given count >= 2).</summary>
+        /// <summary>NC given words grouped by <c>SimplifiedWord</c> (count >= 2).</summary>
         public Dictionary<string, WeightedWord[]> GivenBySimplified { get; }
 
-        /// <summary>Real NC family-word variants grouped by <c>SimplifiedWord</c> (words with family count >= 2).</summary>
+        /// <summary>NC family words grouped by <c>SimplifiedWord</c> (count >= 2).</summary>
         public Dictionary<string, WeightedWord[]> FamilyBySimplified { get; }
 
-        /// <summary>Real NC given-word variants grouped by <c>Amphone</c> code (words with given count >= 2).</summary>
+        /// <summary>NC given words grouped by <c>Amphone</c> code (count >= 2).</summary>
         public Dictionary<string, WeightedWord[]> GivenByAmphone { get; }
 
-        /// <summary>Real NC family-word variants grouped by <c>Amphone</c> code (words with family count >= 2).</summary>
+        /// <summary>NC family words grouped by <c>Amphone</c> code (count >= 2).</summary>
         public Dictionary<string, WeightedWord[]> FamilyByAmphone { get; }
 
         /// <summary>Wikidata (non-census) raw given names grouped by script family.</summary>
@@ -70,16 +65,13 @@ namespace SoftWx.Match.PersonBuilder {
         /// <summary>Script families that have at least one Wikidata given name and one Wikidata family name.</summary>
         public ScriptFamily[] UsableWikidataScripts { get; }
 
-        /// <summary>Total number of Wikidata given names loaded.</summary>
         public int WikidataGivenCount { get; }
 
-        /// <summary>Total number of Wikidata family names loaded.</summary>
         public int WikidataFamilyCount { get; }
 
         /// <summary>Curated variant example words from <c>Data/namegroups.csv</c>, keyed by <c>SimplifiedWord</c>.</summary>
         public Dictionary<string, string[]> NameGroupPartnersBySimplified { get; }
 
-        /// <summary>Path to <c>Data/namegroups.csv</c>.</summary>
         public string NameGroupsCsvPath { get; }
 
         private NameDataSources(
@@ -111,19 +103,18 @@ namespace SoftWx.Match.PersonBuilder {
             NameGroupsCsvPath = nameGroupsCsvPath;
         }
 
-        /// <summary>Loads all source datasets from the given <c>Data/</c> and <c>NameData/</c> directories.</summary>
         public static NameDataSources Load(string dataFolder, string nameDataFolder) {
-            string ncPath = Path.Combine(dataFolder, "NCnamewordcounts.csv");
-            if (!File.Exists(ncPath)) throw new FileNotFoundException("NCnamewordcounts.csv was not found.", ncPath);
-            string nameGroupsPath = Path.Combine(dataFolder, "namegroups.csv");
-            if (!File.Exists(nameGroupsPath)) throw new FileNotFoundException("namegroups.csv was not found.", nameGroupsPath);
+            string ncPath = Path.Combine(dataFolder, ExampleDatabase.NcWordCountsFileName);
+            if (!File.Exists(ncPath)) throw new FileNotFoundException($"{ExampleDatabase.NcWordCountsFileName} was not found.", ncPath);
+            string nameGroupsPath = Path.Combine(dataFolder, ExampleDatabase.NameGroupsFileName);
+            if (!File.Exists(nameGroupsPath)) throw new FileNotFoundException($"{ExampleDatabase.NameGroupsFileName} was not found.", nameGroupsPath);
 
             (WeightedWord[] givenWords, WeightedWord[] familyWords,
                 Dictionary<string, WeightedWord[]> givenBySimp, Dictionary<string, WeightedWord[]> familyBySimp,
                 Dictionary<string, WeightedWord[]> givenByAmp, Dictionary<string, WeightedWord[]> familyByAmp) = LoadNcWordCounts(ncPath);
 
-            Dictionary<ScriptFamily, string[]> wikiGiven = LoadWikidataNames(Path.Combine(nameDataFolder, "givennames.txt"));
-            Dictionary<ScriptFamily, string[]> wikiFamily = LoadWikidataNames(Path.Combine(nameDataFolder, "familynames.txt"));
+            Dictionary<ScriptFamily, string[]> wikiGiven = LoadWikidataNames(Path.Combine(nameDataFolder, ExampleDatabase.GivenNamesFileName));
+            Dictionary<ScriptFamily, string[]> wikiFamily = LoadWikidataNames(Path.Combine(nameDataFolder, ExampleDatabase.FamilyNamesFileName));
             Dictionary<string, string[]> groupPartners = LoadNameGroupPartners(nameGroupsPath);
 
             return new NameDataSources(
@@ -162,8 +153,8 @@ namespace SoftWx.Match.PersonBuilder {
             return null;
         }
 
-        // Classifies a raw name by its first letter's Unicode script family so Wikidata given+family pairings stay coherent.
-        internal static ScriptFamily DetectScript(string rawName) {
+        // Classifies a name by its first letter's script so Wikidata given+family pairings stay coherent.
+        private static ScriptFamily DetectScript(string rawName) {
             foreach (Rune rune in rawName.EnumerateRunes()) {
                 if (!Rune.IsLetter(rune)) continue;
                 int cp = rune.Value;
@@ -179,7 +170,6 @@ namespace SoftWx.Match.PersonBuilder {
             return ScriptFamily.Other;
         }
 
-        // Reads NCnamewordcounts.csv in file order, building sampling CDFs and SimplifiedWord/Amphone variant maps.
         private static (
             WeightedWord[] Given,
             WeightedWord[] Family,
@@ -205,7 +195,7 @@ namespace SoftWx.Match.PersonBuilder {
                 if (c1 <= 0 || c2 <= c1 + 1) continue;
 
                 string word = line[..c1];
-                if (word.Length < 2 || word.Length > 256 || ExcludedStandaloneWords.Contains(word)) continue;
+                if (word.Length < 2 || word.Length > PersonNameDatabase.MaxWordLength || ExcludedStandaloneWords.Contains(word)) continue;
                 long givenCount = long.Parse(line.AsSpan(c1 + 1, c2 - c1 - 1), CultureInfo.InvariantCulture);
                 long familyCount = long.Parse(line.AsSpan(c2 + 1), CultureInfo.InvariantCulture);
 
@@ -268,7 +258,7 @@ namespace SoftWx.Match.PersonBuilder {
             return result;
         }
 
-        // Reads only the Wikidata (non-census) rows (empty 2nd tab column) as UTF-8, filtering for valid schema bounds.
+        // Reads Wikidata-only rows (empty 2nd tab column) as UTF-8.
         private static Dictionary<ScriptFamily, string[]> LoadWikidataNames(string path) {
             var buckets = new Dictionary<ScriptFamily, List<string>>();
             foreach (string line in File.ReadLines(path, Encoding.UTF8)) {
@@ -276,8 +266,8 @@ namespace SoftWx.Match.PersonBuilder {
                 if (tab <= 0) continue;
                 if (tab + 1 < line.Length && !string.IsNullOrWhiteSpace(line[(tab + 1)..])) continue; // skip census rows
                 string name = line[..tab];
-                if (name.Length == 0 || name.Length > 256) continue;
-                string standardized = name.NormalizeString(DigitHandling.CommonTypos).StandardizeName();
+                if (name.Length == 0 || name.Length > NameGenerator.MaxNameFieldLength) continue;
+                string standardized = PersonNameDatabase.Standardize(name);
                 if (standardized.Length == 0) continue;
                 ScriptFamily script = DetectScript(name);
                 if (!buckets.TryGetValue(script, out List<string>? list)) {
@@ -302,6 +292,7 @@ namespace SoftWx.Match.PersonBuilder {
                     || string.IsNullOrEmpty(mainEx) || string.IsNullOrEmpty(memberEx)) {
                     continue;
                 }
+                // Seed each group with mainKey itself so every member (including main) pairs with all other group members.
                 if (!membersByMain.TryGetValue(mainKey, out List<(string, string)>? list)) {
                     membersByMain[mainKey] = list = [(mainKey, mainEx)];
                 }

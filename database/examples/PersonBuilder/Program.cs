@@ -9,11 +9,9 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using Microsoft.Data.Sqlite;
-using SoftWx.Match.NameDatabase;
+using SoftWx.Match.Examples;
 
 namespace SoftWx.Match.PersonBuilder {
-    /// <summary>Parsed command-line options for <c>PersonBuilder</c>.</summary>
     internal sealed record BuilderOptions(
         int Count,
         string DatabasePath,
@@ -27,9 +25,7 @@ namespace SoftWx.Match.PersonBuilder {
         private const int DefaultCount = 10_000;
         private const int DefaultSeed = 42;
         private const int InsertChunkSize = 10_000;
-        private const int UpdateBatchSize = 1_000;
 
-        /// <summary>Runs the PersonBuilder CLI.</summary>
         public static int Main(string[] args) {
             if (!TryParseArgs(args, out BuilderOptions? options, out string? error)) {
                 Console.Error.WriteLine(error);
@@ -54,7 +50,6 @@ namespace SoftWx.Match.PersonBuilder {
             }
         }
 
-        // Prompts for y/N confirmation when the target database already exists and --force was not passed.
         internal static bool ConfirmOverwrite(string databasePath, bool force, TextReader input, TextWriter output) {
             if (force || !File.Exists(databasePath)) return true;
             output.Write($"Overwrite existing database '{databasePath}'? [y/N] ");
@@ -68,7 +63,6 @@ namespace SoftWx.Match.PersonBuilder {
             return confirmed;
         }
 
-        /// <summary>Parses command-line arguments into <see cref="BuilderOptions"/>.</summary>
         internal static bool TryParseArgs(string[] args, out BuilderOptions? options, out string? error) {
             int count = DefaultCount;
             bool countSet = false;
@@ -82,7 +76,7 @@ namespace SoftWx.Match.PersonBuilder {
                 switch (arg) {
                     case "-h":
                     case "--help":
-                        options = new BuilderOptions(count, ExampleDatabase.ResolveDatabasePath(dbPath), seed, nameDataFolder, force, ShowHelp: true);
+                        options = new BuilderOptions(count, ExampleDatabasePath.Resolve(dbPath), seed, nameDataFolder, force, ShowHelp: true);
                         error = null;
                         return true;
                     case "--count":
@@ -136,12 +130,11 @@ namespace SoftWx.Match.PersonBuilder {
                 return false;
             }
 
-            options = new BuilderOptions(count, ExampleDatabase.ResolveDatabasePath(dbPath), seed, nameDataFolder, force, ShowHelp: false);
+            options = new BuilderOptions(count, ExampleDatabasePath.Resolve(dbPath), seed, nameDataFolder, force, ShowHelp: false);
             error = null;
             return true;
         }
 
-        /// <summary>Executes the full build pipeline, writing step timings and a summary to <paramref name="output"/>.</summary>
         internal static void Build(BuilderOptions options, TextWriter output, NameDataSources? preloadedSources = null) {
             var totalWatch = Stopwatch.StartNew();
 
@@ -156,100 +149,42 @@ namespace SoftWx.Match.PersonBuilder {
                     $"Wikidata raw: {sources.WikidataGivenCount:N0} given / {sources.WikidataFamilyCount:N0} family.");
             }
 
-            (SqliteConnection connection, int nameGroupsLoaded) = RunStep(output,
+            (IBuilderDatabase database, int nameGroupsLoaded) = RunStep(output,
                 $"Initializing SQLite database ({options.DatabasePath})",
                 () => ExampleDatabase.CreateFreshDatabase(options.DatabasePath, sources.NameGroupsCsvPath, options.Force));
 
-            using (connection) {
+            using (database) {
                 int days = NameGenerator.ComputeDateRangeDays(options.Count);
                 List<GeneratedPerson> people = RunStep(output,
                     $"Generating {options.Count:N0} people (seed {options.Seed}, {days:N0} birthdates ending {NameGenerator.EndDate:yyyy-MM-dd})",
                     () => new NameGenerator(sources).Generate(options.Count, options.Seed));
 
-                var namesDb = new PersonNameDatabase(connection, DatabaseKind.Sqlite);
-                RunStep(output, "Inserting and indexing people", () => {
-                    InsertAndIndexPeople(connection, namesDb, people, output);
-                    return 0;
-                });
-
-                RunStep(output, "Updating word frequencies", () => {
-                    namesDb.UpdateFrequencies();
-                    return 0;
-                });
+                RunStep(output, "Inserting and indexing people", () => InsertAndIndexPeople(database, people, output));
+                RunStep(output, "Updating word frequencies", database.UpdateFrequencies);
 
                 totalWatch.Stop();
-                PrintSummary(connection, options, people, nameGroupsLoaded, totalWatch.Elapsed, output);
+                PrintSummary(database.GetSummary(), options, people, nameGroupsLoaded, totalWatch.Elapsed, output);
             }
         }
 
-        // Inserts people in chunks using reused parameterized commands, then runs PersonNameDatabase.UpdatePendingNames.
-        private static void InsertAndIndexPeople(
-            SqliteConnection connection,
-            PersonNameDatabase namesDb,
-            List<GeneratedPerson> people,
-            TextWriter output) {
-            int[] personIds = new int[people.Count];
-            int totalChunks = (people.Count + InsertChunkSize - 1) / InsertChunkSize;
-
+        // Adds the people in chunks, showing progress when there is more than one.
+        private static void InsertAndIndexPeople(IBuilderDatabase database, List<GeneratedPerson> people, TextWriter output) {
             for (int start = 0; start < people.Count; start += InsertChunkSize) {
                 int end = Math.Min(start + InsertChunkSize, people.Count);
                 var chunkWatch = Stopwatch.StartNew();
-
-                using (SqliteTransaction transaction = connection.BeginTransaction()) {
-                    using SqliteCommand insertPerson = connection.CreateCommand();
-                    insertPerson.Transaction = transaction;
-                    insertPerson.CommandText = "INSERT INTO Person (Birthdate) VALUES (@Birthdate); SELECT last_insert_rowid();";
-                    SqliteParameter pBirthdate = insertPerson.Parameters.Add("@Birthdate", SqliteType.Text);
-
-                    using SqliteCommand insertName = connection.CreateCommand();
-                    insertName.Transaction = transaction;
-                    insertName.CommandText = "INSERT INTO PersonName (PersonId, GivenNames, FamilyNames) VALUES (@PersonId, @Given, @Family)";
-                    SqliteParameter pNamePersonId = insertName.Parameters.Add("@PersonId", SqliteType.Integer);
-                    SqliteParameter pGiven = insertName.Parameters.Add("@Given", SqliteType.Text);
-                    SqliteParameter pFamily = insertName.Parameters.Add("@Family", SqliteType.Text);
-
-                    using SqliteCommand insertTruth = connection.CreateCommand();
-                    insertTruth.Transaction = transaction;
-                    insertTruth.CommandText = """
-                        INSERT INTO PersonBuilderTruth (PersonId, AnchorPersonId, Cohort, BirthdateMatch)
-                        VALUES (@PersonId, @AnchorPersonId, @Cohort, @BirthdateMatch)
-                        """;
-                    SqliteParameter pTruthPersonId = insertTruth.Parameters.Add("@PersonId", SqliteType.Integer);
-                    SqliteParameter pTruthAnchorId = insertTruth.Parameters.Add("@AnchorPersonId", SqliteType.Integer);
-                    SqliteParameter pTruthCohort = insertTruth.Parameters.Add("@Cohort", SqliteType.Text);
-                    SqliteParameter pTruthDobMatch = insertTruth.Parameters.Add("@BirthdateMatch", SqliteType.Text);
-
-                    for (int i = start; i < end; i++) {
-                        GeneratedPerson person = people[i];
-                        pBirthdate.Value = person.Birthdate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-                        int personId = Convert.ToInt32(insertPerson.ExecuteScalar(), CultureInfo.InvariantCulture);
-                        personIds[i] = personId;
-
-                        foreach ((string given, string family) in person.Names) {
-                            pNamePersonId.Value = personId;
-                            pGiven.Value = given;
-                            pFamily.Value = family;
-                            insertName.ExecuteNonQuery();
-                        }
-
-                        if (person.AnchorIndex is int anchorIdx) {
-                            pTruthPersonId.Value = personId;
-                            pTruthAnchorId.Value = personIds[anchorIdx];
-                            pTruthCohort.Value = person.Cohort!;
-                            pTruthDobMatch.Value = person.BirthdateMatch!;
-                            insertTruth.ExecuteNonQuery();
-                        }
-                    }
-                    transaction.Commit();
-                }
-
-                namesDb.UpdatePendingNames(UpdateBatchSize);
-                if (totalChunks > 1) {
+                database.AddPeople(people.GetRange(start, end - start));
+                if (people.Count > InsertChunkSize) {
                     output.WriteLine($"  Processed {end:N0} / {people.Count:N0} people ({chunkWatch.Elapsed.TotalSeconds:F2}s)");
                     output.Flush();
                 }
             }
         }
+
+        private static void RunStep(TextWriter output, string label, Action work) =>
+            RunStep(output, label, () => {
+                work();
+                return 0;
+            });
 
         private static T RunStep<T>(TextWriter output, string label, Func<T> work) {
             output.Write($"{label}... ");
@@ -263,68 +198,59 @@ namespace SoftWx.Match.PersonBuilder {
         }
 
         private static void PrintSummary(
-            SqliteConnection connection,
+            BuilderSummary summary,
             BuilderOptions options,
             List<GeneratedPerson> people,
             int nameGroupsLoaded,
             TimeSpan totalElapsed,
             TextWriter output) {
-            long personCount = QueryInt64(connection, "SELECT COUNT(*) FROM Person");
-            long nameCount = QueryInt64(connection, "SELECT COUNT(*) FROM PersonName");
-            long wordCount = QueryInt64(connection, "SELECT COUNT(*) FROM NameWord");
-            long linkCount = QueryInt64(connection, "SELECT COUNT(*) FROM PersonNameToNameWord");
-            long distinctDates = QueryInt64(connection, "SELECT COUNT(DISTINCT Birthdate) FROM Person");
-            long truthCount = QueryInt64(connection, "SELECT COUNT(*) FROM PersonBuilderTruth");
             long sizeBytes = new FileInfo(options.DatabasePath).Length;
 
             output.WriteLine();
             output.WriteLine($"Completed in {totalElapsed.TotalSeconds:F2}s — {options.DatabasePath} ({sizeBytes / (1024.0 * 1024.0):F2} MB)");
             output.WriteLine(
-                $"  Person: {personCount:N0} | PersonName: {nameCount:N0} | NameWord: {wordCount:N0} | " +
-                $"Links: {linkCount:N0} | NameGroups: {nameGroupsLoaded:N0} | Truth rows: {truthCount:N0}");
-            output.WriteLine($"  Distinct birthdates: {distinctDates:N0} (avg {(double)personCount / Math.Max(1, distinctDates):F1} people/date)");
+                $"  Person: {summary.PersonCount:N0} | PersonName: {summary.NameCount:N0} | NameWord: {summary.WordCount:N0} | " +
+                $"Links: {summary.LinkCount:N0} | NameGroups: {nameGroupsLoaded:N0} | Truth rows: {summary.TruthCount:N0}");
+            output.WriteLine($"  Distinct birthdates: {summary.DistinctBirthdateCount:N0} (avg {(double)summary.PersonCount / Math.Max(1, summary.DistinctBirthdateCount):F1} people/date)");
 
-            // Print cohort breakdown and one sample pair from each derived cohort for quick ad-hoc testing.
+            PrintSampleCohorts(people, output);
+        }
+
+        private static void PrintSampleCohorts(List<GeneratedPerson> people, TextWriter output) {
             var cohorts = people
                 .Where(p => p.Cohort != null)
                 .GroupBy(p => p.Cohort!)
                 .OrderBy(g => g.Key, StringComparer.Ordinal)
                 .ToList();
-            if (cohorts.Count > 0) {
-                output.WriteLine("  Sample derived pairs:");
-                foreach (IGrouping<string, GeneratedPerson> group in cohorts) {
-                    GeneratedPerson sample = group.First();
-                    GeneratedPerson anchor = people[sample.AnchorIndex!.Value];
-                    (string aGiven, string aFamily) = anchor.Names[0];
-                    (string sGiven, string sFamily) = sample.Names[0];
-                    output.WriteLine(
-                        $"    [{group.Key}, {group.Count():N0}] ({sample.BirthdateMatch} DOB) " +
-                        $"'{aGiven} | {aFamily}' ({anchor.Birthdate:yyyy-MM-dd}) <-> '{sGiven} | {sFamily}' ({sample.Birthdate:yyyy-MM-dd})");
-                }
+            if (cohorts.Count == 0) return;
+
+            output.WriteLine("  Sample derived pairs:");
+            foreach (IGrouping<string, GeneratedPerson> group in cohorts) {
+                GeneratedPerson sample = group.First();
+                GeneratedPerson anchor = people[sample.AnchorIndex!.Value];
+                (string aGiven, string aFamily) = anchor.Names[0];
+                (string sGiven, string sFamily) = sample.Names[0];
+                output.WriteLine(
+                    $"    [{group.Key}, {group.Count():N0}] ({sample.BirthdateMatch} DOB) " +
+                    $"'{aGiven} | {aFamily}' ({anchor.Birthdate:yyyy-MM-dd}) <-> '{sGiven} | {sFamily}' ({sample.Birthdate:yyyy-MM-dd})");
             }
         }
 
-        private static long QueryInt64(SqliteConnection connection, string sql) {
-            using SqliteCommand cmd = connection.CreateCommand();
-            cmd.CommandText = sql;
-            return Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
-        }
-
         private static void PrintUsage() {
-            Console.WriteLine("""
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"""
                 PersonBuilder — creates and populates a sample SQLite person-matching database.
 
                 Usage:
                   PersonBuilder [count] [--count <n>] [--db <path>] [--seed <int>] [--namedata <dir>] [--force]
 
                 Options:
-                  count, --count <n>  Number of people to generate (1..500,000; default: 10,000)
-                  --db <path>         SQLite output file (default: SOFTWX_EXAMPLE_DB or people.db next to the executable)
-                  --seed <int>        Random seed for reproducible generation (default: 42)
+                  count, --count <n>  Number of people to generate (1..{NameGenerator.MaxPeople:N0}; default: {DefaultCount:N0})
+                  --db <path>         SQLite output file (default: {ExampleDatabasePath.EnvVarName} or {ExampleDatabasePath.DefaultFileName} next to the executable)
+                  --seed <int>        Random seed for reproducible generation (default: {DefaultSeed})
                   --namedata <dir>    Folder containing givennames.txt and familynames.txt (default: SoftWx.Match.Test/NameData)
                   --force             Overwrite an existing database without prompting (also allows files outside database/examples/)
                   -h, --help          Show this help message
-                """);
+                """));
         }
     }
 }

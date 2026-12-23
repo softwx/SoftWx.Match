@@ -18,6 +18,15 @@ namespace SoftWx.Match.NameDatabase {
         SqlServer
     }
 
+    /// <summary>Which field of a person name a word comes from. The values are those stored in
+    /// <c>PersonNameToNameWord.NameType</c>, and must match the CHECK constraint on that column in both schemas.</summary>
+    public enum NameType : byte {
+        /// <summary>A word of <c>PersonName.GivenNames</c>.</summary>
+        Given = 1,
+        /// <summary>A word of <c>PersonName.FamilyNames</c>.</summary>
+        Family = 2
+    }
+
     /// <summary>Adds, changes, and deletes person names in the example database, and keeps everything that is
     /// built from them up to date: the standardized names, their words, links, and weights.</summary>
     /// <remarks>
@@ -45,7 +54,6 @@ namespace SoftWx.Match.NameDatabase {
         private const int PhoneticMaxLength = Amphone.DefaultMaxLength;
         private static readonly string NameDigitHandlingName = NameDigitHandling.ToString();
         private static readonly string PhoneticAlgorithm = $"Amphone v{PhoneticVersion}, maxLength {PhoneticMaxLength}";
-        private const int Given = 1, Family = 2; // PersonNameToNameWord.NameType
 
         private readonly DbConnection connection;
         private readonly bool isSqlServer;
@@ -312,8 +320,8 @@ namespace SoftWx.Match.NameDatabase {
 
             foreach ((int personNameId, string given, string family, string[] givenWords, string[] familyWords) in pending) {
                 Execute(transaction, "DELETE FROM PersonNameToNameWord WHERE PersonNameId = @Id", ("@Id", personNameId));
-                AddLinks(personNameId, Given, givenWords);
-                AddLinks(personNameId, Family, familyWords);
+                AddLinks(personNameId, NameType.Given, givenWords);
+                AddLinks(personNameId, NameType.Family, familyWords);
                 // A word that is in the name twice counts twice. Adding the weights up here rather than in SQL avoids reading
                 // PersonNameToNameWord, where SQL Server might wait for the rows of another program that waits for this one.
                 double totalWeight = givenWords.Concat(familyWords).Sum(word => words[word].Weight);
@@ -324,12 +332,12 @@ namespace SoftWx.Match.NameDatabase {
             }
             return pending.Count;
 
-            void AddLinks(int personNameId, int nameType, string[] nameWords) {
+            void AddLinks(int personNameId, NameType nameType, string[] nameWords) {
                 for (int i = 0; i < nameWords.Length; i++) {
                     Execute(transaction, """
                         INSERT INTO PersonNameToNameWord (PersonNameId, NameType, Position, NameWordId)
                         VALUES (@Id, @NameType, @Position, @NameWordId)
-                        """, ("@Id", personNameId), ("@NameType", nameType), ("@Position", i + 1), ("@NameWordId", words[nameWords[i]].Id));
+                        """, ("@Id", personNameId), ("@NameType", (int)nameType), ("@Position", i + 1), ("@NameWordId", words[nameWords[i]].Id));
                 }
             }
         }

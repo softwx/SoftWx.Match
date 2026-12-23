@@ -10,6 +10,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SoftWx.Match.Examples;
 using SoftWx.Match.PersonBuilder;
 
 namespace SoftWx.Match.NameDatabase.Test {
@@ -113,7 +114,7 @@ namespace SoftWx.Match.NameDatabase.Test {
             Assert.AreEqual(99, opts.Seed);
             Assert.AreEqual(
                 Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "people.db")),
-                ExampleDatabase.ResolveDatabasePath(null, envDbPath: ""));
+                ExampleDatabasePath.Resolve(null, envPath: ""));
         }
 
         [TestMethod]
@@ -220,6 +221,24 @@ namespace SoftWx.Match.NameDatabase.Test {
             } finally {
                 SqliteConnection.ClearAllPools();
                 if (File.Exists(dbPath)) File.Delete(dbPath);
+            }
+        }
+
+        [TestMethod]
+        public void MalformedNameGroupsCsvPreservesExistingDatabase() {
+            string dbPath = Path.Combine(Path.GetTempPath(), $"SoftWxPreserveDb{Guid.NewGuid():N}.db");
+            string badCsv = Path.Combine(Path.GetTempPath(), $"SoftWxBadGroups{Guid.NewGuid():N}.csv");
+            try {
+                File.WriteAllText(dbPath, "original-db-sentinel");
+                File.WriteAllText(badCsv, "main,simplified,similarity,reason,main_example,example,note,reviewed\nfoo,bar,notanumber,Spelling,,,,\n");
+
+                Assert.ThrowsException<InvalidDataException>(() =>
+                    ExampleDatabase.CreateFreshDatabase(dbPath, badCsv, force: true));
+                Assert.IsTrue(File.Exists(dbPath), "Existing database file must not be deleted when CSV validation fails.");
+                Assert.AreEqual("original-db-sentinel", File.ReadAllText(dbPath));
+            } finally {
+                if (File.Exists(dbPath)) File.Delete(dbPath);
+                if (File.Exists(badCsv)) File.Delete(badCsv);
             }
         }
 

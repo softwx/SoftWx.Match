@@ -8,12 +8,10 @@ using Avalonia.Interactivity;
 using SoftWx.Match.PersonSearch;
 
 namespace SoftWx.Match.SearchVisualizer {
-    /// <summary>Modal tabbed dialog for viewing, editing, and resetting <see cref="SearchParameters"/>.</summary>
     public partial class ParametersWindow : Window {
         /// <summary>Parameterless constructor for the Avalonia designer.</summary>
         public ParametersWindow() : this(SearchParameters.CreateDefault()) { }
 
-        /// <summary>Initializes the dialog populated with <paramref name="current"/>.</summary>
         public ParametersWindow(SearchParameters current) {
             InitializeComponent();
             DataContext = new ParametersViewModel(current);

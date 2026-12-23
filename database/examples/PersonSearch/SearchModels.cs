@@ -5,14 +5,15 @@
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
+using SoftWx.Match.NameDatabase;
 
 namespace SoftWx.Match.PersonSearch {
     /// <summary>Which blocking strategy was executed for a search.</summary>
     public enum BlockingMode {
         /// <summary>No search could run (empty or particle/initial-only query without birthdate).</summary>
         None,
-        /// <summary>Blocked by birthdate (with ≥ 1 name-word overlap whenever a name is also supplied).</summary>
+        /// <summary>Blocked by birthdate. When a name is also supplied, people born on a near-miss date must share at
+        /// least one name word with it.</summary>
         Birthdate,
         /// <summary>Blocked strictly by name because no birthdate was supplied.</summary>
         NameOnly
@@ -21,20 +22,15 @@ namespace SoftWx.Match.PersonSearch {
     /// <summary>Which blocker(s) retrieved a given candidate.</summary>
     [Flags]
     public enum BlockingSources {
-        /// <summary>None.</summary>
         None = 0,
-        /// <summary>Retrieved by birthdate blocking.</summary>
         Birthdate = 1,
-        /// <summary>Retrieved by name blocking.</summary>
         Name = 2,
-        /// <summary>Retrieved by both birthdate and name blocking.</summary>
         Both = Birthdate | Name
     }
 
     /// <summary>Bitflags of name-blocking channels that matched a candidate.</summary>
     [Flags]
     public enum NameBlockingChannels {
-        /// <summary>No name channel matched.</summary>
         None = 0,
         /// <summary>Matched via exact <c>NameWord.Word</c>.</summary>
         Exact = 1,
@@ -48,10 +44,22 @@ namespace SoftWx.Match.PersonSearch {
         SpacedFused = 16
     }
 
+    /// <summary>Specifies what a search returns beyond its Solid and Possible candidates and their scores.</summary>
+    [Flags]
+    public enum SearchOutput {
+        /// <summary>Only Solid and Possible candidates, with their scores and name totals.</summary>
+        MatchesOnly = 0,
+        /// <summary>Also return candidates that scored below <see cref="SearchParameters.PossibleMatchThreshold"/>.
+        /// They are counted in <see cref="ScoredSearchResult.NoMatchCount"/> either way.</summary>
+        NonMatches = 1,
+        /// <summary>Also return the word-by-word breakdown of each returned candidate's best name in
+        /// <see cref="NameComparison.Details"/>.</summary>
+        WordDetails = 2,
+        /// <summary>Everything: non-matches and word details.</summary>
+        Everything = NonMatches | WordDetails
+    }
+
     /// <summary>User-supplied search criteria.</summary>
-    /// <param name="GivenNames">Raw given name(s) text (may be empty).</param>
-    /// <param name="FamilyNames">Raw family name(s) text (may be empty).</param>
-    /// <param name="Birthdate">Optional birthdate.</param>
     public sealed record SearchQuery(string GivenNames, string FamilyNames, DateOnly? Birthdate);
 
     /// <summary>One <c>PersonName</c> row belonging to a retrieved candidate person.</summary>
@@ -64,6 +72,11 @@ namespace SoftWx.Match.PersonSearch {
         double TotalWeight);
 
     /// <summary>One candidate <c>Person</c> returned by Stage-1 blocking, carrying its best/primary name and any alternate names.</summary>
+    /// <param name="PrimaryName">Highest-priority (or first) name row for display.</param>
+    /// <param name="MatchedNameSlots">Number of distinct substantive query slots matched in Pass 2.</param>
+    /// <param name="MatchedChannels">Bitmask of name-blocking channels that hit this candidate.</param>
+    /// <param name="UsedRareWordRescue">True when a multi-word query surfaced this candidate via rare-word rescue.</param>
+    /// <param name="BlockingPriority">Stage-1 ranking priority used when capping candidates.</param>
     public sealed record CandidatePerson(
         int PersonId,
         DateOnly? Birthdate,
@@ -74,54 +87,17 @@ namespace SoftWx.Match.PersonSearch {
         int MatchedNameSlots,
         NameBlockingChannels MatchedChannels,
         bool UsedRareWordRescue,
-        double BlockingPriority) {
-        /// <summary>Formatted birthdate text (<c>yyyy-MM-dd</c>) or empty when null.</summary>
-        public string BirthdateText => Birthdate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
-
-        /// <summary>Short indicator when the person has alternate names (e.g., <c>+1 alt</c>).</summary>
-        public string AlternateNamesText => AllNames.Count > 1 ? $"+{AllNames.Count - 1} alt" : "";
-
-        /// <summary>Human-readable summary of how Stage-1 blocking found this candidate.</summary>
-        public string BlockedBySummary {
-            get {
-                string? dobPart = BirthdateMatch?.DisplayLabel;
-                string? namePart = null;
-                if ((Sources & BlockingSources.Name) != 0) {
-                    var channels = new List<string>(5);
-                    if ((MatchedChannels & NameBlockingChannels.Exact) != 0) channels.Add("Exact");
-                    if ((MatchedChannels & NameBlockingChannels.Simplified) != 0) channels.Add("Simplified");
-                    if ((MatchedChannels & NameBlockingChannels.Group) != 0) channels.Add("Group");
-                    if ((MatchedChannels & NameBlockingChannels.Phonetic) != 0) channels.Add("Phonetic");
-                    if ((MatchedChannels & NameBlockingChannels.SpacedFused) != 0) channels.Add("Spaced/Fused");
-                    string detail = channels.Count > 0 ? string.Join(", ", channels) : "Word";
-                    namePart = UsedRareWordRescue
-                        ? $"Name (rare: {detail})"
-                        : (MatchedNameSlots > 0 ? $"Name ({MatchedNameSlots}w: {detail})" : $"Name overlap");
-                }
-                return (dobPart, namePart) switch {
-                    (not null, not null) => $"{dobPart} + {namePart}",
-                    (not null, null) => dobPart,
-                    (null, not null) => namePart,
-                    _ => ""
-                };
-            }
-        }
-    }
-
-    /// <summary>Metadata summary of an opened person-matching SQLite database.</summary>
-    public sealed record DatabaseSummary(
-        string DatabasePath,
-        long PersonCount,
-        long PersonNameCount,
-        long NameWordCount,
-        long ReviewedGroupCount);
+        double BlockingPriority);
 
     /// <summary>Output of Stage-1 candidate blocking, including timing and diagnostic counters.</summary>
+    /// <param name="Truncated">True when name blocking hit <see cref="SearchParameters.MaxNameCandidates"/>.</param>
+    /// <param name="BirthdateVariantCount">Number of birthdate variants probed (0 for name-only mode).</param>
+    /// <param name="ExpandedWordCount">Number of distinct <c>NameWord</c> IDs in Pass-1 expansion.</param>
+    /// <param name="FilteredPhoneticWordCount">Count of Amphone candidates rejected by the Damerau filter.</param>
     public sealed record BlockingResult(
         IReadOnlyList<CandidatePerson> Candidates,
         BlockingMode Mode,
         TimeSpan Elapsed,
-        int TotalBeforeCap,
         bool Truncated,
         int BirthdateVariantCount,
         int ExpandedWordCount,
@@ -130,11 +106,14 @@ namespace SoftWx.Match.PersonSearch {
         string StandardizedFamily,
         string? Notice = null);
 
-    /// <summary>Composite-score tier classifying a scored candidate against <see cref="SearchParameters"/> thresholds.</summary>
+    /// <summary>The rating of a scored candidate, from its composite score and the <see cref="SearchParameters"/>
+    /// thresholds.</summary>
     public enum MatchTier {
-        /// <summary>Composite score meets or exceeds <see cref="SearchParameters.SolidMatchThreshold"/>.</summary>
+        /// <summary>Composite score meets or exceeds <see cref="SearchParameters.SolidMatchThreshold"/>, and the given name isn't
+        /// matched only by initials (see <see cref="NameComparison.GivenNameUnconfirmed"/>).</summary>
         Solid = 0,
-        /// <summary>Composite score meets or exceeds <see cref="SearchParameters.PossibleMatchThreshold"/> (below Solid).</summary>
+        /// <summary>Composite score meets or exceeds <see cref="SearchParameters.PossibleMatchThreshold"/>, but the match isn't
+        /// Solid.</summary>
         Possible = 1,
         /// <summary>Composite score falls below <see cref="SearchParameters.PossibleMatchThreshold"/>.</summary>
         NoMatch = 2
@@ -142,39 +121,35 @@ namespace SoftWx.Match.PersonSearch {
 
     /// <summary>Word-level comparison method that produced the winning similarity for a matched word pair.</summary>
     public enum WordMatchMethod {
-        /// <summary>Words did not meet <see cref="SearchParameters.MinWordMatchSimilarity"/>.</summary>
         None = 0,
-        /// <summary>Exact standardized word match.</summary>
         Exact = 1,
-        /// <summary>Single-letter initial matching the first letter of a full word.</summary>
         Initial = 2,
-        /// <summary>Same <c>Transform.SimplifiedWord</c> key.</summary>
         SimplifiedName = 3,
-        /// <summary>Linked by a reviewed <c>SimplifiedNameGroup</c> edge (1-hop or 2-hop).</summary>
         NameGroup = 4,
-        /// <summary>Standard Sørensen-Dice bigram similarity.</summary>
         Bigram = 5,
-        /// <summary>Sorted-pair Sørensen-Dice bigram similarity.</summary>
         SortedBigram = 6,
-        /// <summary>Editex phonetic edit similarity.</summary>
         Editex = 7,
-        /// <summary>Damerau-Levenshtein (OSA) similarity.</summary>
         Damerau = 8,
-        /// <summary>Jaro-Winkler similarity.</summary>
         JaroWinkler = 9,
-        /// <summary>Matching <c>Amphone</c> phonetic code.</summary>
-        Amphone = 10,
-        /// <summary>Matching <c>DoubleMetaphone</c> code.</summary>
-        DoubleMetaphone = 11
+        Amphone = 10
     }
 
-    /// <summary>One aligned query-to-candidate word match inside a scored <see cref="CandidateName"/>.</summary>
+    /// <summary>One matched pair of words in a <see cref="NameMatchDetails"/>.</summary>
+    /// <param name="QueryNameType">The query field the word comes from.</param>
+    /// <param name="CandidateNameType">The candidate field the word comes from.</param>
+    /// <param name="BaseSimilarity">Word-pair similarity before alignment penalties (including spaced/fused penalty).</param>
+    /// <param name="AlignedSimilarity">Final word similarity after name-type, position, and first-name penalties.</param>
+    /// <param name="EffectiveWeight">Effective pair weight (<c>min(queryWeight, candidateWeight)</c>).</param>
+    /// <param name="GroupReason">Reviewed group reason when <see cref="Method"/> is <see cref="WordMatchMethod.NameGroup"/>.</param>
+    /// <param name="IsSpacedFused">True when either side is a collapsed adjacent spaced/fused pair.</param>
+    /// <param name="UsedFirstNamePenalty">True when <see cref="SearchParameters.MismatchedFirstNamePenalty"/> applied.</param>
+    /// <param name="UsedPositionPenalty">True when <see cref="SearchParameters.MismatchedPositionPenalty"/> applied.</param>
     public sealed record WordAlignmentDetail(
         string QueryWord,
-        int QueryNameType,
+        NameType QueryNameType,
         int QueryPosition,
         string CandidateWord,
-        int CandidateNameType,
+        NameType CandidateNameType,
         int CandidatePosition,
         double BaseSimilarity,
         double AlignedSimilarity,
@@ -183,120 +158,73 @@ namespace SoftWx.Match.PersonSearch {
         string? GroupReason,
         bool IsSpacedFused,
         bool UsedFirstNamePenalty = false,
-        bool UsedPositionPenalty = false) {
-        /// <summary>Short display label for the winning method (e.g., <c>Exact</c>, <c>Nickname</c>, <c>Damerau</c>).</summary>
-        public string MethodLabel => Method switch {
-            WordMatchMethod.Exact => IsSpacedFused ? "Fused" : "Exact",
-            WordMatchMethod.Initial => "Initial",
-            WordMatchMethod.SimplifiedName => IsSpacedFused ? "Fused+Simp" : "Simplified",
-            WordMatchMethod.NameGroup => string.IsNullOrEmpty(GroupReason) ? "Group" : GroupReason,
-            WordMatchMethod.Bigram => "Bigram",
-            WordMatchMethod.SortedBigram => "SortedBigram",
-            WordMatchMethod.Editex => "Editex",
-            WordMatchMethod.Damerau => "Damerau",
-            WordMatchMethod.JaroWinkler => "JaroWinkler",
-            WordMatchMethod.Amphone => "Amphone",
-            WordMatchMethod.DoubleMetaphone => "DoubleMetaphone",
-            _ => "None"
-        };
+        bool UsedPositionPenalty = false);
 
-        /// <summary>Compact inline token description (e.g., <c>smith=smith</c> or <c>bill≈william (Nickname 0.95)</c>).</summary>
-        public string CompactText {
-            get {
-                bool swappedType = QueryNameType != CandidateNameType;
-                string alignTag = (swappedType, UsedFirstNamePenalty, UsedPositionPenalty) switch {
-                    (true, true, _) => " [G↔F, 1st]",
-                    (true, false, true) => " [G↔F, pos]",
-                    (true, false, false) => " [G↔F]",
-                    (false, true, _) => " [1st]",
-                    (false, false, true) => " [pos]",
-                    _ => ""
-                };
-                if (Method == WordMatchMethod.Exact && !IsSpacedFused && alignTag.Length == 0) {
-                    return $"{QueryWord}={CandidateWord}";
-                }
-                return $"{QueryWord}≈{CandidateWord} ({MethodLabel} {AlignedSimilarity.ToString("0.00", CultureInfo.InvariantCulture)}{alignTag})";
-            }
-        }
-    }
-
-    /// <summary>Detailed name-scoring breakdown for a single <see cref="CandidateName"/>.</summary>
-    public sealed record ScoredNameResult(
-        CandidateName Name,
-        double NameScore,
+    /// <summary>The result of comparing two full names with <see cref="NameScorer"/>.</summary>
+    /// <param name="Score">The name score from 0 to 1, after the mismatched- and unmatched-word penalties.</param>
+    /// <param name="MatchedScore">The sum of each word pair's similarity times its weight.</param>
+    /// <param name="Denominator">The total weight <paramref name="MatchedScore"/> is divided by; it grows with
+    /// unmatched words on either side.</param>
+    /// <param name="ConflictWeight">The weight of unmatched words that conflict with unmatched words in the same field
+    /// on the other side, each costing <see cref="SearchParameters.MismatchedWordPenalty"/>.</param>
+    /// <param name="MismatchedPenalty">The amount subtracted from the score for <paramref name="ConflictWeight"/>.</param>
+    /// <param name="UnmatchedPenalty">The amount subtracted from the score for unmatched words with no conflicting word
+    /// on the other side. Each costs <see cref="SearchParameters.UnmatchedWordPenalty"/> divided by the number of matched
+    /// words; low-weight words cost nothing.</param>
+    /// <param name="GivenNameUnconfirmed">Whether an initial was matched to a full given name (such as J to John) and no
+    /// full given name was matched to another. Such a match is never rated better than
+    /// <see cref="MatchTier.Possible"/>.</param>
+    /// <param name="Details">The word-by-word breakdown, or <see langword="null"/> unless word details were
+    /// requested.</param>
+    public sealed record NameComparison(
+        double Score,
         double MatchedScore,
         double Denominator,
         double ConflictWeight,
+        double MismatchedPenalty,
+        double UnmatchedPenalty,
+        bool GivenNameUnconfirmed,
+        NameMatchDetails? Details);
+
+    /// <summary>The word-by-word breakdown of a <see cref="NameComparison"/>.</summary>
+    /// <param name="Matches">The word pairs that were matched, in query word order.</param>
+    /// <param name="UnmatchedQueryWords">Query words that matched nothing.</param>
+    /// <param name="UnmatchedCandidateWords">Candidate words that matched nothing.</param>
+    public sealed record NameMatchDetails(
         IReadOnlyList<WordAlignmentDetail> Matches,
         IReadOnlyList<string> UnmatchedQueryWords,
         IReadOnlyList<string> UnmatchedCandidateWords);
 
-    /// <summary>One candidate <c>Person</c> after Stage-2 scoring and tier classification.</summary>
+    /// <summary>One candidate person after Stage 2 scoring.</summary>
+    /// <param name="Candidate">The candidate as Stage 1 found it.</param>
+    /// <param name="BestName">The candidate's name that best matched the query, or <see langword="null"/> if the
+    /// search had no name.</param>
+    /// <param name="BestNameComparison">How <paramref name="BestName"/> matched the query, word by word.</param>
+    /// <param name="BirthdateScore">The birthdate score, or <see langword="null"/> if the search had no birthdate.</param>
+    /// <param name="NameScore">The best name score, or <see langword="null"/> if the search had no name.</param>
+    /// <param name="CompositeScore">The combined score (see <see cref="CandidateScorer.CombineScores"/>).</param>
+    /// <param name="Tier">The candidate's rating.</param>
     public sealed record ScoredCandidate(
         CandidatePerson Candidate,
-        ScoredNameResult? BestName,
+        CandidateName? BestName,
+        NameComparison? BestNameComparison,
         double? BirthdateScore,
         double? NameScore,
         double CompositeScore,
         MatchTier Tier) {
-        /// <summary>Winning display name (highest-scoring <c>PersonName</c> when name scoring ran, else Stage-1 primary).</summary>
-        public CandidateName DisplayName => BestName?.Name ?? Candidate.PrimaryName;
-
-        /// <summary>Compact one-line summary shown in the <c>Match Details</c> column.</summary>
-        public string MatchSummary {
-            get {
-                var parts = new List<string>(6);
-                if (Candidate.BirthdateMatch is { } dobMatch) {
-                    parts.Add(dobMatch.DisplayLabel);
-                } else if (BirthdateScore.HasValue) {
-                    parts.Add("DOB mismatch");
-                }
-                if (BestName != null) {
-                    foreach (WordAlignmentDetail m in BestName.Matches) {
-                        parts.Add(m.CompactText);
-                    }
-                    if (BestName.UnmatchedQueryWords.Count > 0) {
-                        parts.Add($"-{string.Join(", -", BestName.UnmatchedQueryWords)}");
-                    }
-                    if (BestName.UnmatchedCandidateWords.Count > 0) {
-                        parts.Add($"+{string.Join(", +", BestName.UnmatchedCandidateWords)}");
-                    }
-                }
-                return string.Join(" · ", parts);
-            }
-        }
-
-        /// <summary>Multi-line breakdown shown in the row tooltip.</summary>
-        public string MatchTooltip {
-            get {
-                var lines = new List<string>(8) {
-                    $"Composite: {CompositeScore.ToString("0.000", CultureInfo.InvariantCulture)} ({Tier})"
-                };
-                if (BirthdateScore.HasValue) {
-                    string dobDetail = Candidate.BirthdateMatch?.DisplayLabel ?? "No match";
-                    lines.Add($"Birthdate: {BirthdateScore.Value.ToString("0.000", CultureInfo.InvariantCulture)} ({dobDetail})");
-                }
-                if (BestName != null) {
-                    lines.Add($"Name: {BestName.NameScore.ToString("0.000", CultureInfo.InvariantCulture)} (matched {BestName.MatchedScore.ToString("0.00", CultureInfo.InvariantCulture)} / denom {BestName.Denominator.ToString("0.00", CultureInfo.InvariantCulture)}, conflict wt {BestName.ConflictWeight.ToString("0.00", CultureInfo.InvariantCulture)})");
-                    foreach (WordAlignmentDetail m in BestName.Matches) {
-                        lines.Add($"  • {m.CompactText} [wt {m.EffectiveWeight.ToString("0.00", CultureInfo.InvariantCulture)}]");
-                    }
-                    if (BestName.UnmatchedQueryWords.Count > 0) {
-                        lines.Add($"  • Unmatched query: {string.Join(", ", BestName.UnmatchedQueryWords)}");
-                    }
-                    if (BestName.UnmatchedCandidateWords.Count > 0) {
-                        lines.Add($"  • Extra candidate: {string.Join(", ", BestName.UnmatchedCandidateWords)}");
-                    }
-                }
-                if (!string.IsNullOrEmpty(Candidate.BlockedBySummary)) {
-                    lines.Add($"Blocked by: {Candidate.BlockedBySummary}");
-                }
-                return string.Join(Environment.NewLine, lines);
-            }
-        }
+        /// <summary>The name to show for the candidate: the best-matching name, or Stage 1's primary name when the
+        /// search had no name.</summary>
+        public CandidateName DisplayName => BestName ?? Candidate.PrimaryName;
     }
 
-    /// <summary>Complete output of Stage-1 blocking plus Stage-2 scoring, sorted by composite score descending.</summary>
+    /// <summary>The result of a search: the Stage 1 result and the scored candidates, best first.</summary>
+    /// <param name="Blocking">The Stage 1 result the candidates were scored from.</param>
+    /// <param name="Candidates">The scored candidates, best first. Non-matches are included only when asked for.</param>
+    /// <param name="ScoringElapsed">The time Stage 2 took.</param>
+    /// <param name="SolidCount">The number of Solid candidates.</param>
+    /// <param name="PossibleCount">The number of Possible candidates.</param>
+    /// <param name="NoMatchCount">The number of candidates that scored too low, counted even when they are not in
+    /// <paramref name="Candidates"/>.</param>
     public sealed record ScoredSearchResult(
         BlockingResult Blocking,
         IReadOnlyList<ScoredCandidate> Candidates,
@@ -306,24 +234,6 @@ namespace SoftWx.Match.PersonSearch {
         int NoMatchCount) {
         /// <summary>Combined Stage-1 blocking + Stage-2 scoring wall time.</summary>
         public TimeSpan TotalElapsed => Blocking.Elapsed + ScoringElapsed;
-    }
-
-    /// <summary>A randomly selected database person with intentional mangling applied for ad-hoc testing.</summary>
-    public sealed record RandomSearchSample(
-        int SourcePersonId,
-        string OriginalGivenNames,
-        string OriginalFamilyNames,
-        DateOnly? OriginalBirthdate,
-        SearchQuery MangledQuery,
-        IReadOnlyList<string> AppliedManglings) {
-        /// <summary>Concise one-line description of the source person and manglings applied.</summary>
-        public string Description {
-            get {
-                string dob = OriginalBirthdate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "no DOB";
-                string mangles = AppliedManglings.Count > 0 ? string.Join(", ", AppliedManglings) : "none";
-                return $"Random from #{SourcePersonId} ('{OriginalGivenNames} | {OriginalFamilyNames}', {dob}) — {mangles}";
-            }
-        }
     }
 }
 /*

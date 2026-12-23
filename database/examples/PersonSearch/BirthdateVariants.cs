@@ -23,31 +23,24 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Month is off by 1 within the same year (no boundary crossing).</summary>
         MonthOffByOne = 5,
         /// <summary>Year is off by 1 with the same month and day.</summary>
-        YearOffByOne = 6
+        YearOffByOne = 6,
+        /// <summary>Year is off by 10 in the same century, with the same month and day (a typo in the decade digit,
+        /// e.g., 1975 vs. 1985).</summary>
+        YearOffByTen = 7,
+        /// <summary>The search birthdate is in the future, and the candidate's is 100 years earlier (e.g., 2030 entered for 1930).</summary>
+        CenturyOff = 8
     }
 
     /// <summary>One valid birthdate variant generated from a search birthdate.</summary>
     /// <param name="Date">The variant calendar date.</param>
     /// <param name="Kind">Which rule produced this variant.</param>
     /// <param name="Score">Configured score (0..1) for this variant.</param>
-    public sealed record BirthdateVariant(DateOnly Date, BirthdateMatchKind Kind, double Score) {
-        /// <summary>Concise human-readable label for display in the UI.</summary>
-        public string DisplayLabel => Kind switch {
-            BirthdateMatchKind.Exact => "Exact DOB",
-            BirthdateMatchKind.TransposedDayMonth => "DOB Day/Month swap",
-            BirthdateMatchKind.TransposedDayDigits => "DOB Day digits swap",
-            BirthdateMatchKind.TransposedYearDigits => "DOB Year digits swap",
-            BirthdateMatchKind.DayOffByOne => "DOB Day ±1",
-            BirthdateMatchKind.MonthOffByOne => "DOB Month ±1",
-            BirthdateMatchKind.YearOffByOne => "DOB Year ±1",
-            _ => Kind.ToString()
-        };
-    }
+    public sealed record BirthdateVariant(DateOnly Date, BirthdateMatchKind Kind, double Score);
 
     /// <summary>Generates valid exact and fuzzy birthdate variants without crossing month or year boundaries on
     /// off-by-1 edits, and parses user birthdate inputs in ISO (<c>YYYY-MM-DD</c>) or US (<c>M/d/yyyy</c>) format.</summary>
     public static class BirthdateVariants {
-        private static readonly string[] AcceptedDateFormats = ["yyyy-MM-dd", "M/d/yyyy", "MM/dd/yyyy"];
+        private static readonly string[] AcceptedDateFormats = [SearchConstants.IsoDateFormat, "M/d/yyyy"];
 
         /// <summary>Parses a birthdate entered in <c>YYYY-MM-DD</c> or <c>M/d/yyyy</c> format.</summary>
         /// <param name="text">The raw user input.</param>
@@ -70,8 +63,10 @@ namespace SoftWx.Match.PersonSearch {
         /// keeping the highest-scoring (and highest-priority enum order on ties) rule when two rules yield the same date.</summary>
         /// <param name="birthdate">The search birthdate.</param>
         /// <param name="parameters">The active search parameters.</param>
+        /// <param name="today">The date that decides whether <paramref name="birthdate"/> is in the future
+        /// (for <see cref="BirthdateMatchKind.CenturyOff"/>); defaults to the current date.</param>
         /// <returns>The deduplicated list of variants (always starting with <see cref="BirthdateMatchKind.Exact"/>).</returns>
-        public static IReadOnlyList<BirthdateVariant> GetVariants(DateOnly birthdate, SearchParameters parameters) {
+        public static IReadOnlyList<BirthdateVariant> GetVariants(DateOnly birthdate, SearchParameters parameters, DateOnly? today = null) {
             ArgumentNullException.ThrowIfNull(parameters);
             var byDate = new Dictionary<DateOnly, BirthdateVariant>(12);
 
@@ -88,16 +83,14 @@ namespace SoftWx.Match.PersonSearch {
             int month = birthdate.Month;
             int day = birthdate.Day;
 
-            // 1. Exact
             Offer(birthdate, BirthdateMatchKind.Exact, 1.0);
 
-            // 2. Transposed day/month (if valid and distinct)
             if (parameters.BirthdateTransposedDayMonthScore > 0.0
                 && month != day && day <= 12 && month <= DateTime.DaysInMonth(year, day)) {
                 Offer(new DateOnly(year, day, month), BirthdateMatchKind.TransposedDayMonth, parameters.BirthdateTransposedDayMonthScore);
             }
 
-            // 3. Transposed day digits — strictly two non-zero digits (no zero-padded swaps like 01 <-> 10 or 20 <-> 02)
+            // Strictly two non-zero digits (no zero-padded swaps like 01 <-> 10 or 20 <-> 02).
             if (parameters.BirthdateTransposedDayDigitsScore > 0.0 && day >= 10 && day % 10 != 0) {
                 int swappedDay = (day % 10) * 10 + (day / 10);
                 if (swappedDay != day && swappedDay <= DateTime.DaysInMonth(year, month)) {
@@ -105,7 +98,7 @@ namespace SoftWx.Match.PersonSearch {
                 }
             }
 
-            // 4. Transposed last two digits of year (4-digit year keeps century intact; e.g., 1978 <-> 1987, 2001 <-> 2010)
+            // Swaps last two year digits, keeping century intact (e.g. 1978 ↔ 1987).
             if (parameters.BirthdateTransposedYearDigitsScore > 0.0) {
                 int century = (year / 100) * 100;
                 int yy = year % 100;
@@ -115,7 +108,7 @@ namespace SoftWx.Match.PersonSearch {
                 }
             }
 
-            // 5. Off by 1 (no boundary crossing: models adjacent-key typing mistakes on the top row)
+            // Off by 1 (no boundary crossing: models adjacent-key typing mistakes on the top row)
             if (parameters.BirthdateOffByOneScore > 0.0) {
                 double offScore = parameters.BirthdateOffByOneScore;
                 int daysInMonth = DateTime.DaysInMonth(year, month);
@@ -137,6 +130,25 @@ namespace SoftWx.Match.PersonSearch {
                 if (year < 9999 && day <= DateTime.DaysInMonth(year + 1, month)) {
                     Offer(new DateOnly(year + 1, month, day), BirthdateMatchKind.YearOffByOne, offScore);
                 }
+            }
+
+            // Off by 10: a typo in the decade digit of the year. The century must stay the same, because 1995 and 2005
+            // differ in three digits.
+            if (parameters.BirthdateYearOffByTenScore > 0.0) {
+                double tenScore = parameters.BirthdateYearOffByTenScore;
+                if (year % 100 >= 10 && day <= DateTime.DaysInMonth(year - 10, month)) {
+                    Offer(new DateOnly(year - 10, month, day), BirthdateMatchKind.YearOffByTen, tenScore);
+                }
+                if (year % 100 < 90 && day <= DateTime.DaysInMonth(year + 10, month)) {
+                    Offer(new DateOnly(year + 10, month, day), BirthdateMatchKind.YearOffByTen, tenScore);
+                }
+            }
+
+            // A birthdate in the future is certainly wrong; the likeliest reading is the wrong century (2030 for 1930).
+            if (parameters.BirthdateCenturyScore > 0.0
+                && birthdate > (today ?? DateOnly.FromDateTime(DateTime.Today))
+                && year > 100 && day <= DateTime.DaysInMonth(year - 100, month)) {
+                Offer(new DateOnly(year - 100, month, day), BirthdateMatchKind.CenturyOff, parameters.BirthdateCenturyScore);
             }
 
             var result = new List<BirthdateVariant>(byDate.Values);

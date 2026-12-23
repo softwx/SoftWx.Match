@@ -10,6 +10,7 @@
 SELECT pnnw.PersonNameId,
        pnnw.NameType,
        pnnw.Position,
+       pnnw.NameWordId,
        nw.Word,
        nw.Simplified,
        nw.PhoneticCode,

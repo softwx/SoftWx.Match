@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using SoftWx.Match.NameDatabase;
 using SoftWx.Match.PersonSearch;
 
 namespace SoftWx.Match.PersonBuilder {
@@ -24,10 +25,16 @@ namespace SoftWx.Match.PersonBuilder {
         /// <summary>Maximum number of people that <c>PersonBuilder</c> will generate in one run.</summary>
         public const int MaxPeople = 500_000;
 
+        internal const int MaxNameFieldLength = 256;
+
+        // Matches PersonNameToNameWord.Position (1..255) in sqlite/schema.sql.
+        private const int MaxWordsPerField = 255;
+        private const double DualSurnameHyphenChance = 0.45;
+
         /// <summary>Latest birthdate generated (date range extends backwards from here).</summary>
         public static readonly DateOnly EndDate = new(2005, 12, 31);
 
-        // Lean curated map of common Spanish & French accents (including ñ and ç) applied sparingly to NC words.
+        // Common Spanish & French accents (including ñ and ç) applied sparingly to NC words.
         internal static readonly Dictionary<string, string> AccentedForms = new(StringComparer.Ordinal) {
             ["jose"] = "José", ["maria"] = "María", ["angel"] = "Ángel", ["angeles"] = "Ángeles",
             ["ramon"] = "Ramón", ["jesus"] = "Jesús", ["raul"] = "Raúl", ["sofia"] = "Sofía",
@@ -45,14 +52,14 @@ namespace SoftWx.Match.PersonBuilder {
             ["genevieve"] = "Geneviève", ["lefevre"] = "Lefèvre", ["benoit"] = "Benoît"
         };
 
-        // Authentic Irish/Italian apostrophe forms that round-trip cleanly through NormalizeString.
+        // Irish/Italian apostrophe forms that round-trip cleanly through NormalizeString.
         internal static readonly Dictionary<string, string> ApostropheForms = new(StringComparer.Ordinal) {
             ["obrien"] = "O'Brien", ["oconnor"] = "O'Connor", ["oneil"] = "O'Neil", ["oneill"] = "O'Neill",
             ["osullivan"] = "O'Sullivan", ["odonnell"] = "O'Donnell", ["omalley"] = "O'Malley",
             ["oreilly"] = "O'Reilly", ["dangelo"] = "D'Angelo", ["damico"] = "D'Amico", ["dantonio"] = "D'Antonio"
         };
 
-        // Verified Saint-name roots where "St. X" / "St X" / "StX" all round-trip to "stx" via StandardizeName.
+        // Saint-name roots where "St. X" / "St X" / "StX" all round-trip to "stx" via StandardizeName.
         internal static readonly Dictionary<string, string> SaintNames = new(StringComparer.Ordinal) {
             ["stjohn"] = "John", ["stclair"] = "Clair", ["stjames"] = "James", ["stlouis"] = "Louis",
             ["stmarie"] = "Marie", ["stpierre"] = "Pierre", ["stcyr"] = "Cyr", ["stgeorge"] = "George",
@@ -65,7 +72,7 @@ namespace SoftWx.Match.PersonBuilder {
             ("vander", "van der"), ("vanden", "van den"), ("vande", "van de"), ("vonder", "von der")
         ];
 
-        // Authentic Arabic theophoric pre-standardization forms that all round-trip to "abdul <root>".
+        // Arabic theophoric pre-standardization forms that all round-trip to "abdul <root>".
         internal static readonly string[] AbdulRoots = [
             "Rahman", "Aziz", "Karim", "Malik", "Hamid", "Latif", "Majid", "Qadir", "Salam", "Wahab", "Hakim", "Rashid"
         ];
@@ -74,10 +81,10 @@ namespace SoftWx.Match.PersonBuilder {
         private static readonly string[] MiddleInitials = [
             "A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N", "P", "R", "S", "T", "W"
         ];
+        private static readonly SearchParameters DefaultVariantParameters = SearchParameters.CreateDefault();
 
         private readonly NameDataSources sources;
 
-        /// <summary>Initializes a new <see cref="NameGenerator"/> using the loaded <paramref name="sources"/>.</summary>
         public NameGenerator(NameDataSources sources) {
             this.sources = sources;
         }
@@ -89,11 +96,8 @@ namespace SoftWx.Match.PersonBuilder {
             return count < 20 ? count : Math.Max(20, (int)Math.Ceiling(count / 100.0));
         }
 
-        private static readonly SearchParameters DefaultVariantParameters = SearchParameters.CreateDefault();
-
-        /// <summary>Generates a realistic fuzzy birthdate variant using <see cref="BirthdateVariants"/> (transposed
-        /// day/month, day digits, year last-two digits, or non-boundary-crossing day/month/year ±1), guaranteed to be
-        /// distinct from <paramref name="original"/> and at most <see cref="EndDate"/>.</summary>
+        /// <summary>Generates a fuzzy birthdate variant via <see cref="BirthdateVariants"/> distinct from
+        /// <paramref name="original"/> and at most <see cref="EndDate"/>.</summary>
         public static DateOnly CreateFuzzyBirthdate(DateOnly original, Random random) {
             List<DateOnly> candidates = BirthdateVariants.GetVariants(original, DefaultVariantParameters)
                 .Where(v => v.Kind != BirthdateMatchKind.Exact && v.Date <= EndDate)
@@ -105,16 +109,16 @@ namespace SoftWx.Match.PersonBuilder {
             return candidates[random.Next(candidates.Count)];
         }
 
-        /// <summary>Applies lean pre-standardization formatting to an NC word that round-trips identically through
+        /// <summary>Applies pre-standardization formatting to an NC word that round-trips identically through
         /// <c>NormalizeString(CommonTypos).StandardizeName()</c>.</summary>
-        internal static string FormatNcWord(string ncWord, Random random, bool allowFormattingNoise = true) {
-            if (allowFormattingNoise && ApostropheForms.TryGetValue(ncWord, out string? apostrophe) && random.NextDouble() < 0.65) {
+        internal static string FormatNcWord(string ncWord, Random random) {
+            if (ApostropheForms.TryGetValue(ncWord, out string? apostrophe) && random.NextDouble() < 0.65) {
                 return ApplyCaseVariation(apostrophe, random);
             }
-            if (allowFormattingNoise && AccentedForms.TryGetValue(ncWord, out string? accented) && random.NextDouble() < 0.25) {
+            if (AccentedForms.TryGetValue(ncWord, out string? accented) && random.NextDouble() < 0.25) {
                 return ApplyCaseVariation(accented, random);
             }
-            if (allowFormattingNoise && SaintNames.TryGetValue(ncWord, out string? saintRoot)) {
+            if (SaintNames.TryGetValue(ncWord, out string? saintRoot)) {
                 int roll = random.Next(3);
                 string formatted = roll switch {
                     0 => "St. " + saintRoot,
@@ -124,14 +128,13 @@ namespace SoftWx.Match.PersonBuilder {
                 return ApplyCaseVariation(formatted, random);
             }
             // Split unambiguous mc* words occasionally ("McDonald" <-> "Mc Donald") only when StandardizeName rejoins them.
-            if (allowFormattingNoise && ncWord.Length >= 4 && ncWord.StartsWith("mc", StringComparison.Ordinal)) {
-                string rest = ncWord[2..];
-                string split = "Mc " + TitleCaseAscii(rest);
-                if (Standardize(split) == ncWord) {
-                    string formatted = random.NextDouble() < 0.35 ? split : "Mc" + TitleCaseAscii(rest);
-                    return ApplyCaseVariation(formatted, random);
-                }
-                return ApplyCaseVariation("Mc" + TitleCaseAscii(rest), random);
+            if (ncWord.Length >= 4 && ncWord.StartsWith("mc", StringComparison.Ordinal)) {
+                string restTitle = TitleCaseAscii(ncWord[2..]);
+                string split = "Mc " + restTitle;
+                string formatted = PersonNameDatabase.Standardize(split) == ncWord && random.NextDouble() < 0.35
+                    ? split
+                    : "Mc" + restTitle;
+                return ApplyCaseVariation(formatted, random);
             }
             return ApplyCaseVariation(TitleCaseAscii(ncWord), random);
         }
@@ -149,17 +152,16 @@ namespace SoftWx.Match.PersonBuilder {
                 $"Abdel{lowerRoot}",
                 $"Abdur{lowerRoot}"
             ];
-            // Pick only forms that truly round-trip to "abdul <lowerRoot>".
+            // Pick only forms that round-trip to "abdul <lowerRoot>".
             string expected = $"abdul {lowerRoot}";
             int start = random.Next(forms.Length);
             for (int k = 0; k < forms.Length; k++) {
                 string candidate = forms[(start + k) % forms.Length];
-                if (Standardize(candidate) == expected) return candidate;
+                if (PersonNameDatabase.Standardize(candidate) == expected) return candidate;
             }
             return $"Abdul {root}";
         }
 
-        /// <summary>Generates <paramref name="count"/> deterministic people using <paramref name="seed"/>.</summary>
         public List<GeneratedPerson> Generate(int count, int seed) {
             ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(count, MaxPeople);
@@ -168,7 +170,6 @@ namespace SoftWx.Match.PersonBuilder {
             int days = ComputeDateRangeDays(count);
             DateOnly startDate = EndDate.AddDays(-(days - 1));
 
-            // Compute exact cohort counts; any rounding remainder goes to Base so total == count.
             int variantCount = (int)(count * 0.08);
             int extraMissingCount = (int)(count * 0.07);
             int conflictCount = (int)(count * 0.06);
@@ -177,14 +178,9 @@ namespace SoftWx.Match.PersonBuilder {
             int partialTransCount = (int)(count * 0.01);
             int derivedTotal = variantCount + extraMissingCount + conflictCount + spacedFusedCount + fullTransCount + partialTransCount;
             int baseCount = count - derivedTotal;
-            if (baseCount < 1) {
-                baseCount = count;
-                variantCount = extraMissingCount = conflictCount = spacedFusedCount = fullTransCount = partialTransCount = 0;
-            }
 
             var people = new List<GeneratedPerson>(count);
 
-            // 1. Base population (~75%)
             for (int i = 0; i < baseCount; i++) {
                 DateOnly dob = startDate.AddDays(random.Next(days));
                 (string given, string family) = GenerateBaseName(random);
@@ -198,7 +194,6 @@ namespace SoftWx.Match.PersonBuilder {
                 people.Add(new GeneratedPerson(dob, names, null, null, null));
             }
 
-            // 2. Intentional derived cohorts (~25%) anchored to base people
             int[] multiWordBase = Enumerable.Range(0, baseCount)
                 .Where(idx => HasMultipleTokens(people[idx].Names[0].GivenNames) || HasMultipleTokens(people[idx].Names[0].FamilyNames))
                 .ToArray();
@@ -273,14 +268,14 @@ namespace SoftWx.Match.PersonBuilder {
             }
             if (random.NextDouble() < 0.14) {
                 string secondFamily = FormatNcWord(NameDataSources.SampleWeighted(sources.FamilyWords, random), random);
-                string sep = random.NextDouble() < 0.45 ? "-" : " ";
+                string sep = random.NextDouble() < DualSurnameHyphenChance ? "-" : " ";
                 family = $"{family}{sep}{secondFamily}";
             }
             return (given, family);
         }
 
         private (string Given, string Family) GenerateWikidataBaseName(Random random) {
-            // Bias toward Latin script (~88%) while still exercising Cyrillic, Greek, Arabic, Hebrew, Devanagari, East Asian.
+            // Bias toward Latin script while still exercising non-Latin names.
             ScriptFamily script = random.NextDouble() < 0.88 && sources.WikidataGivenByScript.ContainsKey(ScriptFamily.Latin)
                 ? ScriptFamily.Latin
                 : sources.UsableWikidataScripts[random.Next(sources.UsableWikidataScripts.Length)];
@@ -292,12 +287,12 @@ namespace SoftWx.Match.PersonBuilder {
 
             if (script == ScriptFamily.Latin && random.NextDouble() < 0.25) {
                 string middle = givenList[random.Next(givenList.Length)];
-                if (given.Length + 1 + middle.Length <= 256) given = $"{given} {middle}";
+                if (given.Length + 1 + middle.Length <= MaxNameFieldLength) given = $"{given} {middle}";
             }
             if (script == ScriptFamily.Latin && random.NextDouble() < 0.15) {
                 string second = familyList[random.Next(familyList.Length)];
-                string sep = random.NextDouble() < 0.45 ? "-" : " ";
-                if (family.Length + 1 + second.Length <= 256) family = $"{family}{sep}{second}";
+                string sep = random.NextDouble() < DualSurnameHyphenChance ? "-" : " ";
+                if (family.Length + 1 + second.Length <= MaxNameFieldLength) family = $"{family}{sep}{second}";
             }
             return (given, family);
         }
@@ -321,20 +316,17 @@ namespace SoftWx.Match.PersonBuilder {
             return (givenName, $"{particle} {familyRoot}");
         }
 
-        // Generates a second PersonName row for the same person (either surname change or nickname/cultural alias).
         private (string Given, string Family) CreateAlternateNameForPerson(string given, string family, Random random) {
             if (random.Next(2) == 0) {
-                // Married/maiden surname change (same given name, new family name)
                 string newFamily = FormatNcWord(NameDataSources.SampleWeighted(sources.FamilyWords, random), random);
                 return (given, newFamily);
             }
-            // Given-name alias via namegroups.csv if available, otherwise drop/add middle name
             return CreateVariantInField(given, isGiven: true, random) is string altGiven
                 ? (altGiven, family)
                 : CreateExtraOrMissingPair(given, family, random);
         }
 
-        // Real variant spelling or name-group partner (no synthetic typo injection).
+        // Real variant spelling or name-group partner.
         private (string Given, string Family) CreateVariantPair(string anchorGiven, string anchorFamily, Random random) {
             bool modifyGiven = random.NextDouble() < 0.65;
             if (modifyGiven && CreateVariantInField(anchorGiven, isGiven: true, random) is string altGiven) {
@@ -350,33 +342,35 @@ namespace SoftWx.Match.PersonBuilder {
         }
 
         private string? CreateVariantInField(string rawField, bool isGiven, Random random) {
-            string[] words = Standardize(rawField).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            string[] words = PersonNameDatabase.Standardize(rawField).Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (words.Length == 0) return null;
-            int idx = 0;
-            string targetWord = words[idx];
+            string targetWord = words[0];
             string simplified = targetWord.SimplifiedWord()!;
 
             string? replacement = null;
-            // 1. Prefer curated namegroups.csv partner (~50% when available) for realistic nicknames/cultural forms.
             if (sources.NameGroupPartnersBySimplified.TryGetValue(simplified, out string[]? partners) && random.NextDouble() < 0.55) {
                 replacement = partners[random.Next(partners.Length)];
             }
-            // 2. Otherwise pick a real alternate spelling from NC SimplifiedWord bucket.
-            Dictionary<string, WeightedWord[]> simpMap = isGiven ? sources.GivenBySimplified : sources.FamilyBySimplified;
-            if (replacement == null && simpMap.TryGetValue(simplified, out WeightedWord[]? simpBucket)) {
-                replacement = NameDataSources.SampleAlternative(simpBucket, targetWord, random);
+            if (replacement == null) {
+                Dictionary<string, WeightedWord[]> simpMap = isGiven ? sources.GivenBySimplified : sources.FamilyBySimplified;
+                if (simpMap.TryGetValue(simplified, out WeightedWord[]? simpBucket)) {
+                    replacement = NameDataSources.SampleAlternative(simpBucket, targetWord, random);
+                }
             }
-            // 3. Otherwise pick a real phonetic neighbor from NC Amphone bucket.
-            Dictionary<string, WeightedWord[]> ampMap = isGiven ? sources.GivenByAmphone : sources.FamilyByAmphone;
-            string amphone = Amphone.Encode(targetWord);
-            if (replacement == null && amphone.Length > 0 && ampMap.TryGetValue(amphone, out WeightedWord[]? ampBucket)) {
-                replacement = NameDataSources.SampleAlternative(ampBucket, targetWord, random);
+            if (replacement == null) {
+                string amphone = Amphone.Encode(targetWord);
+                if (amphone.Length > 0) {
+                    Dictionary<string, WeightedWord[]> ampMap = isGiven ? sources.GivenByAmphone : sources.FamilyByAmphone;
+                    if (ampMap.TryGetValue(amphone, out WeightedWord[]? ampBucket)) {
+                        replacement = NameDataSources.SampleAlternative(ampBucket, targetWord, random);
+                    }
+                }
             }
             if (replacement == null) return null;
 
             string[] rebuilt = new string[words.Length];
             for (int i = 0; i < words.Length; i++) {
-                rebuilt[i] = FormatNcWord(i == idx ? replacement : words[i], random);
+                rebuilt[i] = FormatNcWord(i == 0 ? replacement : words[i], random);
             }
             return string.Join(' ', rebuilt);
         }
@@ -400,15 +394,14 @@ namespace SoftWx.Match.PersonBuilder {
                 string expanded = givenTokens.Length > 1 && IsSuffix(givenTokens[^1])
                     ? $"{string.Join(' ', givenTokens[..^1])} {extra} {givenTokens[^1]}"
                     : $"{anchorGiven} {extra}";
-                if (expanded.Length <= 256) return (expanded, anchorFamily);
+                if (expanded.Length <= MaxNameFieldLength) return (expanded, anchorFamily);
             }
             string extraSurname = FormatNcWord(NameDataSources.SampleWeighted(sources.FamilyWords, random), random);
             string sep = random.Next(2) == 0 ? "-" : " ";
             string expandedFamily = $"{anchorFamily}{sep}{extraSurname}";
-            return expandedFamily.Length <= 256 ? (anchorGiven, expandedFamily) : (anchorGiven, anchorFamily);
+            return expandedFamily.Length <= MaxNameFieldLength ? (anchorGiven, expandedFamily) : (anchorGiven, anchorFamily);
         }
 
-        // Keeps core name + birthdate, but introduces a conflicting suffix, middle name, or second surname.
         private (string Given, string Family) CreateConflictingPair(string anchorGiven, string anchorFamily, Random random) {
             string[] givenTokens = anchorGiven.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (givenTokens.Length >= 2) {
@@ -429,7 +422,6 @@ namespace SoftWx.Match.PersonBuilder {
             return ($"{anchorGiven} {middle}", anchorFamily);
         }
 
-        // Produces spaced vs. fused particle/compound variations ("Van Dyke" <-> "VanDyke", "Mary Ann" <-> "MaryAnn").
         private static (string Given, string Family) CreateSpacedFusedPair(string anchorGiven, string anchorFamily, Random random) {
             if (anchorFamily.Contains('-')) {
                 return (anchorGiven, random.Next(2) == 0 ? anchorFamily.Replace('-', ' ') : anchorFamily.Replace("-", ""));
@@ -438,13 +430,13 @@ namespace SoftWx.Match.PersonBuilder {
             if (familyTokens.Length >= 2) {
                 string fusedFamily = familyTokens[0] + familyTokens[1].ToLowerInvariant()
                     + (familyTokens.Length > 2 ? " " + string.Join(' ', familyTokens[2..]) : "");
-                if (fusedFamily.Length <= 256) return (anchorGiven, fusedFamily);
+                if (fusedFamily.Length <= MaxNameFieldLength) return (anchorGiven, fusedFamily);
             }
             string[] givenTokens = anchorGiven.Split([' ', '-'], StringSplitOptions.RemoveEmptyEntries);
             if (givenTokens.Length >= 2 && !givenTokens[1].EndsWith('.') && givenTokens[1].Length >= 2 && !IsSuffix(givenTokens[1])) {
                 string fusedGiven = givenTokens[0] + givenTokens[1].ToLowerInvariant()
                     + (givenTokens.Length > 2 ? " " + string.Join(' ', givenTokens[2..]) : "");
-                if (fusedGiven.Length <= 256) return (fusedGiven, anchorFamily);
+                if (fusedGiven.Length <= MaxNameFieldLength) return (fusedGiven, anchorFamily);
             }
             return (anchorGiven, anchorFamily);
         }
@@ -460,27 +452,24 @@ namespace SoftWx.Match.PersonBuilder {
             _ => null
         };
 
-        // Full given/family transposition (e.g. Given="Williams", Family="Mary").
         private static (string Given, string Family) CreateFullTranspositionPair(string anchorGiven, string anchorFamily, Random _) =>
             (anchorFamily, anchorGiven);
 
-        // Partial transposition: moves one word of a dual/multi-word family name into GivenNames (e.g. Given="Juan Gomez", Family="Portillo").
         private (string Given, string Family) CreatePartialTranspositionPair(string anchorGiven, string anchorFamily, Random random) {
             string[] familyTokens = anchorFamily.Split([' ', '-'], StringSplitOptions.RemoveEmptyEntries);
             if (familyTokens.Length >= 2) {
                 string moved = familyTokens[0];
                 string remaining = string.Join(' ', familyTokens[1..]);
                 string newGiven = $"{anchorGiven} {moved}";
-                if (newGiven.Length <= 256) return (newGiven, remaining);
+                if (newGiven.Length <= MaxNameFieldLength) return (newGiven, remaining);
             }
-            // If anchor had a single surname, synthesize a dual-surname partial transposition.
             string firstSurname = FormatNcWord(NameDataSources.SampleWeighted(sources.FamilyWords, random), random);
             string shiftedGiven = $"{anchorGiven} {firstSurname}";
-            return shiftedGiven.Length <= 256 ? (shiftedGiven, anchorFamily) : (anchorFamily, anchorGiven);
+            return shiftedGiven.Length <= MaxNameFieldLength ? (shiftedGiven, anchorFamily) : (anchorFamily, anchorGiven);
         }
 
         private static string PickDifferentNcWord(WeightedWord[] pool, string avoidRaw, Random random) {
-            string avoidStd = Standardize(avoidRaw);
+            string avoidStd = PersonNameDatabase.Standardize(avoidRaw);
             for (int i = 0; i < 10; i++) {
                 string candidate = NameDataSources.SampleWeighted(pool, random);
                 if (!string.Equals(candidate, avoidStd, StringComparison.Ordinal)) return candidate;
@@ -489,16 +478,13 @@ namespace SoftWx.Match.PersonBuilder {
         }
 
         private static bool IsValidNamePair(string given, string family) {
-            if (given.Length == 0 || given.Length > 256 || family.Length == 0 || family.Length > 256) return false;
-            string stdGiven = Standardize(given), stdFamily = Standardize(family);
+            if (given.Length == 0 || given.Length > MaxNameFieldLength || family.Length == 0 || family.Length > MaxNameFieldLength) return false;
+            string stdGiven = PersonNameDatabase.Standardize(given), stdFamily = PersonNameDatabase.Standardize(family);
             if (stdGiven.Length == 0 || stdFamily.Length == 0) return false;
             int givenWords = stdGiven.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
             int familyWords = stdFamily.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
-            return givenWords is >= 1 and <= 255 && familyWords is >= 1 and <= 255;
+            return givenWords is >= 1 and <= MaxWordsPerField && familyWords is >= 1 and <= MaxWordsPerField;
         }
-
-        private static string Standardize(string text) =>
-            text.NormalizeString(DigitHandling.CommonTypos).StandardizeName();
 
         private static string TitleCaseAscii(string word) =>
             word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word[1..];

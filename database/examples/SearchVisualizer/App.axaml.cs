@@ -6,21 +6,16 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using Avalonia.Styling;
 
 namespace SoftWx.Match.SearchVisualizer {
-    /// <summary>Avalonia application that creates <see cref="MainWindow"/> and manages theme switching.</summary>
     public partial class App : Application {
-        /// <inheritdoc/>
         public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
-        /// <inheritdoc/>
         public override void OnFrameworkInitializationCompleted() {
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) {
                 var window = new MainWindow();
                 var viewModel = new MainViewModel(Program.StartupDatabaseArg);
                 window.DataContext = viewModel;
-                RequestedThemeVariant = ThemeVariant.Default;
                 window.Opened += async (_, _) => await viewModel.LoadDatabaseAsync();
                 desktop.MainWindow = window;
             }

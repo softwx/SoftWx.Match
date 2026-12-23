@@ -32,7 +32,7 @@ part of the NuGet package.
 | Path | Description |
 |---|---|
 | `sqlite/schema.sql`, `sqlserver/schema.sql` | Identical schemas (tables, constraints, indexes, view, `DatabaseInfo` seed) for SQLite and SQL Server. |
-| `lowweightwords.sql` | Shared starter list of low-weight particles and suffixes (valid on both engines). |
+| `lowweightwords.sql` | Shared starter list of low-weight particles, suffixes, and single-letter initials (valid on both engines). |
 | `sqlite/example.sql`, `sqlserver/example.sql` | Two sample people with all derived values written out. |
 | `sqlite/example.db` | Pre-built SQLite database generated from `sqlite/schema.sql`, `lowweightwords.sql`, and `sqlite/example.sql`. |
 | `NameDatabase/` | `PersonNameDatabase` C# class (`.NET 10`, zero database-driver NuGet dependencies). |
@@ -298,7 +298,7 @@ set `NeedsUpdate = 1`.
 ### Weights, frequencies, and rule upgrades
 
 - **Pre-load low-weight words first:** Every word defaults to weight `1.0`. Words that carry little identifying power
-  (particles like `de`/`delos`/`abdul`, suffixes like `jr`) should be loaded from `lowweightwords.sql` (expanded for
+  (particles like `de`/`delos`/`vander`/`abdul`, suffixes like `jr`/`sr`/`ii`/`iii`, and single-letter initials) should be loaded from `lowweightwords.sql` (expanded for
   your own data) *before* ingesting names — far cheaper than recalculating `TotalWeight` across millions of existing
   names later. To adjust a word's weight afterward, call `SetWordWeight(word, weight)` (or run the SQL below if editing
   directly in SQL):
@@ -397,7 +397,9 @@ stage-2 scoring.
 
 > **Skip low-weight search words in stage 1:** Don't run this lookup for particles or suffixes such as `de`, `al`,
 > `van`, or `jr` — they match a huge share of the database for very little signal. Retrieve candidates using the
-> higher-weight words of the query, and let stage-2 scoring evaluate the full standardized name.
+> higher-weight words of the query, and let stage-2 scoring evaluate the full standardized name. The exception is a
+> query with too few other words: `examples/PersonSearch` searches `Al Bin` by requiring both low-weight words, and
+> narrows a one-word search that returns too many people by also requiring its low-weight word.
 
 ### Spaced vs. fused names (optional)
 
@@ -474,14 +476,16 @@ dotnet publish examples/PersonBuilder -p:PublishProfile=linux-x64
   words, conflicting middle names/surnames/suffixes, spaced vs. fused forms, and a small slice of full/partial field
   transpositions — with 75% exact and 25% fuzzy birthdates. Derived pairs are recorded in a compact
   `PersonBuilderTruth` table (only in generated databases) to evaluate blocking and scoring.
+- **Fast bulk loading:** Writes each 10,000-person chunk in one transaction using reused prepared SQLite commands and an
+  in-memory `NameWord` cache (mirroring `PersonNameDatabase.BuildNames`'s 1,000-name ordinal word batches so table IDs
+  and weights match `UpdatePendingNames` bit-for-bit while running ~3× faster), followed by `UpdateFrequencies()`.
 
 ## Interactive Search, Blocking & Scoring (`examples/PersonSearch` & `examples/SearchVisualizer`)
 
 `examples/PersonSearch` implements the full two-stage search pipeline over SQLite: Stage-1 candidate blocking using
-**pure, UDF-free SQL** (no custom SQLite functions and no temp tables, keeping the SQL easy to port to SQL Server
-without CLR) plus Stage-2 in-memory C# scoring (`WordSimilarityScorer` and `CandidateScorer`). `examples/SearchVisualizer`
+**pure, UDF-free SQL** (no custom SQLite functions and no temp tables) plus Stage-2 in-memory C# scoring (`WordSimilarityScorer` and `CandidateScorer`). `examples/SearchVisualizer`
 is a cross-platform Avalonia desktop app (Windows & Linux) that displays scored, ranked candidates separated by
-**Solid Matches**, **Possible Matches**, and **Non-Matches** dividers, and lets you tune every blocking and scoring lever:
+**Solid**, **Possible**, and **No Match** dividers, and lets you tune every blocking and scoring lever:
 
 ```bash
 dotnet publish examples/PersonBuilder -p:PublishProfile=win-x64
@@ -492,40 +496,58 @@ dotnet publish examples/SearchVisualizer -p:PublishProfile=win-x64
 - **Database lookup & zero file locks:** Opens `--db <path>`, then `SOFTWX_EXAMPLE_DB`, then `people.db` next to the
   executable (plus **File > Open Database...** / **Browse...**). Uses non-pooled read-only connections per search so
   you can rebuild `people.db` with `PersonBuilder` while `SearchVisualizer` stays open.
+- **Using another kind of database:** The matching code doesn't depend on SQLite. Everything that does is in a `Sqlite`
+  folder in each project, behind one interface: `ISearchDatabase` (`PersonSearch`), `IVisualizerDatabase`
+  (`SearchVisualizer`), and `IBuilderDatabase` (`PersonBuilder`). To search another database, write a class like
+  `SqliteSearchDatabase` that implements the six methods of `ISearchDatabase`; the blocking and scoring code stays as it
+  is. Only SQLite is provided. The scripts can't be used unchanged elsewhere, and the two name-blocking scripts
+  (`block_by_name.sql` and `block_by_name_single.sql`) are written around how SQLite plans queries, so allow time to
+  rewrite and time them for another database.
 - **Database views & static SQL scripts (no temp tables, no SQL UDFs):** Reusable relational logic lives in SQLite
-  views (`examples/PersonSearch/Sql/views.sql`: `ReviewedSimplifiedNameGroupLink` and `PersonNameWordDetail`, applied
+  views (`examples/PersonSearch/Sqlite/views.sql`: `ReviewedSimplifiedNameGroupLink` and `PersonNameWordDetail`, applied
   by `PersonBuilder` into `people.db`), and blocking/scoring batch queries live in static `.sql` scripts under
-  `examples/PersonSearch/Sql/` (using SQLite's `json_each` + CTEs so there is no dynamic SQL string building and no
+  `examples/PersonSearch/Sqlite/` (using SQLite's `json_each` + CTEs so there is no dynamic SQL string building and no
   `CREATE TEMP TABLE`).
 - **Stage 1 — Blocking modes:**
   - **Birthdate provided:** blocks by birthdate across exact + valid fuzzy variants (transposed day/month,
-    non-zero-padded day digits, transposed year last-2 digits, and non-boundary-crossing day/month/year ±1) **plus**
-    requiring ≥ 1 name-word match via `Exact | Simplified | Reviewed Group | Amphone` whenever a name is also entered
-    (skipped when searching by birthdate with blank name fields).
+    non-zero-padded day digits, transposed year last-2 digits, and non-boundary-crossing day/month/year ±1).
+    When a name is also entered, people born on a fuzzy variant date must share ≥ 1 name word with it via
+    `Exact | Simplified | Reviewed Group | Amphone` (seeking `PersonNameToNameWord` by primary key per DOB-matching
+    person rather than scanning all expanded word IDs). This drops most people cheaply before they are scored.
+    Everyone born on the exact date is scored: with an exact birthdate, the name needs a score of only 0.50 to be a
+    possible match at the default settings, which a name misspelled in every word can still reach without sharing one.
   - **Name-only search (no birthdate):** runs 2-pass pure-SQL name blocking — Pass 1 looks up Exact, Simplified,
     reviewed `SimplifiedNameGroup` links (filterable by `Spelling`, `Nickname`, `Abbreviation`, `Cultural`), optional
     `Amphone` codes (filtered in C# with `DamerauOSA` before joining `PersonNameToNameWord`), and optional spaced/fused
-    variants; Pass 2 aggregates matching slots (`>= 2` substantive slots, or single-rare-word rescue evaluated on the
-    query slot's total frequency).
+    variants; Pass 2 pre-filters qualifying `PersonNameId`s before multi-slot aggregation (`block_by_name.sql`, `>= 2`
+    substantive slots or single-rare-word rescue) and uses a streamlined single-slot query (`block_by_name_single.sql`)
+    when only one substantive word is searched. Low-weight words (particles, suffixes) fill missing slots: a search of
+    only low-weight words uses two of them as the slots, and a one-word search that hits `MaxNameCandidates` reruns
+    with its heaviest low-weight word as a required second slot. Name-only blocking still misses some near spellings;
+    see [Extending Name-Only Blocking](#extending-name-only-blocking).
 - **Stage 2 — Candidate scoring & ranking (`CandidateScorer`, `WordSimilarityScorer`):**
-  - Batch-fetches candidate words (`fetch_candidate_words.sql`) and reviewed group links (`fetch_group_links.sql`) in
-    zero-N+1 queries, then scores every word pair across `Exact`, `Initial` (first-letter match only), and all nine
-    `SoftWx.Match` methods (`SimplifiedName`, `NameGroup`, `Bigram`, `SortedBigram`, `Editex`, `Damerau`, `JaroWinkler`,
-    `Amphone`, lazy `DoubleMetaphone`), applying the same method and short-key penalties as `WordMatchVisualizer` plus
-    `MinWordMatchSimilarity` to discard weak incidental letter noise.
-  - Performs optimal 1-to-1 word alignment across each candidate's `PersonName` rows (with optional spaced/fused
-    collapsing penalized by `SpacedFusedPenalty`, `MismatchedNameTypePenalty`, flat `MismatchedPositionPenalty` —
-    also applied on full Given↔Family transposes — once-only `MismatchedFirstNamePenalty` when Given Name position 1
-    moves, `InitialWeight` for single-character initials matching `lowweightwords.sql`'s `0.5` default for `'a'`–`'z'`,
-    a parameter-free denominator `min + (max(1, max) - max(1, min)) / (max(1, min) * max(1, max))`, and per-field
-    `MismatchedWordPenalty` for conflicting words).
-  - Combines birthdate and name scores via `BirthdateWeight` / `NameWeight` (`1 - BirthdateWeight`), sorts descending,
-    and groups rows under **Solid Matches**, **Possible Matches**, and **Non-Matches** dividers (hover any candidate
-    row for the full word-by-word score breakdown).
-- **Random Search & Parameters dialog:** **Random Search** picks a random person from the database, applies realistic
-  weighted manglings (missing/added word, DB-backed spelling/nickname variant or typo, birthdate variant, partial or
-  rare full transposition — guaranteed never to return an exact match), highlights the source person, and reports its
-  rank, tier, and score. **Options > Parameters...** opens a 3-tab dialog to edit or reset every threshold, weight,
+  - Batch-fetches candidate words (`fetch_candidate_words.sql`, deduplicating decoded `NameWord` strings by `NameWordId`)
+    and reviewed group links (`fetch_group_links.sql`) in zero-N+1 queries, then scores every word pair across `Exact`,
+    `Initial` (first-letter match only), and eight `SoftWx.Match` methods (`SimplifiedName`, `NameGroup`, `Bigram`,
+    `SortedBigram`, `Editex`, `Damerau`, `JaroWinkler`, `Amphone`), applying the same method and
+    short-key penalties as `WordMatchVisualizer` plus `MinWordMatchSimilarity` to discard weak incidental letter
+    noise. `DoubleMetaphone` is left out because it matches too many unrelated names, such as Ann and John.
+  - Performs optimal 1-to-1 word alignment across each candidate's `PersonName` rows using reusable per-search scratch
+    buffers and a 1-row fast path (with optional spaced/fused collapsing penalized by `SpacedFusedPenalty`,
+    `MismatchedNameTypePenalty`, flat `MismatchedPositionPenalty` — also applied on full Given↔Family transposes —
+    once-only `MismatchedFirstNamePenalty` when Given Name position 1 moves, `InitialWeight` for single-character
+    initials matching `lowweightwords.sql`'s `0.5` default for `'a'`–`'z'`, a parameter-free denominator
+    `min + (max(1, max) - max(1, min)) / (max(1, min) * max(1, max))` of the two names' total word weights, per-field
+    `MismatchedWordPenalty` for conflicting words, and `UnmatchedWordPenalty` divided by the number of matched words
+    for each word that is only missing from the other name).
+  - Never rates a match Solid when an initial stands in for a full given name (`J` for `John`) unless another full given
+    name matches: `J Smith` / `John Smith` is Possible at best, but `Mary J Smith` / `Mary Jane Smith` can be Solid.
+  - Combines birthdate and name scores via `BirthdateWeight` / `NameWeight` (`1 - BirthdateWeight`), sorts by rating and
+    then score, and groups rows under **Solid**, **Possible**, and **No Match** dividers (hover any candidate row for the full word-by-word score breakdown).
+- **Random Search & Parameters dialog:** **Random Search** picks a random person with a birthdate from the database,
+  applies realistic weighted manglings (missing/added word, DB-backed spelling/nickname variant or typo, birthdate
+  variant, partial or rare full transposition — always keeping a birthdate and never an exact match), highlights the
+  source person, and reports its rank, tier, and score. **Options > Parameters...** opens a 3-tab dialog to edit or reset every threshold, weight,
   birthdate variant score, blocking control, alignment/structure lever, and word-similarity penalty.
 
 ## Tests
@@ -538,3 +560,39 @@ otherwise they are skipped.
 ```bash
 dotnet test NameDatabase.Test
 ```
+
+## Extending Name-Only Blocking
+
+`examples/PersonSearch` finds name-only candidates only through a stored word's exact spelling, `SimplifiedWord` key,
+reviewed name-group link, or `Amphone` code (plus spaced/fused pairs). That keeps stage 1 cheap, but it misses words
+that differ by a prefix or a letter or two that change both the simplified key and the phonetic code. Searching for
+`Ballance` doesn't retrieve `St. Ballance` (stored as `stballance`), and `Vanders` doesn't retrieve `Vander`. Birthdate
+searches are less exposed: a candidate there needs only one name word to match.
+
+The example leaves this gap open on purpose, because the right fix depends on the size of the vocabulary and on how the
+database is deployed. Three ways to close it are described below. The numbers were measured on a 500,000-person
+database built by `PersonBuilder` (112,953 distinct name words), using 2,928 search words: 300 sampled words plus
+typo, prefix, and suffix variants of each. Of the stored words that `WordSimilarityScorer` rates `0.80` or higher
+against a search word (single-letter initials left out), the current lookups find 86.5%. (For a bigram table on a
+larger vocabulary and on SQL Server, see [Optional Extension: Bigram Tables](#optional-extension-bigram-tables).)
+
+| | Trigram keys in `NameWord` | `NameWordBigram` table | Whole `NameWord` list in memory |
+|---|---|---|---|
+| **How it works** | Five extra columns on `NameWord` hold hashes of five of the word's padded trigrams (`^ba`, `bal`, …, `ce$`), each with a filtered index. The search looks up every trigram of the search word against all five columns. | One row per `(Bigram, NameWordId)`. The search counts the bigrams each stored word shares with the search word and keeps words above a Dice threshold. | The application loads `Word`, `Simplified`, `PhoneticCode`, and `Weight` for every word and compares search words against them in memory. |
+| **Space** | +7.6 MB (+6.8%) | +7.0 MB (+6.3%), 683,391 rows | None in the database. About 20–40 MB per process; loading took 0.27 s. |
+| **Database work per search word** | About 2,400 index entries read (95th percentile 6,200), and about 2,200 words returned for the application to filter | About 22,700 index entries read (95th percentile 49,000) and grouped; few rows returned | None |
+| **Strong matches found that the current lookups miss** | 97.5% | 95.4% at Dice ≥ 0.5; 94.8% at ≥ 0.6 | Up to 100% when every word is compared |
+| **Advantages** | Few index reads. No new table. | A familiar design. SQL can rank by Dice, so a cap drops the weakest words first. | No schema change, and the best recall. Easy to add or remove. |
+| **Disadvantages** | A schema change, plus a stored hash algorithm that must stay identical everywhere. Can't rank in SQL. Still misses 3–4-letter words and letter swaps in short words. | About 10× the index reads of trigram keys, because common bigrams such as `an` and `er` occur in tens of thousands of words. | Each process needs its own copy and must reload new words and weight changes. A vocabulary of millions of words needs an in-memory index rather than a scan. |
+
+**Filter the added words with the stage-2 scorer.** All three return many words that stage 2 would reject, so filter
+them in the application before the person join. The measured junk depended on the filter, not on the method. With a
+loose filter (the better of `Editex` and `DamerauOSA` at ≥ 0.60), each search word gained about 90 words, about 95% of
+them rated below `0.70` by `WordSimilarityScorer`. The person-name links to join also grew about 11× (from an average of
+259 per search word). Filtering with `WordSimilarityScorer` itself added about 10 words and 2.5× the links at ≥ 0.70,
+and about 8 words and 2× the links at ≥ 0.75. A filter at ≥ 0.80 adds almost nothing but defeats the purpose:
+`ballance` → `stballance` scores 0.755, and `stballance` → `ballancer` 0.704.
+
+**Mind the candidate cap.** More matching words mean more people per search, so a cap such as `MaxNameCandidates`
+truncates more often for common names. Whichever method you use, check how often searches hit the cap at the filter
+level you choose.

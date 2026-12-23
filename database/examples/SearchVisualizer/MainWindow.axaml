@@ -110,7 +110,7 @@
         </Grid>
       </Border>
 
-      <!-- Scrollable virtualized candidate list with Solid / Possible / Non-Match section dividers -->
+      <!-- Scrollable virtualized candidate list with Solid / Possible / No Match section dividers -->
       <ListBox Grid.Row="5" x:Name="CandidateList" ItemsSource="{Binding Candidates}" Classes="dense"
                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                ContainerPrepared="OnCandidateContainerPrepared"

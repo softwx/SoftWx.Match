@@ -1,8 +1,8 @@
 -- Copyright © 2026 Steve Hatchett
 -- SPDX-License-Identifier: MIT
 --
--- Search helper views for the SQLite person-matching examples (Option A: kept under
--- database/examples/PersonSearch/Sql/ for review before deciding whether to promote into schema.sql).
+-- Search helper views for the SQLite person-matching examples. PersonBuilder adds them to the databases it creates;
+-- SqliteSearchDatabase adds them as temporary views to databases that lack them.
 
 -- Expands reviewed SimplifiedNameGroup rows into directed 1-hop (Main <-> Member) and 2-hop
 -- (Member <-> Member through a shared Main) links so queries can filter by both edges' Reason

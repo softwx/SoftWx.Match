@@ -5,10 +5,35 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace SoftWx.Match.PersonSearch {
     /// <summary>Editable tuning levers governing candidate blocking (Stage 1) and composite scoring (Stage 2).</summary>
     public sealed class SearchParameters {
+        /// <summary>Minimum allowed value for <see cref="RareWordMaxFrequency"/>.</summary>
+        public const int RareWordMaxFrequencyMin = 0;
+
+        /// <summary>Maximum allowed value for <see cref="RareWordMaxFrequency"/>.</summary>
+        public const int RareWordMaxFrequencyMax = 1_000_000;
+
+        /// <summary>Minimum allowed value for <see cref="MaxNameCandidates"/>.</summary>
+        public const int MaxNameCandidatesMin = 1;
+
+        /// <summary>Maximum allowed value for <see cref="MaxNameCandidates"/>.</summary>
+        public const int MaxNameCandidatesMax = 50_000;
+
+        /// <summary>The <c>SimplifiedNameGroup.Reason</c> value of spelling groups.</summary>
+        public const string GroupReasonSpelling = "Spelling";
+
+        /// <summary>The <c>SimplifiedNameGroup.Reason</c> value of nickname groups.</summary>
+        public const string GroupReasonNickname = "Nickname";
+
+        /// <summary>The <c>SimplifiedNameGroup.Reason</c> value of abbreviation groups.</summary>
+        public const string GroupReasonAbbreviation = "Abbreviation";
+
+        /// <summary>The <c>SimplifiedNameGroup.Reason</c> value of cultural groups.</summary>
+        public const string GroupReasonCultural = "Cultural";
+
         /// <summary>Minimum composite score (0..1) for a solid match.</summary>
         public double SolidMatchThreshold { get; set; } = 0.95;
 
@@ -18,8 +43,8 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Weight of the birthdate score (0..1) when a birthdate is provided; <see cref="NameWeight"/> is <c>1 - BirthdateWeight</c>.</summary>
         public double BirthdateWeight { get; set; } = 0.60;
 
-        /// <summary>Weight of the name score when a birthdate is provided (<c>1 - BirthdateWeight</c>, rounded to 12 decimals to prevent IEEE-754 drift).</summary>
-        public double NameWeight => Math.Round(1.0 - BirthdateWeight, 12);
+        /// <summary>Weight of the name score when a birthdate is provided (<c>1 - BirthdateWeight</c>, rounded to <see cref="SearchConstants.ScoreRoundingDecimals"/> decimals to prevent IEEE-754 drift).</summary>
+        public double NameWeight => Math.Round(1.0 - BirthdateWeight, SearchConstants.ScoreRoundingDecimals);
 
         /// <summary>Score (0..1) when day and month are transposed (e.g., 1990-04-12 vs. 1990-12-04). Setting to 0 disables this variant.</summary>
         public double BirthdateTransposedDayMonthScore { get; set; } = 0.85;
@@ -33,6 +58,12 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Score (0..1) when day, month, or year is off by 1 without crossing boundaries. Setting to 0 disables off-by-1 variants.</summary>
         public double BirthdateOffByOneScore { get; set; } = 0.80;
 
+        /// <summary>Score (0..1) when the year is off by 10 in the same century, with the same month and day (e.g., 1975 vs. 1985). Setting to 0 disables this variant.</summary>
+        public double BirthdateYearOffByTenScore { get; set; } = 0.80;
+
+        /// <summary>Score (0..1) when the search birthdate is in the future and the candidate's is 100 years earlier (e.g., 2030 vs. 1930). Setting to 0 disables this variant.</summary>
+        public double BirthdateCenturyScore { get; set; } = 0.90;
+
         /// <summary>Penalty (0..1) reducing word match similarity when a given-name word matches a family-name word or vice versa.</summary>
         public double MismatchedNameTypePenalty { get; set; } = 0.25;
 
@@ -45,6 +76,10 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Penalty (0..1) subtracted from the name score per conflicting unmatched word weight within the same field.</summary>
         public double MismatchedWordPenalty { get; set; } = 0.15;
 
+        /// <summary>Penalty (0..1) for each word that is only missing from the other name, not mismatched. It is divided
+        /// by the number of matched words, and low-weight words don't count.</summary>
+        public double UnmatchedWordPenalty { get; set; } = 0.05;
+
         /// <summary>Minimum adjusted word-pair similarity (0..1) required for two words to count as a match; lower scores are treated as unmatched.</summary>
         public double MinWordMatchSimilarity { get; set; } = 0.50;
 
@@ -54,40 +89,39 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Penalty (0..1) subtracted from a word match when adjacent words were fused or split to match (e.g. <c>Mary Ann</c> ↔ <c>MaryAnn</c>).</summary>
         public double SpacedFusedPenalty { get; set; } = 0.02;
 
-        /// <summary>Confidence penalty (0..1) subtracted from <c>SimplifiedWord</c> matches (matches <c>Data/matchadjustments.csv</c>).</summary>
+        // Method and short-key confidence penalties below match Data/matchadjustments.csv defaults.
+
+        /// <summary>Confidence penalty (0..1) subtracted from <c>SimplifiedWord</c> matches.</summary>
         public double SimplifiedNamePenalty { get; set; } = 0.04;
 
-        /// <summary>Confidence penalty (0..1) subtracted from <c>SimplifiedNameGroup</c> matches (matches <c>Data/matchadjustments.csv</c>).</summary>
+        /// <summary>Confidence penalty (0..1) subtracted from <c>SimplifiedNameGroup</c> matches.</summary>
         public double NameGroupPenalty { get; set; } = 0.05;
 
-        /// <summary>Confidence penalty (0..1) subtracted from <c>BigramDice</c> matches (matches <c>Data/matchadjustments.csv</c>).</summary>
+        /// <summary>Confidence penalty (0..1) subtracted from <c>BigramDice</c> matches.</summary>
         public double BigramPenalty { get; set; } = 0.12;
 
-        /// <summary>Confidence penalty (0..1) subtracted from sorted <c>BigramDice</c> matches (matches <c>Data/matchadjustments.csv</c>).</summary>
+        /// <summary>Confidence penalty (0..1) subtracted from sorted <c>BigramDice</c> matches.</summary>
         public double SortedBigramPenalty { get; set; } = 0.12;
 
-        /// <summary>Confidence penalty (0..1) subtracted from <c>Editex</c> matches (matches <c>Data/matchadjustments.csv</c>).</summary>
+        /// <summary>Confidence penalty (0..1) subtracted from <c>Editex</c> matches.</summary>
         public double EditexPenalty { get; set; } = 0.15;
 
-        /// <summary>Confidence penalty (0..1) subtracted from <c>DamerauOSA</c> matches (matches <c>Data/matchadjustments.csv</c>).</summary>
+        /// <summary>Confidence penalty (0..1) subtracted from <c>DamerauOSA</c> matches.</summary>
         public double DamerauPenalty { get; set; } = 0.15;
 
-        /// <summary>Confidence penalty (0..1) subtracted from <c>JaroWinkler</c> matches (matches <c>Data/matchadjustments.csv</c>).</summary>
+        /// <summary>Confidence penalty (0..1) subtracted from <c>JaroWinkler</c> matches.</summary>
         public double JaroWinklerPenalty { get; set; } = 0.22;
 
-        /// <summary>Confidence penalty (0..1) subtracted from <c>Amphone</c> matches (matches <c>Data/matchadjustments.csv</c>).</summary>
+        /// <summary>Confidence penalty (0..1) subtracted from <c>Amphone</c> matches.</summary>
         public double AmphonePenalty { get; set; } = 0.22;
 
-        /// <summary>Confidence penalty (0..1) subtracted from <c>DoubleMetaphone</c> matches (matches <c>Data/matchadjustments.csv</c>).</summary>
-        public double DoubleMetaphonePenalty { get; set; } = 0.25;
-
-        /// <summary>Additional penalty (0..1) for 1-letter simplified keys (matches <c>Data/matchadjustments.csv</c>).</summary>
+        /// <summary>Additional penalty (0..1) for 1-letter simplified keys.</summary>
         public double ShortKey1Penalty { get; set; } = 0.20;
 
-        /// <summary>Additional penalty (0..1) for 2-letter simplified keys (matches <c>Data/matchadjustments.csv</c>).</summary>
+        /// <summary>Additional penalty (0..1) for 2-letter simplified keys.</summary>
         public double ShortKey2Penalty { get; set; } = 0.10;
 
-        /// <summary>Additional penalty (0..1) for 3-letter simplified keys (matches <c>Data/matchadjustments.csv</c>).</summary>
+        /// <summary>Additional penalty (0..1) for 3-letter simplified keys.</summary>
         public double ShortKey3Penalty { get; set; } = 0.05;
 
         /// <summary>Whether reviewed <c>Spelling</c> links in <c>SimplifiedNameGroup</c> are used.</summary>
@@ -117,76 +151,29 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Maximum number of candidates returned by name blocking (1..50,000).</summary>
         public int MaxNameCandidates { get; set; } = 1000;
 
-        /// <summary>Creates a new instance populated with default lever values.</summary>
         public static SearchParameters CreateDefault() => new();
 
-        /// <summary>Creates an independent copy of this parameter set.</summary>
         public SearchParameters Clone() => (SearchParameters)MemberwiseClone();
 
-        /// <summary>Resets every lever back to its default value.</summary>
-        public void ResetToDefaults() {
-            SearchParameters defaults = CreateDefault();
-            SolidMatchThreshold = defaults.SolidMatchThreshold;
-            PossibleMatchThreshold = defaults.PossibleMatchThreshold;
-            BirthdateWeight = defaults.BirthdateWeight;
-            BirthdateTransposedDayMonthScore = defaults.BirthdateTransposedDayMonthScore;
-            BirthdateTransposedDayDigitsScore = defaults.BirthdateTransposedDayDigitsScore;
-            BirthdateTransposedYearDigitsScore = defaults.BirthdateTransposedYearDigitsScore;
-            BirthdateOffByOneScore = defaults.BirthdateOffByOneScore;
-            MismatchedNameTypePenalty = defaults.MismatchedNameTypePenalty;
-            MismatchedPositionPenalty = defaults.MismatchedPositionPenalty;
-            MismatchedFirstNamePenalty = defaults.MismatchedFirstNamePenalty;
-            MismatchedWordPenalty = defaults.MismatchedWordPenalty;
-            MinWordMatchSimilarity = defaults.MinWordMatchSimilarity;
-            InitialWeight = defaults.InitialWeight;
-            SpacedFusedPenalty = defaults.SpacedFusedPenalty;
-            SimplifiedNamePenalty = defaults.SimplifiedNamePenalty;
-            NameGroupPenalty = defaults.NameGroupPenalty;
-            BigramPenalty = defaults.BigramPenalty;
-            SortedBigramPenalty = defaults.SortedBigramPenalty;
-            EditexPenalty = defaults.EditexPenalty;
-            DamerauPenalty = defaults.DamerauPenalty;
-            JaroWinklerPenalty = defaults.JaroWinklerPenalty;
-            AmphonePenalty = defaults.AmphonePenalty;
-            DoubleMetaphonePenalty = defaults.DoubleMetaphonePenalty;
-            ShortKey1Penalty = defaults.ShortKey1Penalty;
-            ShortKey2Penalty = defaults.ShortKey2Penalty;
-            ShortKey3Penalty = defaults.ShortKey3Penalty;
-            UseSpellingGroupings = defaults.UseSpellingGroupings;
-            UseNicknames = defaults.UseNicknames;
-            UseAbbreviationGroupings = defaults.UseAbbreviationGroupings;
-            UseCultureGroupings = defaults.UseCultureGroupings;
-            UseAmphoneBlocking = defaults.UseAmphoneBlocking;
-            PhoneticBlockingMinDamerau = defaults.PhoneticBlockingMinDamerau;
-            UseSpacedFusedBlocking = defaults.UseSpacedFusedBlocking;
-            RareWordMaxFrequency = defaults.RareWordMaxFrequency;
-            MaxNameCandidates = defaults.MaxNameCandidates;
-        }
-
-        /// <summary>Gets the short-key penalty for a simplified key length (1..3), or 0 for longer/empty keys.</summary>
-        /// <param name="keyLength">The simplified key length.</param>
-        /// <returns>The short-key penalty.</returns>
-        public double ShortKeyPenalty(int keyLength) => keyLength switch {
+        // Gets the short-key penalty for a simplified key length (1..3), or 0 for longer/empty keys.
+        internal double ShortKeyPenalty(int keyLength) => keyLength switch {
             1 => ShortKey1Penalty,
             2 => ShortKey2Penalty,
             3 => ShortKey3Penalty,
             _ => 0.0
         };
 
-        /// <summary>Subtracts a penalty from a raw similarity, clamped to [0, 1] and rounded to 12 decimals.</summary>
-        /// <param name="rawSimilarity">Raw similarity in [0, 1].</param>
-        /// <param name="penalty">Penalty to subtract.</param>
-        /// <returns>The adjusted similarity.</returns>
-        public static double ApplyPenalty(double rawSimilarity, double penalty) =>
-            Math.Max(0.0, Math.Round(rawSimilarity - penalty, 12));
+        // Subtracts a penalty from a raw similarity, clamped to [0, 1] and rounded to SearchConstants.ScoreRoundingDecimals.
+        internal static double ApplyPenalty(double rawSimilarity, double penalty) =>
+            Math.Max(0.0, Math.Round(rawSimilarity - penalty, SearchConstants.ScoreRoundingDecimals));
 
         /// <summary>Returns the list of enabled <c>SimplifiedNameGroup.Reason</c> values.</summary>
         public List<string> GetEnabledGroupReasons() {
             var reasons = new List<string>(4);
-            if (UseSpellingGroupings) reasons.Add("Spelling");
-            if (UseNicknames) reasons.Add("Nickname");
-            if (UseAbbreviationGroupings) reasons.Add("Abbreviation");
-            if (UseCultureGroupings) reasons.Add("Cultural");
+            if (UseSpellingGroupings) reasons.Add(GroupReasonSpelling);
+            if (UseNicknames) reasons.Add(GroupReasonNickname);
+            if (UseAbbreviationGroupings) reasons.Add(GroupReasonAbbreviation);
+            if (UseCultureGroupings) reasons.Add(GroupReasonCultural);
             return reasons;
         }
 
@@ -203,10 +190,13 @@ namespace SoftWx.Match.PersonSearch {
             CheckUnit(BirthdateTransposedDayDigitsScore, nameof(BirthdateTransposedDayDigitsScore), errors);
             CheckUnit(BirthdateTransposedYearDigitsScore, nameof(BirthdateTransposedYearDigitsScore), errors);
             CheckUnit(BirthdateOffByOneScore, nameof(BirthdateOffByOneScore), errors);
+            CheckUnit(BirthdateYearOffByTenScore, nameof(BirthdateYearOffByTenScore), errors);
+            CheckUnit(BirthdateCenturyScore, nameof(BirthdateCenturyScore), errors);
             CheckUnit(MismatchedNameTypePenalty, nameof(MismatchedNameTypePenalty), errors);
             CheckUnit(MismatchedPositionPenalty, nameof(MismatchedPositionPenalty), errors);
             CheckUnit(MismatchedFirstNamePenalty, nameof(MismatchedFirstNamePenalty), errors);
             CheckUnit(MismatchedWordPenalty, nameof(MismatchedWordPenalty), errors);
+            CheckUnit(UnmatchedWordPenalty, nameof(UnmatchedWordPenalty), errors);
             CheckUnit(MinWordMatchSimilarity, nameof(MinWordMatchSimilarity), errors);
             CheckUnit(InitialWeight, nameof(InitialWeight), errors);
             CheckUnit(SpacedFusedPenalty, nameof(SpacedFusedPenalty), errors);
@@ -218,16 +208,17 @@ namespace SoftWx.Match.PersonSearch {
             CheckUnit(DamerauPenalty, nameof(DamerauPenalty), errors);
             CheckUnit(JaroWinklerPenalty, nameof(JaroWinklerPenalty), errors);
             CheckUnit(AmphonePenalty, nameof(AmphonePenalty), errors);
-            CheckUnit(DoubleMetaphonePenalty, nameof(DoubleMetaphonePenalty), errors);
             CheckUnit(ShortKey1Penalty, nameof(ShortKey1Penalty), errors);
             CheckUnit(ShortKey2Penalty, nameof(ShortKey2Penalty), errors);
             CheckUnit(ShortKey3Penalty, nameof(ShortKey3Penalty), errors);
             CheckUnit(PhoneticBlockingMinDamerau, nameof(PhoneticBlockingMinDamerau), errors);
-            if (RareWordMaxFrequency is < 0 or > 1_000_000) {
-                errors.Add("Rare-word max frequency must be between 0 and 1,000,000.");
+            if (RareWordMaxFrequency is < RareWordMaxFrequencyMin or > RareWordMaxFrequencyMax) {
+                errors.Add(string.Create(CultureInfo.InvariantCulture,
+                    $"Rare-word max frequency must be between {RareWordMaxFrequencyMin:N0} and {RareWordMaxFrequencyMax:N0}."));
             }
-            if (MaxNameCandidates is < 1 or > 50_000) {
-                errors.Add("Max name candidates must be between 1 and 50,000.");
+            if (MaxNameCandidates is < MaxNameCandidatesMin or > MaxNameCandidatesMax) {
+                errors.Add(string.Create(CultureInfo.InvariantCulture,
+                    $"Max name candidates must be between {MaxNameCandidatesMin:N0} and {MaxNameCandidatesMax:N0}."));
             }
             return errors;
         }

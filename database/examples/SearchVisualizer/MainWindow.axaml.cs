@@ -3,7 +3,6 @@
 // Released under the MIT License the text of which appears at the end of this file.
 // <authors> Steve Hatchett
 
-using System;
 using System.Collections.Generic;
 using System.IO;
 using Avalonia;
@@ -14,9 +13,7 @@ using Avalonia.Styling;
 using SoftWx.Match.PersonSearch;
 
 namespace SoftWx.Match.SearchVisualizer {
-    /// <summary>Main desktop window for <c>SearchVisualizer</c>.</summary>
     public partial class MainWindow : Window {
-        /// <summary>Initializes the window components.</summary>
         public MainWindow() {
             InitializeComponent();
         }
