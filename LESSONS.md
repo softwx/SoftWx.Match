@@ -94,6 +94,9 @@ rare spelling, which is the right person.
 We did give less weight to a small, hand-picked set of words that say little about who someone is, such as single
 letters, suffixes like Jr, and particles like "de la".
 
+Suffixes can even change. I saw several cases where a man was Jr. until he gave a son the same name. Then the son became
+Jr. and the father became Sr.
+
 The risk with very common names was handled by the rule above: if several people match, choose none of them.
 
 ## Extra fields can be simple
