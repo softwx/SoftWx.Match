@@ -4,6 +4,7 @@
 // <authors> Steve Hatchett
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -77,11 +78,11 @@ namespace SoftWx.Match {
             Assert.AreEqual("michael", vm.Results.Single().Word, "listed even with every method unchecked");
             foreach (var row in vm.Adjustments) row.IsIncluded = true;
 
-            vm.MaxResultsText = "1";
+            vm.MaxResults.Text = "1";
             await vm.SearchCompletion;
             Assert.AreEqual("Exact", vm.Results.Single().Method, "it counts toward the most to list");
 
-            vm.MaxResultsText = "100";
+            vm.MaxResults.Text = "100";
             vm.Input = "michaelzq";
             await vm.SearchCompletion;
             Assert.AreEqual(100, vm.Results.Count);
@@ -102,27 +103,27 @@ namespace SoftWx.Match {
         [TestMethod]
         public async Task MaxMatchesCanBeChangedAndIsRemembered() {
             using (var vm = await CreateAsync()) {
-                Assert.AreEqual("100", vm.MaxResultsText);
-                vm.MaxResultsText = "25";
+                Assert.AreEqual("100", vm.MaxResults.Text);
+                vm.MaxResults.Text = "25";
                 await vm.SearchCompletion;
-                Assert.AreEqual(25, vm.MaxResults);
+                Assert.AreEqual(25, vm.MaxResults.Value);
                 Assert.AreEqual(25, vm.Results.Count);
                 StringAssert.StartsWith(vm.SearchInfo, "25 matches");
 
                 foreach (string bad in new[] { "", "0", "abc", "10001", "-5", "2.5" }) {
-                    vm.MaxResultsText = bad;
-                    Assert.IsFalse(vm.MaxResultsValid, bad);
-                    Assert.AreEqual(25, vm.MaxResults, "An invalid entry keeps the last valid number: " + bad);
+                    vm.MaxResults.Text = bad;
+                    Assert.IsFalse(vm.MaxResults.IsValid, bad);
+                    Assert.AreEqual(25, vm.MaxResults.Value, "An invalid entry keeps the last valid number: " + bad);
                 }
-                vm.MaxResultsText = " 1,000 ";
+                vm.MaxResults.Text = " 1,000 ";
                 await vm.SearchCompletion;
-                Assert.IsTrue(vm.MaxResultsValid);
+                Assert.IsTrue(vm.MaxResults.IsValid);
                 Assert.AreEqual(1000, vm.Results.Count);
                 Assert.AreEqual(1000, vm.Results[^1].Rank);
             }
             using (var reopened = await CreateAsync()) {
-                Assert.AreEqual(1000, reopened.MaxResults, "The number is remembered in the settings.");
-                Assert.AreEqual("1000", reopened.MaxResultsText);
+                Assert.AreEqual(1000, reopened.MaxResults.Value, "The number is remembered in the settings.");
+                Assert.AreEqual("1000", reopened.MaxResults.Text);
                 Assert.AreEqual(1000, reopened.Results.Count);
             }
         }
@@ -130,29 +131,29 @@ namespace SoftWx.Match {
         [TestMethod]
         public async Task CodeLengthCanBeChangedAndIsRemembered() {
             using (var vm = await CreateAsync()) {
-                Assert.AreEqual(PhoneticCodes.DefaultCodeLength, vm.CodeLength);
-                Assert.AreEqual("6", vm.CodeLengthText);
+                Assert.AreEqual(PhoneticCodes.DefaultCodeLength, vm.CodeLength.Value);
+                Assert.AreEqual("6", vm.CodeLength.Text);
                 vm.Input = "smith";
                 await vm.SearchCompletion;
                 vm.SelectedResult = vm.Results.First(r => r.Word == "smyth");
                 StringAssert.Contains(vm.Detail!.Methods.Single(m => m.Name == "Double Metaphone").Explanation, "up to 6 long");
 
                 foreach (string bad in new[] { "", "0", "17", "abc", "-4", "4.5" }) {
-                    vm.CodeLengthText = bad;
-                    Assert.IsFalse(vm.CodeLengthValid, bad);
-                    Assert.AreEqual(6, vm.CodeLength, "An invalid entry keeps the last valid length: " + bad);
+                    vm.CodeLength.Text = bad;
+                    Assert.IsFalse(vm.CodeLength.IsValid, bad);
+                    Assert.AreEqual(6, vm.CodeLength.Value, "An invalid entry keeps the last valid length: " + bad);
                 }
-                vm.CodeLengthText = " 4 ";
+                vm.CodeLength.Text = " 4 ";
                 await vm.CodesCompletion;
                 await vm.SearchCompletion;
-                Assert.IsTrue(vm.CodeLengthValid);
-                Assert.AreEqual(4, vm.CodeLength);
+                Assert.IsTrue(vm.CodeLength.IsValid);
+                Assert.AreEqual(4, vm.CodeLength.Value);
                 StringAssert.Contains(vm.Detail!.Methods.Single(m => m.Name == "Double Metaphone").Explanation, "up to 4 long",
                     "The selected match is explained again with the new length.");
             }
             using (var reopened = await CreateAsync()) {
-                Assert.AreEqual(4, reopened.CodeLength, "The length is remembered in the settings.");
-                reopened.CodeLengthText = "6";
+                Assert.AreEqual(4, reopened.CodeLength.Value, "The length is remembered in the settings.");
+                reopened.CodeLength.Text = "6";
                 await reopened.CodesCompletion;
             }
             StringAssert.DoesNotMatch(File.ReadAllText(Path.Combine(_dir, "settings.json")), new System.Text.RegularExpressions.Regex("CodeLength"),
@@ -163,28 +164,28 @@ namespace SoftWx.Match {
         public async Task AmphoneLengthCanBeChangedAndIsRemembered() {
             static string Explanation(VisualizerViewModel vm) => vm.Detail!.Methods.Single(m => m.Name == "Amphone").Explanation;
             using (var vm = await CreateAsync()) {
-                Assert.AreEqual(Amphone.DefaultMaxLength, vm.AmphoneLength);
-                Assert.AreEqual("5", vm.AmphoneLengthText);
+                Assert.AreEqual(Amphone.DefaultMaxLength, vm.AmphoneLength.Value);
+                Assert.AreEqual("5", vm.AmphoneLength.Text);
                 vm.Input = "smith";
                 await vm.SearchCompletion;
                 vm.SelectedResult = vm.Results.First(r => r.Word == "smyth");
                 StringAssert.Contains(Explanation(vm), "up to 5 long");
 
                 foreach (string bad in new[] { "", "0", "17", "abc" }) {
-                    vm.AmphoneLengthText = bad;
-                    Assert.IsFalse(vm.AmphoneLengthValid, bad);
-                    Assert.AreEqual(5, vm.AmphoneLength, "An invalid entry keeps the last valid length: " + bad);
+                    vm.AmphoneLength.Text = bad;
+                    Assert.IsFalse(vm.AmphoneLength.IsValid, bad);
+                    Assert.AreEqual(5, vm.AmphoneLength.Value, "An invalid entry keeps the last valid length: " + bad);
                 }
-                vm.AmphoneLengthText = "4";
+                vm.AmphoneLength.Text = "4";
                 await vm.CodesCompletion;
                 await vm.SearchCompletion;
-                Assert.IsTrue(vm.AmphoneLengthValid);
+                Assert.IsTrue(vm.AmphoneLength.IsValid);
                 StringAssert.Contains(Explanation(vm), "up to 4 long");
-                Assert.AreEqual(PhoneticCodes.DefaultCodeLength, vm.CodeLength, "The Double Metaphone length is separate.");
+                Assert.AreEqual(PhoneticCodes.DefaultCodeLength, vm.CodeLength.Value, "The Double Metaphone length is separate.");
             }
             using (var reopened = await CreateAsync()) {
-                Assert.AreEqual(4, reopened.AmphoneLength, "The length is remembered in the settings.");
-                reopened.AmphoneLengthText = "5";
+                Assert.AreEqual(4, reopened.AmphoneLength.Value, "The length is remembered in the settings.");
+                reopened.AmphoneLength.Text = "5";
                 await reopened.CodesCompletion;
             }
             StringAssert.DoesNotMatch(File.ReadAllText(Path.Combine(_dir, "settings.json")), new System.Text.RegularExpressions.Regex("AmphoneLength"),
@@ -208,7 +209,7 @@ namespace SoftWx.Match {
         public async Task SelectingAMatchShowsEveryMethod() {
             using var vm = await CreateAsync();
             // List enough results to include mike, however many words match as well or better.
-            vm.MaxResultsText = "1000";
+            vm.MaxResults.Text = "1000";
             await vm.SearchCompletion;
             vm.SelectedResult = vm.Results.First(r => r.Word == "mike");
             var detail = vm.Detail!;
@@ -225,7 +226,7 @@ namespace SoftWx.Match {
         public async Task OtherMembersOfTheGroupHaveTheProduct() {
             using var vm = await CreateAsync("mike");
             // Short words share Double Metaphone codes with many others (mike is MK), so list more.
-            vm.MaxResultsText = "1000";
+            vm.MaxResults.Text = "1000";
             await vm.SearchCompletion;
             var mikel = vm.Results.First(r => r.Key == "mikel");
             Assert.AreEqual("0.8050", mikel.Similarity, "0.95 × 0.90 − 0.05");
@@ -235,7 +236,7 @@ namespace SoftWx.Match {
         [TestMethod]
         public async Task EditingAnAdjustmentSearchesAgainAndCanBeSaved() {
             using var vm = await CreateAsync();
-            vm.MaxResultsText = "1000";
+            vm.MaxResults.Text = "1000";
             await vm.SearchCompletion;
             vm.SelectedResult = vm.Results.First(r => r.Word == "mike");
             Assert.IsFalse(vm.HasUnsavedChanges);
@@ -338,7 +339,7 @@ namespace SoftWx.Match {
             StringAssert.Contains(vm.StatusText, "converted to penalties");
             Assert.AreEqual("0.20", vm.Adjustments.Single(a => a.Method == MatchMethod.NameGroup).Text);
             Assert.AreEqual("0.12", vm.Adjustments.Single(a => a.Method == MatchMethod.Bigram).Text);
-            vm.MaxResultsText = "1000";
+            vm.MaxResults.Text = "1000";
             await vm.SearchCompletion;
             vm.SelectedResult = vm.Results.First(r => r.Key == "mikel");
             Assert.AreEqual("0.9500 − 0.20 = 0.7500", vm.Detail!.Methods.Single(m => m.Name == "Name group").Calculation);
@@ -391,6 +392,23 @@ namespace SoftWx.Match {
             await vm.SaveAdjustmentsCommand.ExecuteAsync();
             Assert.AreEqual(2, _dialogs.ConfirmCount);
             Assert.AreEqual(0.30, MatchAdjustments.Load(_adjustmentsPath)[MatchMethod.Bigram]);
+        }
+
+        [TestMethod]
+        public void NumberBoxReportsOnlyRealChangesAndNullForTheDefault() {
+            var changes = new List<int?>();
+            var box = new NumberBox(saved: 99, defaultValue: 6, max: 16, changes.Add);
+            Assert.AreEqual(6, box.Value, "a remembered number out of range is not used");
+            Assert.AreEqual("6", box.Text);
+            box.Text = "4";
+            box.Text = " 4 ";
+            box.Text = "17";
+            Assert.IsFalse(box.IsValid);
+            Assert.AreEqual(4, box.Value);
+            box.Text = "4";
+            Assert.IsTrue(box.IsValid);
+            box.Text = "6";
+            CollectionAssert.AreEqual(new int?[] { 4, null }, changes);
         }
     }
 }

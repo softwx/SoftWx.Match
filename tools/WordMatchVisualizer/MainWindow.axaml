@@ -157,8 +157,8 @@
             <TextBlock Text="Show up to" VerticalAlignment="Center" />
             <ComboBox x:Name="MaxResultsBox" IsEditable="True" Width="96" VerticalAlignment="Center"
                       ItemsSource="{x:Static m:VisualizerViewModel.MaxResultsChoices}"
-                      Text="{Binding MaxResultsText}"
-                      Classes.invalid="{Binding !MaxResultsValid}"
+                      Text="{Binding MaxResults.Text}"
+                      Classes.invalid="{Binding !MaxResults.IsValid}"
                       ToolTip.Tip="Pick or type the most matches to list (1 to 10,000)" />
             <TextBlock Text="matches" VerticalAlignment="Center" />
             <TextBlock Text="{Binding SearchInfo}" Classes="dim" VerticalAlignment="Center" Margin="12,0,0,0" />
@@ -227,8 +227,8 @@
                   <ComboBox x:Name="AmphoneLengthBox" Grid.Column="2" IsEditable="True" MinWidth="0"
                             HorizontalAlignment="Stretch" VerticalAlignment="Center"
                             ItemsSource="{x:Static m:VisualizerViewModel.CodeLengthChoices}"
-                            Text="{Binding AmphoneLengthText}"
-                            Classes.invalid="{Binding !AmphoneLengthValid}"
+                            Text="{Binding AmphoneLength.Text}"
+                            Classes.invalid="{Binding !AmphoneLength.IsValid}"
                             ToolTip.Tip="The most characters in each Amphone code (1 to 16). Longer codes tell more words apart. Takes effect at once." />
                 </Grid>
                 <ContentControl Content="{Binding Adjustments[8]}" ContentTemplate="{StaticResource AdjustmentTemplate}" />
@@ -238,8 +238,8 @@
                   <ComboBox x:Name="CodeLengthBox" Grid.Column="2" IsEditable="True" MinWidth="0"
                             HorizontalAlignment="Stretch" VerticalAlignment="Center"
                             ItemsSource="{x:Static m:VisualizerViewModel.CodeLengthChoices}"
-                            Text="{Binding CodeLengthText}"
-                            Classes.invalid="{Binding !CodeLengthValid}"
+                            Text="{Binding CodeLength.Text}"
+                            Classes.invalid="{Binding !CodeLength.IsValid}"
                             ToolTip.Tip="The most characters in each Double Metaphone code (1 to 16). Longer codes tell more words apart. Takes effect at once." />
                 </Grid>
               </UniformGrid>

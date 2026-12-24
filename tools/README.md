@@ -335,8 +335,11 @@ The logic is in `NameTools.Core` (`NameTransform`, `TransformCommand`).
 ## Separation of logic and UI
 
 Each window's behavior is in a view model in `NameTools.Core` (`GrouperViewModel`,
-`VisualizerViewModel`) that uses no UI types; the matching itself (`WordMatcher`, `NameGroupIndex`,
-`MatchAdjustments`) is plain code with no view model either. It exposes properties (`INotifyPropertyChanged`),
+`VisualizerViewModel`) that uses no UI types. What both windows share (the title, status message, theme,
+settings and word counts) is in their base class, `ToolViewModel`. The matching itself (`WordMatcher`,
+`MatchExplainer`, `NameGroupIndex`, `MatchAdjustments`) is plain code with no view model either, as are the
+Grouper's list lines (`GroupingLines`), warnings (`GroupingAdvisor`) and ingesting (`NewMappingsIngester`).
+Each view model exposes properties (`INotifyPropertyChanged`),
 `ICommand`s, and UI-neutral list lines (`ListLine`, with a `TextEmphasis` for the bold or italic part).
 Dialogs go through `IDialogService`.
 
