@@ -33,6 +33,17 @@ namespace SoftWx.Match {
         /// <summary>The app's name, used in the window title and the settings folder.</summary>
         public const string AppName = "Simplified Name Grouper";
 
+        /// <summary>How soon after a Save or Reviewed another one is ignored, in milliseconds. With the review
+        /// list shown, each moves on to the next unreviewed mapping and leaves the button enabled, so without
+        /// this a double click, or a mouse button that bounces, would also review the next mapping.</summary>
+        public const int RepeatClickMilliseconds = 400;
+
+        /// <summary>The similarity's up and down arrows move it to the next multiple of this.</summary>
+        public const decimal SimilarityStep = 0.05m;
+
+        /// <summary>The mouse wheel moves the similarity to the next multiple of this.</summary>
+        public const decimal SimilarityFineStep = 0.01m;
+
         private readonly NewMappingsIngester _ingester;
         private Groupings? _groupings;
         private GroupingRow? _editingRow;
@@ -169,11 +180,6 @@ namespace SoftWx.Match {
         /// <summary>Today's date, for review dates. Tests replace it.</summary>
         internal Func<DateOnly> Today { get; set; } = () => DateOnly.FromDateTime(DateTime.Now);
 
-        /// <summary>How soon after a Save or Reviewed another one is ignored, in milliseconds. With the review
-        /// list shown, each moves on to the next unreviewed mapping and leaves the button enabled, so without
-        /// this a double click, or a mouse button that bounces, would also review the next mapping.</summary>
-        public const int RepeatClickMilliseconds = 400;
-
         /// <summary>A clock in milliseconds, for <see cref="RepeatClickMilliseconds"/>. Tests replace it.</summary>
         internal Func<long> Milliseconds { get; set; } = () => Environment.TickCount64;
 
@@ -254,12 +260,6 @@ namespace SoftWx.Match {
             }
         }
 
-        /// <summary>The similarity's up and down arrows move it to the next multiple of this.</summary>
-        public const decimal SimilarityStep = 0.05m;
-
-        /// <summary>The mouse wheel moves the similarity to the next multiple of this.</summary>
-        public const decimal SimilarityFineStep = 0.01m;
-
         /// <summary>Raises or lowers the similarity to the next multiple of <paramref name="step"/>: with 0.05,
         /// 0.92 goes up to 0.95 or down to 0.90. It stops at 1.00 going up, and at <paramref name="step"/> going
         /// down (a similarity already below that is left alone). A number with more than two decimals is rounded
@@ -270,7 +270,7 @@ namespace SoftWx.Match {
         public void StepSimilarity(bool up, decimal step = SimilarityStep) {
             // Text that is not a number parses as 0.
             _ = decimal.TryParse(SimilarityText?.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal current);
-            current = Math.Round(current, 2, MidpointRounding.AwayFromZero);
+            current = Math.Round(current, GroupingRow.SimilarityDecimals, MidpointRounding.AwayFromZero);
             if (current is <= 0m or > 1m) current = GroupingRow.DefaultSimilarity(Reason);
             decimal next = up ? Math.Min(1m, (Math.Floor(current / step) + 1m) * step)
                 : current > step ? (Math.Ceiling(current / step) - 1m) * step : current;

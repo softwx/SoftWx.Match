@@ -97,6 +97,14 @@ namespace SoftWx.Match {
             }
         }
 
+        // Finds a header column by name, ignoring case and surrounding spaces; -1 if absent.
+        internal static int FindColumn(IReadOnlyList<string> headers, string name) {
+            for (int i = 0; i < headers.Count; i++) {
+                if (string.Equals(headers[i].Trim(), name, StringComparison.OrdinalIgnoreCase)) return i;
+            }
+            return -1;
+        }
+
         /// <summary>Quotes a field value if it contains a comma, quote, or line break.</summary>
         /// <param name="value">The field value.</param>
         /// <returns>The value as it should appear in the file.</returns>

@@ -142,8 +142,8 @@ namespace SoftWx.Match {
 
         // Finds a column by name, or the similarity column by its old name.
         private static int FindColumn(IReadOnlyList<string> header, string name) {
-            int index = WordCounts.FindColumn(header, name);
-            return index < 0 && name == Header[SimilarityCol] ? WordCounts.FindColumn(header, OldSimilarityColumn) : index;
+            int index = CsvCodec.FindColumn(header, name);
+            return index < 0 && name == Header[SimilarityCol] ? CsvCodec.FindColumn(header, OldSimilarityColumn) : index;
         }
 
         /// <summary>Writes rows to a groupings file, first copying any existing file to

@@ -105,7 +105,7 @@ namespace SoftWx.Match {
             using (var reader = new StreamReader(inputPath, Encoding.UTF8, detectEncodingFromByteOrderMarks: true)) {
                 string header = reader.ReadLine() ?? throw new InvalidDataException($"{inputPath} is empty.");
                 var columns = SplitLine(header, 1);
-                int given = FindColumn(columns, GivenColumn), family = FindColumn(columns, FamilyColumn);
+                int given = FindRequiredColumn(columns, GivenColumn), family = FindRequiredColumn(columns, FamilyColumn);
                 int needed = Math.Max(given, family) + 1;
                 int lineNumber = 1;
                 for (string? line; (line = reader.ReadLine()) != null;) {
@@ -143,12 +143,11 @@ namespace SoftWx.Match {
             return _seen.Count;
         }
 
-        // Finds a required header column index by name (case-insensitive) or throws if missing.
-        private static int FindColumn(IReadOnlyList<string> columns, string name) {
-            for (int i = 0; i < columns.Count; i++) {
-                if (string.Equals(columns[i].Trim(), name, StringComparison.OrdinalIgnoreCase)) return i;
-            }
-            throw new InvalidDataException($"The header has no {name} column. It needs {GivenColumn} and {FamilyColumn}.");
+        // Finds a required header column; throws if it is missing.
+        private static int FindRequiredColumn(IReadOnlyList<string> columns, string name) {
+            int index = CsvCodec.FindColumn(columns, name);
+            return index >= 0 ? index
+                : throw new InvalidDataException($"The header has no {name} column. It needs {GivenColumn} and {FamilyColumn}.");
         }
 
         // Splits one CSV line; a quoted field may hold commas and doubled quotes.

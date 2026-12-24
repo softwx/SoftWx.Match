@@ -14,7 +14,13 @@ namespace SoftWx.Match {
     /// <summary>The main window. All behavior is in <see cref="GrouperViewModel"/>; this only forwards
     /// the events that have no command binding.</summary>
     public partial class MainWindow : Window {
+        // A press of a similarity arrow this soon after the last one is taken as a double click or a bouncing
+        // mouse button, and its clicks are ignored. Holding an arrow still repeats.
+        private const int ArrowRepeatPressMilliseconds = 300;
+
         private readonly Control[] _tabOrder;
+        private long _lastArrowPress = long.MinValue / 2;
+        private bool _ignoreArrowPress;
 
         /// <summary>Creates the window.</summary>
         public MainWindow() {
@@ -32,12 +38,6 @@ namespace SoftWx.Match {
                 arrow.AddHandler(PointerPressedEvent, OnSimilarityArrowPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
             }
         }
-
-        // A press of a similarity arrow this soon after the last one is taken as a double click or a bouncing
-        // mouse button, and its clicks are ignored. Holding an arrow still repeats.
-        private const int ArrowRepeatPressMilliseconds = 300;
-        private long _lastArrowPress = long.MinValue / 2;
-        private bool _ignoreArrowPress;
 
         private void OnSimilarityArrowPressed(object? sender, PointerPressedEventArgs e) {
             long now = Environment.TickCount64;

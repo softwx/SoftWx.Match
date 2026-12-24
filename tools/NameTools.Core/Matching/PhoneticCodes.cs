@@ -17,6 +17,11 @@ namespace SoftWx.Match {
         /// <summary>The longest code length the apps accept, for either algorithm. Few names have longer codes.</summary>
         public const int MaxCodeLength = 16;
 
+        // The raw similarity of each level of Double Metaphone match.
+        private const double StrongSimilarity = 1.0;
+        private const double NormalSimilarity = 0.9;
+        private const double MinimalSimilarity = 0.8;
+
         private readonly (string Primary, string Alternate)[] _doubleMetaphone;
         private readonly string[] _amphone;
 
@@ -143,9 +148,9 @@ namespace SoftWx.Match {
         /// <param name="level">The level.</param>
         /// <returns>The raw similarity.</returns>
         public static double RawSimilarity(DoubleMetaphoneMatch level) => level switch {
-            DoubleMetaphoneMatch.Strong => 1.0,
-            DoubleMetaphoneMatch.Normal => 0.9,
-            DoubleMetaphoneMatch.Minimal => 0.8,
+            DoubleMetaphoneMatch.Strong => StrongSimilarity,
+            DoubleMetaphoneMatch.Normal => NormalSimilarity,
+            DoubleMetaphoneMatch.Minimal => MinimalSimilarity,
             _ => 0,
         };
     }

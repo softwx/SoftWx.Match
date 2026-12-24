@@ -33,6 +33,9 @@ namespace SoftWx.Match {
     public sealed record GroupingRow(string Main, string Simplified, decimal Similarity, GroupingReason Reason,
             string MainExample, string Example, string Note, DateOnly? Reviewed = null) {
 
+        /// <summary>The most decimals a similarity can have.</summary>
+        public const int SimilarityDecimals = 2;
+
         /// <summary>The format of a review date in the file, such as <c>2026-12-10</c>.</summary>
         public const string ReviewedFormat = "yyyy-MM-dd";
 
@@ -69,7 +72,7 @@ namespace SoftWx.Match {
         /// <param name="similarity">The similarity.</param>
         /// <returns><see langword="true"/> if valid.</returns>
         public static bool IsValidSimilarity(decimal similarity) =>
-            similarity > 0m && similarity <= 1m && similarity == Math.Round(similarity, 2);
+            similarity > 0m && similarity <= 1m && similarity == Math.Round(similarity, SimilarityDecimals);
 
         /// <summary>Parses a similarity written with <c>.</c> as the decimal point: above 0 and up to 1,
         /// with at most two decimals.</summary>

@@ -40,6 +40,9 @@ namespace SoftWx.Match {
         /// <summary>The file name of the word counts built from US Census names, which also ship with the apps.</summary>
         public const string CensusFileName = "USCENSUSnamewordcounts.csv";
 
+        // Room for this many lines is set aside when loading, about the size of the smaller file that ships.
+        private const int ExpectedLines = 200_000;
+
         private readonly Dictionary<string, NameWord> _byWord;
         private readonly List<NameWord> _words;
         private readonly Dictionary<string, List<NameWord>> _buckets;
@@ -81,16 +84,16 @@ namespace SoftWx.Match {
         /// <exception cref="FileNotFoundException">The file does not exist.</exception>
         /// <exception cref="InvalidDataException">The file lacks a required column.</exception>
         public static WordCounts Load(string path) {
-            var lines = new List<string>(200_000);
+            var lines = new List<string>(ExpectedLines);
             string[] headers;
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             using (var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true)) {
                 headers = (reader.ReadLine() ?? "").Split(',');
                 for (string? line; (line = reader.ReadLine()) != null;) lines.Add(line);
             }
-            int wordCol = FindColumn(headers, "word");
-            int givenCol = FindColumn(headers, "given");
-            int familyCol = FindColumn(headers, "family");
+            int wordCol = CsvCodec.FindColumn(headers, "word");
+            int givenCol = CsvCodec.FindColumn(headers, "given");
+            int familyCol = CsvCodec.FindColumn(headers, "family");
             if (wordCol < 0 || givenCol < 0 || familyCol < 0) {
                 throw new InvalidDataException("A word counts file must have 'word', 'given' and 'family' columns.");
             }
@@ -194,13 +197,5 @@ namespace SoftWx.Match {
         /// <returns>The bucket's totals, or zeros if the key has no words.</returns>
         public BucketTotals GetTotals(string? key) =>
             key != null && _totals.TryGetValue(key, out var totals) ? totals : default;
-
-        // Finds a header column by name, ignoring case and surrounding spaces; -1 if absent.
-        internal static int FindColumn(IReadOnlyList<string> headers, string name) {
-            for (int i = 0; i < headers.Count; i++) {
-                if (string.Equals(headers[i].Trim(), name, StringComparison.OrdinalIgnoreCase)) return i;
-            }
-            return -1;
-        }
     }
 }
