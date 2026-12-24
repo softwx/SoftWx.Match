@@ -92,8 +92,8 @@ namespace SoftWx.Match.PersonSearch {
             List<ScoredToken> qTokens = baseQueryTokens;
             List<ScoredToken> cTokens = baseCandTokens;
             if (parameters.UseSpacedFusedBlocking) {
-                qTokens = TryCollapseAdjacentPairs(baseQueryTokens, baseCandTokens, knownWords);
-                cTokens = TryCollapseAdjacentPairs(baseCandTokens, qTokens, knownWords);
+                qTokens = JoinedWords.JoinNeighbors(baseQueryTokens, baseCandTokens, knownWords);
+                cTokens = JoinedWords.JoinNeighbors(baseCandTokens, qTokens, knownWords);
             }
 
             int qCount = qTokens.Count;
@@ -356,109 +356,10 @@ namespace SoftWx.Match.PersonSearch {
             return words;
         }
 
-        // Collapses non-overlapping adjacent multi-letter pairs (a[i], a[i+1]) within the same field into a virtual
-        // fused token when the fused word matches a token in 'other' via Exact or SimplifiedName and neither half has
-        // an exact match to a different token in 'other'. Single-letter initials are never fused (matching Stage 1).
-        private static List<ScoredToken> TryCollapseAdjacentPairs(
-            List<ScoredToken> source,
-            List<ScoredToken> other,
-            IReadOnlyDictionary<string, NameWord>? knownWords) {
-            if (source.Count < 2 || other.Count == 0) return source;
-
-            List<ScoredToken>? collapsed = null;
-            int i = 0;
-            while (i < source.Count) {
-                if (i + 1 < source.Count
-                    && source[i].NameType == source[i + 1].NameType
-                    && source[i].Word.Length > 1
-                    && source[i + 1].Word.Length > 1) {
-                    ScoredToken left = source[i];
-                    ScoredToken right = source[i + 1];
-
-                    string fusedWord = left.Word + right.Word;
-                    NameWord? fusedKnown = knownWords != null && knownWords.TryGetValue(fusedWord, out NameWord known) ? known : null;
-                    string fusedSimp = fusedKnown?.Simplified ?? PersonNameDatabase.SimplifiedKey(fusedWord);
-
-                    int matchIdx = FindFusedTargetIndex(other, fusedWord, fusedSimp);
-                    if (matchIdx >= 0
-                        && !HasOtherExactMatch(other, left.Word, matchIdx)
-                        && !HasOtherExactMatch(other, right.Word, matchIdx)) {
-                        if (collapsed == null) {
-                            collapsed = new List<ScoredToken>(source.Count - 1);
-                            for (int k = 0; k < i; k++) collapsed.Add(source[k]);
-                        }
-                        // Prefer the fused word's stored weight (from knownWords, else the matched target's, e.g. delos = 0.3).
-                        ScoredToken target = other[matchIdx];
-                        double dbWeight = fusedKnown?.Weight ?? target.DbWeight;
-                        string? phonetic = fusedKnown?.PhoneticCode ?? PersonNameDatabase.PhoneticCode(fusedWord);
-                        collapsed.Add(new ScoredToken(
-                            left.NameType,
-                            left.Position,
-                            dbWeight,
-                            new NameWord(fusedWord, fusedSimp, phonetic, dbWeight),
-                            IsVirtualFused: true));
-                        i += 2;
-                        continue;
-                    }
-                }
-                collapsed?.Add(source[i]);
-                i++;
-            }
-
-            if (collapsed == null) return source;
-
-            // Renumber 1-based positions within each NameType so subsequent tokens don't incur artificial position offsets.
-            int givenPos = 0, familyPos = 0;
-            for (int k = 0; k < collapsed.Count; k++) {
-                ScoredToken t = collapsed[k];
-                int newPos = t.NameType == NameType.Given ? ++givenPos : ++familyPos;
-                if (newPos != t.Position) {
-                    collapsed[k] = t with { Position = newPos };
-                }
-            }
-            return collapsed;
-        }
-
-        private static int FindFusedTargetIndex(List<ScoredToken> other, string fusedWord, string fusedSimp) {
-            int simpIdx = -1;
-            for (int j = 0; j < other.Count; j++) {
-                if (string.Equals(other[j].Word, fusedWord, StringComparison.Ordinal)) return j;
-                if (simpIdx < 0 && fusedSimp.Length > 0 && string.Equals(other[j].Simplified, fusedSimp, StringComparison.Ordinal)) {
-                    simpIdx = j;
-                }
-            }
-            return simpIdx;
-        }
-
-        private static bool HasOtherExactMatch(List<ScoredToken> other, string word, int excludedIdx) {
-            for (int j = 0; j < other.Count; j++) {
-                if (j != excludedIdx && string.Equals(other[j].Word, word, StringComparison.Ordinal)) return true;
-            }
-            return false;
-        }
-
         private static List<string> ExtractWords(List<ScoredToken> tokens) {
             var list = new List<string>(tokens.Count);
             foreach (ScoredToken t in tokens) list.Add(t.Word);
             return list;
-        }
-
-        // One word of a name being scored, with its field, 1-based position, and the weight it counts with
-        // (InitialWeight for single letters, else the stored weight). IsVirtualFused marks two adjacent words joined
-        // into one to match a fused word on the other side.
-        private readonly record struct ScoredToken(
-            NameType NameType,
-            int Position,
-            double EffectiveWeight,
-            NameWord Info,
-            bool IsVirtualFused = false) {
-            public string Word => Info.Word;
-            public string Simplified => Info.Simplified;
-            public double DbWeight => Info.Weight;
-            // False for initials and low-weight particles.
-            public bool IsFullName => Word.Length > 1 && DbWeight >= SearchConstants.FullWordWeight;
-            // Low-weight particles (e.g. de, van, jr) are never penalized; full words and initials are.
-            public bool IsPenalizedWhenUnmatched => Word.Length == 1 || DbWeight >= SearchConstants.FullWordWeight;
         }
 
         private readonly record struct UnmatchedTotals(double GivenWeight, int GivenCount, double FamilyWeight, int FamilyCount);
