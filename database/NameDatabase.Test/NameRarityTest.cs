@@ -26,7 +26,7 @@ namespace SoftWx.Match.NameDatabase.Test {
 
         [TestMethod]
         [DataRow("john", "smith", "john albert", "smith", 0.959, 0.948, MatchTier.Possible)]
-        [DataRow("shanikqua", "pinklewaite", "shanikqua marie", "pinklewaite", 0.959, 0.999, MatchTier.Solid)]
+        [DataRow("shanikqua", "pinklewaite", "shanikqua marie", "pinklewaite", 0.959, 0.980, MatchTier.Solid)]
         [DataRow("shanikwa", "pinklewaite", "shanikqua marie", "pinklewaite", 0.919, 0.954, MatchTier.Solid)]
         [DataRow("jackwalen", "miller", "jackwalen marie", "miller", 0.959, 0.978, MatchTier.Solid)]
         public void RareNamesRaiseTheCombinedScoreAndCommonNamesLowerIt(
@@ -61,8 +61,13 @@ namespace SoftWx.Match.NameDatabase.Test {
             Assert.AreEqual(0.88 + john.RarityAdjustment, CandidateScorer.CombineScores(0.8, 1.0, p, john.RarityAdjustment).Score, Rounding);
             Assert.AreEqual(0.88 + shanikqua.RarityAdjustment, CandidateScorer.CombineScores(0.8, 1.0, p, shanikqua.RarityAdjustment).Score, Rounding);
 
-            // The score never leaves 0 to 1.
-            Assert.AreEqual(1.0, CandidateScorer.CombineScores(null, 0.99, p, 0.05).Score);
+            // A boost closes at most half of the gap to 1, so only a perfect match scores 1.
+            Assert.AreEqual(0.995, CandidateScorer.CombineScores(null, 0.99, p, 0.05).Score, Rounding);
+            Assert.AreEqual(0.95, CandidateScorer.CombineScores(null, 0.90, p, 0.05).Score, Rounding);
+            Assert.AreEqual(0.93, CandidateScorer.CombineScores(null, 0.90, p, 0.03).Score, Rounding);
+
+            // Only the boost is limited that way, and the score never goes below 0.
+            Assert.AreEqual(0.94, CandidateScorer.CombineScores(null, 0.99, p, -0.05).Score, Rounding);
             Assert.AreEqual(0.0, CandidateScorer.CombineScores(null, 0.01, p, -0.05).Score);
         }
 
@@ -101,11 +106,15 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
-        public void ConflictingNamesInitialsAndLowWeightWordsAreNotAdjusted() {
+        public void UnmatchedWordsInitialsAndLowWeightWordsDontCount() {
             SearchParameters p = SearchParameters.CreateDefault();
-            // Marie and Denise conflict, and so do John and Robert.
-            Assert.AreEqual(0.0, Compare("shanikqua marie", "pinklewaite", "shanikqua denise", "pinklewaite", p).RarityAdjustment);
-            Assert.AreEqual(0.0, Compare("john", "smith", "robert", "smith", p).RarityAdjustment);
+            // Marie and Denise conflict, and so do John and Robert, but the words that match still count.
+            NameComparison conflict = Compare("shanikqua marie", "pinklewaite", "shanikqua denise", "pinklewaite", p);
+            Assert.IsTrue(conflict.ConflictWeight > 0.0);
+            Assert.AreEqual(Compare("shanikqua", "pinklewaite", "shanikqua", "pinklewaite", p).RarityAdjustment, conflict.RarityAdjustment);
+            Assert.AreEqual(Compare("neutral", "smith", "neutral", "smith", p).RarityAdjustment,
+                Compare("john", "smith", "robert", "smith", p).RarityAdjustment, Rounding);
+            Assert.AreEqual(0.0, Compare("shanikqua", "pinklewaite", "john", "smith", p).RarityAdjustment);
 
             double pinklewaite = Compare("neutral", "pinklewaite", "neutral", "pinklewaite", p).RarityAdjustment;
             Assert.IsTrue(pinklewaite > 0.0);
@@ -182,8 +191,10 @@ namespace SoftWx.Match.NameDatabase.Test {
 
                 ScoredCandidate shanikqua = Of(Search("Shanikqua", "Pinklewaite", p), idShanikqua);
                 Assert.IsTrue(shanikqua.RarityAdjustment > 0.0);
-                Assert.AreEqual(shanikqua.BestNameComparison!.RarityAdjustment, shanikqua.RarityAdjustment);
-                Assert.AreEqual(shanikqua.RarityAdjustment, shanikqua.BestNameComparison.Details!.Matches.Sum(m => m.RarityAdjustment), Rounding);
+                double boost = shanikqua.BestNameComparison!.RarityAdjustment;
+                Assert.AreEqual(boost, shanikqua.BestNameComparison.Details!.Matches.Sum(m => m.RarityAdjustment), Rounding);
+                Assert.IsTrue(shanikqua.RarityAdjustment < boost, "The boost is limited, because the score is already close to 1.");
+                Assert.AreEqual(1.0 - shanikqua.CompositeScore, shanikqua.RarityAdjustment, Rounding);
 
                 // Both names match equally well, but the second is rarer, so the person is scored by it.
                 ScoredCandidate twoNames = Of(Search("Neutral", "Lopes", p), idTwoNames);

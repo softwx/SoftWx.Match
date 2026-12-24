@@ -136,8 +136,7 @@ namespace SoftWx.Match.PersonSearch {
     /// <param name="IsSpacedFused">True when either side is a collapsed adjacent spaced/fused pair.</param>
     /// <param name="UsedFirstNamePenalty">True when <see cref="SearchParameters.MismatchedFirstNamePenalty"/> applied.</param>
     /// <param name="UsedPositionPenalty">True when <see cref="SearchParameters.MismatchedPositionPenalty"/> applied.</param>
-    /// <param name="RarityAdjustment">The pair's part of <see cref="NameComparison.RarityAdjustment"/>, before its limit.
-    /// It isn't used when other words of the names conflict.</param>
+    /// <param name="RarityAdjustment">The pair's part of <see cref="NameComparison.RarityAdjustment"/>, before its limit.</param>
     public sealed record WordAlignmentDetail(
         string QueryWord,
         NameType QueryNameType,
@@ -170,8 +169,7 @@ namespace SoftWx.Match.PersonSearch {
     /// full given name was matched to another. Such a match is never rated better than
     /// <see cref="MatchTier.Possible"/>.</param>
     /// <param name="RarityAdjustment">An amount to add to the combined score, not to <paramref name="Score"/>: above 0 when
-    /// the matched words are rare names, below 0 when they are common ones, and 0 when any words conflict (see
-    /// <see cref="NameRarity"/>).</param>
+    /// the matched words are rare names, and below 0 when they are common ones (see <see cref="NameRarity"/>).</param>
     /// <param name="Details">The word-by-word breakdown, or <see langword="null"/> unless word details were
     /// requested.</param>
     public sealed record NameComparison(

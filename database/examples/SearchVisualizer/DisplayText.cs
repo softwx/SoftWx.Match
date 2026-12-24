@@ -108,23 +108,44 @@ namespace SoftWx.Match.SearchVisualizer {
         private static string Penalty(string label, double amount) =>
             amount > 0.0 ? string.Create(CultureInfo.InvariantCulture, $", {label} −{amount:0.000}") : "";
 
-        // The tooltip's line for how much rare or common names changed the composite score, with each word pair's part.
-        private static string RarityAdjustment(ScoredCandidate scored) {
+        // How the composite score was computed, such as "(1.000 × 0.60) + (0.927 × 0.40) + 0.015", or null when it is simply
+        // the birthdate score or the name score.
+        private static string? Calculation(ScoredCandidate scored, SearchParameters parameters) {
+            string? scores = (scored.BirthdateScore, scored.NameScore) switch {
+                (double birthdate, double name) => string.Create(CultureInfo.InvariantCulture,
+                    $"({birthdate:0.000} × {parameters.BirthdateWeight:0.00##}) + ({name:0.000} × {parameters.NameWeight:0.00##})"),
+                (null, double name) when scored.RarityAdjustment != 0.0 => name.ToString("0.000", CultureInfo.InvariantCulture),
+                _ => null
+            };
+            return scores == null || scored.RarityAdjustment == 0.0
+                ? scores
+                : string.Create(CultureInfo.InvariantCulture, $"{scores} {scored.RarityAdjustment:+ 0.000;− 0.000}");
+        }
+
+        // The tooltip's lines for how rare or common the matched words are, first in total and then for each word pair. Says so
+        // when the composite score was changed by less than the total.
+        private static IEnumerable<string> RarityAdjustment(ScoredCandidate scored) {
+            const string Format = "+0.000;−0.000";
             var parts = new List<string>();
+            double total = 0.0;
             foreach (WordAlignmentDetail m in scored.BestNameComparison?.Details?.Matches ?? []) {
                 if (m.RarityAdjustment == 0.0) continue;
+                total += m.RarityAdjustment;
                 string words = m.QueryWord == m.CandidateWord ? m.QueryWord : $"{m.QueryWord}≈{m.CandidateWord}";
-                parts.Add(string.Create(CultureInfo.InvariantCulture, $"{words} {m.RarityAdjustment:+0.000;−0.000}"));
+                parts.Add($"{words} {m.RarityAdjustment.ToString(Format, CultureInfo.InvariantCulture)}");
             }
-            return string.Create(CultureInfo.InvariantCulture,
-                $"Rarity adjustment: {scored.RarityAdjustment:+0.000;−0.000} ({string.Join(", ", parts)})");
+            string totalText = total.ToString(Format, CultureInfo.InvariantCulture);
+            string usedText = scored.RarityAdjustment.ToString(Format, CultureInfo.InvariantCulture);
+            yield return $"Rarity adjustment: {totalText}{(usedText == totalText ? "" : $" (limited to {usedText})")}";
+            yield return $"  • {string.Join(", ", parts)}";
         }
 
         // The multi-line breakdown shown in a row's tooltip.
-        public static string MatchTooltip(ScoredCandidate scored) {
+        public static string MatchTooltip(ScoredCandidate scored, SearchParameters parameters) {
             var lines = new List<string>(8) {
                 string.Create(CultureInfo.InvariantCulture, $"Composite: {scored.CompositeScore:0.000} ({scored.Tier})")
             };
+            if (Calculation(scored, parameters) is { } calculation) lines.Add($"  {calculation}");
             if (scored.BirthdateScore.HasValue) {
                 string dobDetail = scored.Candidate.BirthdateMatch is { } variant ? BirthdateMatch(variant) : "No match";
                 lines.Add(string.Create(CultureInfo.InvariantCulture, $"Birthdate: {scored.BirthdateScore.Value:0.000} ({dobDetail})"));
@@ -147,7 +168,7 @@ namespace SoftWx.Match.SearchVisualizer {
                     }
                 }
             }
-            if (scored.RarityAdjustment != 0.0) lines.Add(RarityAdjustment(scored));
+            if (scored.RarityAdjustment != 0.0) lines.AddRange(RarityAdjustment(scored));
             string blockedBy = BlockedBy(scored.Candidate);
             if (!string.IsNullOrEmpty(blockedBy)) {
                 lines.Add($"Found by: {blockedBy}");

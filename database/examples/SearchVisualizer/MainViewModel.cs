@@ -43,12 +43,14 @@ namespace SoftWx.Match.SearchVisualizer {
         private const string ComponentScoreFormat = "0.00";
 
         private readonly ScoredCandidate scored;
+        private readonly SearchParameters parameters;
         private readonly bool heldBackByGivenName;
         private string? matchDetails;
         private string? matchTooltip;
 
-        private CandidateRow(ScoredCandidate scored, bool isRandomSource, bool heldBackByGivenName) {
+        private CandidateRow(ScoredCandidate scored, SearchParameters parameters, bool isRandomSource, bool heldBackByGivenName) {
             this.scored = scored;
+            this.parameters = parameters;
             IsRandomSource = isRandomSource;
             this.heldBackByGivenName = heldBackByGivenName;
         }
@@ -77,15 +79,16 @@ namespace SoftWx.Match.SearchVisualizer {
 
         public string MatchDetails => matchDetails ??= DisplayText.MatchSummary(scored, heldBackByGivenName);
 
-        public string MatchTooltip => matchTooltip ??= DisplayText.MatchTooltip(scored);
+        public string MatchTooltip => matchTooltip ??= DisplayText.MatchTooltip(scored, parameters);
 
         /// <summary>True when this row is the source person picked by Random Search.</summary>
         public bool IsRandomSource { get; }
 
-        public static CandidateRow FromScored(ScoredCandidate scored, int? randomSourcePersonId, double solidMatchThreshold) =>
+        public static CandidateRow FromScored(ScoredCandidate scored, int? randomSourcePersonId, SearchParameters parameters) =>
             new(scored,
+                parameters,
                 randomSourcePersonId.HasValue && scored.Candidate.PersonId == randomSourcePersonId.Value,
-                scored.Tier == MatchTier.Possible && scored.CompositeScore >= solidMatchThreshold);
+                scored.Tier == MatchTier.Possible && scored.CompositeScore >= parameters.SolidMatchThreshold);
     }
 
     /// <summary>View model driving <see cref="MainWindow"/>: database loading, blocking &amp; scoring searches,
@@ -503,7 +506,7 @@ namespace SoftWx.Match.SearchVisualizer {
                         targetRank = idx + 1;
                         targetMatch = cand;
                     }
-                    items.Add(CandidateRow.FromScored(cand, highlightId, parameters.SolidMatchThreshold));
+                    items.Add(CandidateRow.FromScored(cand, highlightId, parameters));
                     idx++;
                 }
             }

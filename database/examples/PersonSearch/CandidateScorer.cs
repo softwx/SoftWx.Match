@@ -162,7 +162,8 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Combines a birthdate score and a name score into one score and its tier.</summary>
         /// <remarks>When both scores are given they are weighted by <see cref="SearchParameters.BirthdateWeight"/>
         /// and <see cref="SearchParameters.NameWeight"/>; when only one is given it is used alone. If everything given
-        /// matched perfectly, the score stays 1 whatever <paramref name="rarityAdjustment"/> is.
+        /// matched perfectly, the score stays 1 whatever <paramref name="rarityAdjustment"/> is. Otherwise the adjustment
+        /// raises it by at most half of the gap to 1, so that only a perfect match scores 1.
         /// The tier comes from the score alone, without the check <see cref="Score"/> makes on given names.</remarks>
         /// <param name="birthdateScore">The birthdate score from 0 to 1, or <see langword="null"/> if the search had no
         /// birthdate.</param>
@@ -184,9 +185,8 @@ namespace SoftWx.Match.PersonSearch {
                 (null, double n) => n,
                 _ => 0.0
             };
-            double score = Math.Round(raw, SearchConstants.ScoreRoundingDecimals);
-            if (score < 1.0) score = Math.Round(score + rarityAdjustment, SearchConstants.ScoreRoundingDecimals);
-            score = Math.Clamp(score, 0.0, 1.0);
+            double score = Math.Clamp(Math.Round(raw, SearchConstants.ScoreRoundingDecimals), 0.0, 1.0);
+            score = NameRarity.AdjustScore(score, rarityAdjustment);
             MatchTier tier = score >= parameters.SolidMatchThreshold ? MatchTier.Solid
                 : score >= parameters.PossibleMatchThreshold ? MatchTier.Possible
                 : MatchTier.NoMatch;

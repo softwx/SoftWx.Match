@@ -196,7 +196,7 @@ namespace SoftWx.Match.PersonSearch {
                 mismatchedPenalty,
                 unmatchedPenalty,
                 GivenNameUnconfirmed: initialForGivenName && !fullGivenNameMatched,
-                NameRarity.ForName(pairRarityTotal, conflictWeight),
+                NameRarity.ForName(pairRarityTotal),
                 details);
         }
 

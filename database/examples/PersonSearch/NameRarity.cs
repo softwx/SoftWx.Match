@@ -20,6 +20,9 @@ namespace SoftWx.Match.PersonSearch {
         // The most the words of one name can add or subtract together. Only names with many words get near it.
         private const double MaxAdjustment = 0.05;
 
+        // The most of the gap between the combined score and 1 that rare names can close, so that only a perfect match scores 1.
+        private const double MaxShareOfGap = 0.5;
+
         private readonly double neutralFrequency;
         private readonly double adjustmentPerTenfold;
 
@@ -51,11 +54,16 @@ namespace SoftWx.Match.PersonSearch {
             return adjustmentPerTenfold * Math.Log10(neutralFrequency / frequency) * similarity;
         }
 
-        // The adjustment for a whole name, from the sum of its pairs. Names with conflicting words get none, because matching
-        // the rest of a name says little when part of it is wrong.
-        internal static double ForName(double pairTotal, double conflictWeight) =>
-            conflictWeight > 0.0
-                ? 0.0
-                : Math.Round(Math.Clamp(pairTotal, -MaxAdjustment, MaxAdjustment), SearchConstants.ScoreRoundingDecimals);
+        // The adjustment for a whole name, from the sum of its matched pairs. Unmatched words don't count here; the name score
+        // already has penalties for them.
+        internal static double ForName(double pairTotal) =>
+            Math.Round(Math.Clamp(pairTotal, -MaxAdjustment, MaxAdjustment), SearchConstants.ScoreRoundingDecimals);
+
+        // Adds a name's adjustment to the combined score. A perfect match stays 1, however common the name is.
+        internal static double AdjustScore(double score, double rarityAdjustment) {
+            if (score >= 1.0) return score;
+            double adjusted = score + Math.Min(rarityAdjustment, (1.0 - score) * MaxShareOfGap);
+            return Math.Max(0.0, Math.Round(adjusted, SearchConstants.ScoreRoundingDecimals));
+        }
     }
 }
