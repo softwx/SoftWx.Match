@@ -141,7 +141,8 @@ namespace SoftWx.Match.PersonSearch {
 
                 double finalAlignedSim = Math.Round(pc.BaseSimilarity * finalFactor, SearchConstants.ScoreRoundingDecimals);
                 matchedScore += finalAlignedSim * pc.EffectiveWeight;
-                double rarityAdjustment = rarity?.ForPair(qt, ct, finalAlignedSim) ?? 0.0;
+                // A name is just as rare in the wrong place, so the penalties for that don't apply here.
+                double rarityAdjustment = rarity?.ForPair(qt, ct, pc.BaseSimilarity) ?? 0.0;
                 pairRarityTotal += rarityAdjustment;
                 matches?.Add(new WordAlignmentDetail(
                     qt.Word,

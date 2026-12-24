@@ -43,8 +43,8 @@ namespace SoftWx.Match.PersonSearch {
         }
 
         // The part of the adjustment that comes from one matched pair of words: above 0 when both are rare, and below 0 when
-        // either is common. A less similar pair counts for less. Initials and low-weight words such as "de" say nothing about
-        // rarity.
+        // either is common. The less similar the words are, the less the pair counts, because they may not be the same name.
+        // Initials and low-weight words such as "de" say nothing about rarity.
         internal double ForPair(ScoredToken query, ScoredToken candidate, double similarity) {
             if (!query.IsFullName || !candidate.IsFullName) return 0.0;
             int frequency = Math.Max(1, Math.Max(query.Info.Frequency, candidate.Info.Frequency));

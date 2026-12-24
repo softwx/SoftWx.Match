@@ -552,7 +552,8 @@ dotnet publish examples/SearchVisualizer -p:PublishProfile=win-x64
     `John Albert Smith` drops from Solid to Possible, and `Shanikwa Pinklewaite` / `Shanikqua Marie Pinklewaite` rises
     from Possible to Solid.
     - Each pair of full words adds `NameWeight × 0.0175 × log10(people / (500 × count)) × similarity`, where `count` is
-      `NameWord.Frequency` of the pair's more common word. A word that 1 person in 500 has changes nothing.
+      `NameWord.Frequency` of the pair's more common word, and `similarity` leaves out the penalties for words in a
+      different field or position. A word that 1 person in 500 has changes nothing.
     - The total is limited to ±0.05. It is 0 when any words of the names conflict, and a perfect match of everything
       searched for always stays 1.
     - It is used only when the database has at least `MinPeopleForRarity` people (100,000 by default), because almost

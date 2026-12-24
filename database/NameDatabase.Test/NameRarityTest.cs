@@ -86,10 +86,14 @@ namespace SoftWx.Match.NameDatabase.Test {
             Assert.AreEqual(tenfold * Math.Log10(1_000.0 / 6_579) * pair.AlignedSimilarity, typo.RarityAdjustment, Rounding);
             Assert.AreEqual(typo.RarityAdjustment, Compare("neutral", "smith", "neutral", "smithe", p).RarityAdjustment);
 
-            // Swapped given and family names match less well, so they are adjusted less.
-            NameComparison swapped = Compare("pinklewaite", "shanikqua", "shanikqua", "pinklewaite", p);
-            Assert.IsTrue(swapped.RarityAdjustment > 0.0);
-            Assert.IsTrue(swapped.RarityAdjustment < Compare("shanikqua", "pinklewaite", "shanikqua", "pinklewaite", p).RarityAdjustment);
+            // Words in a different field or position lower the name score, but the names are just as rare.
+            NameComparison inPlace = Compare("shanikqua smith", "miller", "shanikqua smith", "miller", p);
+            foreach ((string given, string family) in new[] { ("miller", "shanikqua smith"), ("smith shanikqua", "miller"), ("shanikqua", "miller smith") }) {
+                NameComparison moved = Compare("shanikqua smith", "miller", given, family, p);
+                Assert.AreEqual(3, moved.Details!.Matches.Count);
+                Assert.IsTrue(moved.Score < inPlace.Score);
+                Assert.AreEqual(inPlace.RarityAdjustment, moved.RarityAdjustment, Rounding);
+            }
 
             // A smaller name weight makes the adjustment smaller too.
             p.BirthdateWeight = 0.8;
