@@ -82,6 +82,12 @@ namespace SoftWx.Match {
         /// <summary>The longest simplified key with a short-key penalty.</summary>
         public const int MaxShortKeyLength = 3;
 
+        /// <summary>The decimals similarities are rounded to after a penalty (see <see cref="Apply"/>).</summary>
+        internal const int SimilarityDecimals = 12;
+
+        // The decimals a penalty is written with (see Format).
+        private const int PenaltyDecimals = 4;
+
         private const string ShortKeyPrefix = "ShortKey";
 
         private readonly Dictionary<MatchMethod, double> _values;
@@ -163,7 +169,7 @@ namespace SoftWx.Match {
         /// <returns><paramref name="raw"/> − <paramref name="penalty"/>, or 0 if that is below 0. The result is
         /// rounded to 12 decimals, so that equal-looking similarities are equal: 0.95 − 0.05 is 0.9000000000000000
         /// rather than 0.8999999999999999, and ties with 1.0 − 0.10 like it should.</returns>
-        public static double Apply(double raw, double penalty) => Math.Max(0, Math.Round(raw - penalty, 12));
+        public static double Apply(double raw, double penalty) => Math.Max(0, Math.Round(raw - penalty, SimilarityDecimals));
 
         /// <summary>Whether the file these were loaded from held multipliers (an <c>adjustment</c> column), now
         /// converted to penalties. Saving writes them as penalties.</summary>
@@ -215,7 +221,7 @@ namespace SoftWx.Match {
                 }
                 // A short-key penalty is always a penalty: an old multipliers file never had one.
                 if (shortLength > 0) result._shortKey[shortLength] = value;
-                else result._values[method] = multipliers ? Math.Round(1 - value, 4) : value;
+                else result._values[method] = multipliers ? Math.Round(1 - value, PenaltyDecimals) : value;
             }
             return result;
         }

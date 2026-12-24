@@ -564,7 +564,7 @@ namespace SoftWx.Match {
 
         [TestMethod]
         public void SharedBigramsCountRepeatsOnce() {
-            var (shared, n1, n2) = WordMatcher.SharedBigrams("anna", "annann");
+            var (shared, n1, n2) = MatchExplainer.SharedBigrams("anna", "annann");
             CollectionAssert.AreEqual(new[] { "an", "nn", "na" }, shared);
             Assert.AreEqual((3, 5), (n1, n2));
         }
@@ -587,7 +587,7 @@ namespace SoftWx.Match {
             string[] words = ["martha", "marhta", "dwayne", "duane", "dixon", "dicksonx", "jon", "john", "ab", "ba",
                 "katherine", "cathrine", "william", "bill", "a", "a", "abc", "xyz", "michael", "michelle"];
             for (int i = 0; i < words.Length; i += 2) {
-                string text = WordMatcher.ExplainJaroWinkler(words[i], words[i + 1]);
+                string text = MatchExplainer.ExplainJaroWinkler(words[i], words[i + 1]);
                 double expected = Similarity.JaroWinkler(words[i], words[i + 1]);
                 if (expected == 0) {
                     StringAssert.StartsWith(text, "No letters match", words[i]);
@@ -597,7 +597,7 @@ namespace SoftWx.Match {
                 string last = System.Text.RegularExpressions.Regex.Matches(text, @"\d+\.\d+")[^1].Value;
                 Assert.AreEqual(Math.Round(expected, 4), double.Parse(last, System.Globalization.CultureInfo.InvariantCulture), 1e-9, text);
             }
-            StringAssert.StartsWith(WordMatcher.ExplainJaroWinkler("martha", "marhta"),
+            StringAssert.StartsWith(MatchExplainer.ExplainJaroWinkler("martha", "marhta"),
                 "6 matching letters (within 2 places), 1 transposition: Jaro = (6/6 + 6/6 + 5/6) / 3 = 0.9444. Prefix of 3:");
         }
 
