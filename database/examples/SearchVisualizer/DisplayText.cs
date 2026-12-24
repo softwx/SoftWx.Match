@@ -150,7 +150,7 @@ namespace SoftWx.Match.SearchVisualizer {
             if (scored.RarityAdjustment != 0.0) lines.Add(RarityAdjustment(scored));
             string blockedBy = BlockedBy(scored.Candidate);
             if (!string.IsNullOrEmpty(blockedBy)) {
-                lines.Add($"Blocked by: {blockedBy}");
+                lines.Add($"Found by: {blockedBy}");
             }
             return string.Join(Environment.NewLine, lines);
         }

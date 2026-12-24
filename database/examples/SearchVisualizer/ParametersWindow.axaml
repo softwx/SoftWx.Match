@@ -87,8 +87,8 @@
         </Border>
       </TabItem>
 
-      <!-- Tab 2: Name Blocking controls, reviewed Name Group toggles, and Name alignment penalties -->
-      <TabItem Header="Name Blocking &amp; Structure">
+      <!-- Tab 2: Controls for finding candidates by name (blocking), reviewed Name Group toggles, and Name alignment penalties -->
+      <TabItem Header="Finding &amp; Scoring Names">
         <Border Classes="tabPage">
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="6">
@@ -100,19 +100,20 @@
                 <CheckBox Grid.Column="3" Content="Cultural" IsChecked="{Binding UseCultureGroupings}" />
               </Grid>
 
-              <TextBlock Text="Name Blocking Controls (used when blocking by name)" Classes="sectionHeader" />
-              <CheckBox Content="Use Amphone phonetic blocking (filtered by Damerau below)" IsChecked="{Binding UseAmphoneBlocking}" />
+              <TextBlock Text="Finding Candidates by Name (used when no birthdate is entered)" Classes="sectionHeader"
+                         ToolTip.Tip="This step is often called blocking." />
+              <CheckBox Content="Find names that sound alike with Amphone (filtered by Damerau below)" IsChecked="{Binding UseAmphoneBlocking}" />
               <CheckBox Content="Use spaced vs. fused word expansion (e.g. Mary Ann ↔ MaryAnn)" IsChecked="{Binding UseSpacedFusedBlocking}" />
               <Grid ColumnDefinitions="235,85,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" Margin="0,4,0,0">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Phonetic min Damerau (0–1.0):" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
                 <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding PhoneticBlockingMinDamerau}" />
-                <TextBlock Grid.Row="0" Grid.Column="2" Text="Drops noisy Amphone hits in Pass 1" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
+                <TextBlock Grid.Row="0" Grid.Column="2" Text="Drops sound-alikes that are spelled too differently" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
 
                 <TextBlock Grid.Row="1" Grid.Column="0" Text="Rare-word max freq. (0 = off):" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
                 <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding RareWordMaxFrequency}" />
                 <TextBlock Grid.Row="1" Grid.Column="2" Text="Per query slot total frequency" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
 
-                <TextBlock Grid.Row="2" Grid.Column="0" Text="Max name-blocked candidates:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Max candidates found by name:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
                 <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding MaxNameCandidates}" />
                 <TextBlock Grid.Row="2" Grid.Column="2" Text="1 to 50,000" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
               </Grid>
@@ -164,7 +165,7 @@
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="6">
               <TextBlock Text="Method Confidence Penalties (0–1.0; defaults match Data/matchadjustments.csv)" Classes="sectionHeader" Margin="0,0,0,4" />
-              <TextBlock Text="Penalties are subtracted from a method's similarity (0 = no penalty). Simplified Name, Name Group, and Amphone also weight Pass-2 blocking priority."
+              <TextBlock Text="Penalties are subtracted from a method's similarity (0 = no penalty). Simplified Name, Name Group, and Amphone also help choose which candidates to keep when a name search finds too many."
                          Classes="dim" TextWrapping="Wrap" Margin="0,0,0,4" />
 
               <Grid ColumnDefinitions="185,85,28,185,85" RowDefinitions="Auto,Auto" RowSpacing="6">

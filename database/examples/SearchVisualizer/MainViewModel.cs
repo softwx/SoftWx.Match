@@ -462,7 +462,7 @@ namespace SoftWx.Match.SearchVisualizer {
                 ? $"{scored.Candidates.Count:N0}+ candidates (capped at {parameters.MaxNameCandidates:N0})"
                 : $"{scored.Candidates.Count:N0} candidate{(scored.Candidates.Count == 1 ? "" : "s")}";
             string tiersPart = $"({scored.SolidCount:N0} solid · {scored.PossibleCount:N0} possible · {scored.NoMatchCount:N0} no match)";
-            string timingPart = $"{scored.TotalElapsed.TotalMilliseconds:F1} ms (block {blocking.Elapsed.TotalMilliseconds:F1}, score {scored.ScoringElapsed.TotalMilliseconds:F1})";
+            string timingPart = $"{scored.TotalElapsed.TotalMilliseconds:F1} ms (find {blocking.Elapsed.TotalMilliseconds:F1}, score {scored.ScoringElapsed.TotalMilliseconds:F1})";
 
             string sourceHit = "";
             if (highlightId.HasValue) {
