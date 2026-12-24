@@ -182,6 +182,10 @@ namespace SoftWx.Match.PersonBuilder.Sqlite {
             QueryInt64(connection, "SELECT COUNT(*) FROM NameWord"),
             QueryInt64(connection, "SELECT COUNT(*) FROM PersonNameToNameWord"),
             QueryInt64(connection, "SELECT COUNT(DISTINCT Birthdate) FROM Person"),
+            QueryDouble(connection, """
+                SELECT COALESCE(1.0 * SUM(People * (People - 1)) / SUM(People), 0)
+                FROM (SELECT COUNT(*) AS People FROM Person GROUP BY Birthdate)
+                """),
             QueryInt64(connection, "SELECT COUNT(*) FROM PersonBuilderTruth"));
 
         private static string ReadLinkedScript(string relativePath) {
@@ -198,10 +202,16 @@ namespace SoftWx.Match.PersonBuilder.Sqlite {
             cmd.ExecuteNonQuery();
         }
 
-        private static long QueryInt64(SqliteConnection connection, string sql) {
+        private static long QueryInt64(SqliteConnection connection, string sql) =>
+            Convert.ToInt64(QueryScalar(connection, sql), CultureInfo.InvariantCulture);
+
+        private static double QueryDouble(SqliteConnection connection, string sql) =>
+            Convert.ToDouble(QueryScalar(connection, sql), CultureInfo.InvariantCulture);
+
+        private static object? QueryScalar(SqliteConnection connection, string sql) {
             using SqliteCommand cmd = connection.CreateCommand();
             cmd.CommandText = sql;
-            return Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+            return cmd.ExecuteScalar();
         }
     }
 }

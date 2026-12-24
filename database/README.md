@@ -19,7 +19,7 @@ part of the NuGet package.
   ```bash
   sqlite3 sqlite/example.db ".read sqlite/schema.sql" ".read lowweightwords.sql" ".read sqlite/example.sql" "VACUUM"
   ```
-- **Generate a larger sample SQLite database** (default `10,000` people, up to `500,000`, written to `people.db` next to
+- **Generate a larger sample SQLite database** (default `10,000` people, up to `1,000,000`, written to `people.db` next to
   the executable without touching `sqlite/example.db`) and **explore blocking interactively** with `SearchVisualizer`
   (when using `dotnet run`, pass `--db` or set `SOFTWX_EXAMPLE_DB` so both apps point at the same file; published builds
   share `database/examples/publish/<rid>/people.db` automatically):
@@ -37,7 +37,7 @@ part of the NuGet package.
 | `sqlite/example.db` | Pre-built SQLite database generated from `sqlite/schema.sql`, `lowweightwords.sql`, and `sqlite/example.sql`. |
 | `NameDatabase/` | `PersonNameDatabase` C# class (`.NET 10`, zero database-driver NuGet dependencies). |
 | `examples/PersonBuilder/` | Console app that generates a realistic, reproducible SQLite sample database (`people.db`, git-ignored) for blocking and scoring experiments. |
-| `examples/PersonSearch/` | Shared `.NET 10` SQLite blocking library (pure UDF-free SQL, birthdate variants, tunable parameters, and random mangled search generator). |
+| `examples/PersonSearch/` | Shared `.NET 10` SQLite blocking library (pure UDF-free SQL, birthdate variants, and tunable parameters). |
 | `examples/SearchVisualizer/` | Cross-platform Avalonia desktop app (Windows & Linux) for interactive person search, random mangled tests, and live parameter tuning. |
 | `NameDatabase.Test/` | MSTest suite covering `PersonNameDatabase`, `PersonBuilder`, `PersonSearch`, the example search queries, and `sqlite/example.db` parity. |
 | `SoftWx.Match.Database.sln`, `Directory.Build.props` | Solution and build settings for `NameDatabase`, `examples/*`, and `NameDatabase.Test`. |
@@ -472,8 +472,8 @@ dotnet publish examples/PersonBuilder -p:PublishProfile=linux-x64
   (`Sulaiman bin Rashid al Tikriti`, `María del Carmen García López`), and `Data/namegroups.csv` (always loaded in full into `SimplifiedNameGroup`).
   A person's names keep to one source, so uncommon diacritics don't mix with English names: about 95% of ordinary names
   are from North Carolina and 5% from Wikidata. Output is deterministic for a given `--seed` and set of `Data/` files.
-- **Cohorts & birthdates:** Generates up to `500,000` people, all with non-null birthdates spaced to average `min(5% of count, 100)`
-  people per birthdate. About 75% form a diverse base population (with ~5% having a second `PersonName`), and ~25% are
+- **Cohorts & birthdates:** Generates up to `1,000,000` people, all with non-null birthdates spaced to average `min(5% of count, 100)`
+  people per birthdate, or the average given by `--people-per-birthdate <n>`. About 75% form a diverse base population (with ~5% having a second `PersonName`), and ~25% are
   intentional pairs anchored to base people — real variant spellings/name-group partners, extra/missing non-conflicting
   words, conflicting middle names/surnames/suffixes, spaced vs. fused forms, and a small slice of full/partial field
   transpositions — with 75% exact and 25% fuzzy birthdates. Derived pairs are recorded in a compact
@@ -562,8 +562,9 @@ dotnet publish examples/SearchVisualizer -p:PublishProfile=win-x64
   - Combines birthdate and name scores via `BirthdateWeight` / `NameWeight` (`1 - BirthdateWeight`), sorts by rating and
     then score, and groups rows under **Solid**, **Possible**, and **No Match** dividers (hover any candidate row for the full word-by-word score breakdown).
 - **Random Search & Parameters dialog:** **Random Search** picks a random person with a birthdate from the database,
-  applies realistic weighted manglings (missing/added word, DB-backed spelling/nickname variant or typo, rarely a `0` for an `o`, birthdate
-  variant, partial or rare full transposition — always keeping a birthdate and never an exact match), highlights the
+  applies realistic manglings (most often a DB-backed spelling/nickname variant or typo, or a missing/added word, then a
+  birthdate variant; now and then a suffix on the family name or the first of two surnames in the given names; rarely
+  swapped words, swapped given and family names, or a `0` for an `o` — always keeping a birthdate and never an exact match), highlights the
   source person, and reports its rank, tier, and score. **Options > Parameters...** opens a 3-tab dialog to edit or reset every threshold, weight,
   birthdate variant score, blocking control, alignment/structure lever, and word-similarity penalty.
 

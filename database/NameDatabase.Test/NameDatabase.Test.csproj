@@ -20,6 +20,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Linked because the tests don't reference the desktop app. -->
+    <Compile Include="..\examples\SearchVisualizer\NameWordErrors.cs" Link="SearchVisualizer\NameWordErrors.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="..\lowweightwords.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\sqlite\*.sql" Link="sqlite\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\sqlserver\*.sql" Link="sqlserver\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

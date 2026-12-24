@@ -6,6 +6,7 @@
 using System;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SoftWx.Match.Examples;
 using SoftWx.Match.PersonBuilder;
 
 namespace SoftWx.Match.NameDatabase.Test {

@@ -17,7 +17,8 @@ namespace SoftWx.Match.PersonBuilder {
         string DatabasePath,
         int Seed,
         bool Force,
-        bool ShowHelp);
+        bool ShowHelp,
+        int? PeoplePerBirthdate = null);
 
     /// <summary>Console entry point that creates and populates a realistic SQLite sample database for SoftWx.Match.</summary>
     internal static class Program {
@@ -68,6 +69,7 @@ namespace SoftWx.Match.PersonBuilder {
             string? dbPath = null;
             int seed = DefaultSeed;
             bool force = false;
+            int? peoplePerBirthdate = null;
 
             for (int i = 0; i < args.Length; i++) {
                 string arg = args[i];
@@ -100,6 +102,14 @@ namespace SoftWx.Match.PersonBuilder {
                             return false;
                         }
                         break;
+                    case "--people-per-birthdate":
+                        if (i + 1 >= args.Length || !int.TryParse(args[++i], CultureInfo.InvariantCulture, out int average)) {
+                            options = null;
+                            error = "--people-per-birthdate requires an integer value.";
+                            return false;
+                        }
+                        peoplePerBirthdate = average;
+                        break;
                     case "--force":
                         force = true;
                         break;
@@ -120,7 +130,16 @@ namespace SoftWx.Match.PersonBuilder {
                 return false;
             }
 
-            options = new BuilderOptions(count, ExampleDatabasePath.Resolve(dbPath), seed, force, ShowHelp: false);
+            int minPeoplePerBirthdate = NameGenerator.ComputeMinPeoplePerBirthdate(count);
+            if (peoplePerBirthdate < minPeoplePerBirthdate) {
+                options = null;
+                error = $"--people-per-birthdate must be at least {minPeoplePerBirthdate:N0} for {count:N0} people " +
+                    $"(got {peoplePerBirthdate:N0}). Birthdates can't start before {NameGenerator.EarliestDate.Year}.";
+                return false;
+            }
+
+            options = new BuilderOptions(
+                count, ExampleDatabasePath.Resolve(dbPath), seed, force, ShowHelp: false, peoplePerBirthdate);
             error = null;
             return true;
         }
@@ -143,10 +162,10 @@ namespace SoftWx.Match.PersonBuilder {
                 () => ExampleDatabase.CreateFreshDatabase(options.DatabasePath, sources.NameGroupsCsvPath, options.Force));
 
             using (database) {
-                int days = NameGenerator.ComputeDateRangeDays(options.Count);
+                int days = NameGenerator.ComputeDateRangeDays(options.Count, options.PeoplePerBirthdate);
                 List<GeneratedPerson> people = RunStep(output,
                     $"Generating {options.Count:N0} people (seed {options.Seed}, {days:N0} birthdates ending {NameGenerator.EndDate:yyyy-MM-dd})",
-                    () => new NameGenerator(sources).Generate(options.Count, options.Seed));
+                    () => new NameGenerator(sources).Generate(options.Count, options.Seed, options.PeoplePerBirthdate));
 
                 RunStep(output, "Inserting and indexing people", () => InsertAndIndexPeople(database, people, output));
                 RunStep(output, "Updating word frequencies", database.UpdateFrequencies);
@@ -200,7 +219,7 @@ namespace SoftWx.Match.PersonBuilder {
             output.WriteLine(
                 $"  Person: {summary.PersonCount:N0} | PersonName: {summary.NameCount:N0} | NameWord: {summary.WordCount:N0} | " +
                 $"Links: {summary.LinkCount:N0} | NameGroups: {nameGroupsLoaded:N0} | Truth rows: {summary.TruthCount:N0}");
-            output.WriteLine($"  Distinct birthdates: {summary.DistinctBirthdateCount:N0} (avg {(double)summary.PersonCount / Math.Max(1, summary.DistinctBirthdateCount):F1} people/date)");
+            output.WriteLine($"  Distinct birthdates: {summary.DistinctBirthdateCount:N0} (a typical person shares theirs with {summary.AverageOthersSharingBirthdate:N0} others)");
 
             PrintSampleCohorts(people, output);
         }
@@ -230,10 +249,12 @@ namespace SoftWx.Match.PersonBuilder {
                 PersonBuilder — creates and populates a sample SQLite person-matching database.
 
                 Usage:
-                  PersonBuilder [count] [--count <n>] [--db <path>] [--seed <int>] [--force]
+                  PersonBuilder [count] [--count <n>] [--people-per-birthdate <n>] [--db <path>] [--seed <int>] [--force]
 
                 Options:
                   count, --count <n>  Number of people to generate (1..{NameGenerator.MaxPeople:N0}; default: {DefaultCount:N0})
+                  --people-per-birthdate <n>
+                                      Average number of people who share each birthdate (default: {NameGenerator.DefaultPeoplePerBirthdate}, or fewer below 2,000 people)
                   --db <path>         SQLite output file (default: {ExampleDatabasePath.EnvVarName} or {ExampleDatabasePath.DefaultFileName} next to the executable)
                   --seed <int>        Random seed for reproducible generation (default: {DefaultSeed})
                   --force             Overwrite an existing database without prompting (also allows files outside database/examples/)

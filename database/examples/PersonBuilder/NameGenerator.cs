@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SoftWx.Match.Examples;
 using SoftWx.Match.NameDatabase;
 using SoftWx.Match.PersonSearch;
 
@@ -32,7 +33,13 @@ namespace SoftWx.Match.PersonBuilder {
     /// conflict cohorts, and controlled-density non-null birthdates.</summary>
     internal sealed class NameGenerator {
         /// <summary>Maximum number of people that <c>PersonBuilder</c> will generate in one run.</summary>
-        public const int MaxPeople = 500_000;
+        public const int MaxPeople = 1_000_000;
+
+        /// <summary>The average number of people who share each birthdate, unless another number is asked for.</summary>
+        public const int DefaultPeoplePerBirthdate = 100;
+
+        // The default spreads a small number of people over at least this many birthdates, or one each if there are fewer people.
+        private const int MinDefaultBirthdates = 20;
 
         internal const int MaxNameFieldLength = 256;
 
@@ -52,6 +59,9 @@ namespace SoftWx.Match.PersonBuilder {
 
         /// <summary>Latest birthdate generated (date range extends backwards from here).</summary>
         public static readonly DateOnly EndDate = new(2005, 12, 31);
+
+        /// <summary>The earliest the range of birthdates can start.</summary>
+        public static readonly DateOnly EarliestDate = new(1900, 1, 1);
 
         // Common Spanish & French accents (including ñ and ç) applied sparingly to NC words.
         internal static readonly Dictionary<string, string> AccentedForms = new(StringComparer.Ordinal) {
@@ -105,12 +115,28 @@ namespace SoftWx.Match.PersonBuilder {
             wikidataOtherGiven = sources.WikidataGiven.Where(name => AbdulNames.GetRoot(name) == null).ToArray();
         }
 
-        /// <summary>Computes the number of distinct calendar days so that average people per birthdate is
-        /// <c>min(5% of count, 100)</c> (never exceeding 100).</summary>
-        public static int ComputeDateRangeDays(int count) {
+        /// <summary>Computes how many days to spread the birthdates over.</summary>
+        /// <param name="count">The number of people.</param>
+        /// <param name="peoplePerBirthdate">The average number of people per birthdate, or <see langword="null"/> for the
+        /// default: <c>min(5% of count, 100)</c>.</param>
+        /// <returns>The number of days, rounded up so that the average is never more than was asked for.</returns>
+        public static int ComputeDateRangeDays(int count, int? peoplePerBirthdate = null) {
             ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
-            return count < 20 ? count : Math.Max(20, (int)Math.Ceiling(count / 100.0));
+            if (peoplePerBirthdate is int requested) {
+                ArgumentOutOfRangeException.ThrowIfLessThan(requested, 1, nameof(peoplePerBirthdate));
+                return DivideRoundingUp(count, requested);
+            }
+            return Math.Max(Math.Min(count, MinDefaultBirthdates), DivideRoundingUp(count, DefaultPeoplePerBirthdate));
         }
+
+        /// <summary>Computes the smallest average number of people per birthdate that keeps every birthdate from
+        /// <see cref="EarliestDate"/> on.</summary>
+        /// <param name="count">The number of people.</param>
+        /// <returns>The smallest average.</returns>
+        public static int ComputeMinPeoplePerBirthdate(int count) =>
+            DivideRoundingUp(count, EndDate.DayNumber - EarliestDate.DayNumber + 1);
+
+        private static int DivideRoundingUp(int value, int divisor) => (value + divisor - 1) / divisor;
 
         /// <summary>Generates a fuzzy birthdate variant via <see cref="BirthdateVariants"/> distinct from
         /// <paramref name="original"/> and at most <see cref="EndDate"/>.</summary>
@@ -154,12 +180,12 @@ namespace SoftWx.Match.PersonBuilder {
             return TitleCaseAscii(ncWord);
         }
 
-        public List<GeneratedPerson> Generate(int count, int seed) {
+        public List<GeneratedPerson> Generate(int count, int seed, int? peoplePerBirthdate = null) {
             ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(count, MaxPeople);
 
             var random = new Random(seed);
-            int days = ComputeDateRangeDays(count);
+            int days = ComputeDateRangeDays(count, peoplePerBirthdate);
             DateOnly startDate = EndDate.AddDays(-(days - 1));
 
             int variantCount = (int)(count * 0.08);
@@ -423,7 +449,7 @@ namespace SoftWx.Match.PersonBuilder {
             if (random.Next(2) == 0) {
                 string extra = PickExtraGivenName(anchorGiven, source, random);
                 // Keep any generational suffix at the end of GivenNames.
-                string expanded = givenUnits.Length > 1 && IsSuffix(givenUnits[^1])
+                string expanded = givenUnits.Length > 1 && NameUnits.IsSuffix(givenUnits[^1])
                     ? $"{string.Join(' ', givenUnits[..^1])} {extra} {givenUnits[^1]}"
                     : $"{anchorGiven} {extra}";
                 if (expanded.Length <= MaxNameFieldLength) return (expanded, anchorFamily);
@@ -481,7 +507,7 @@ namespace SoftWx.Match.PersonBuilder {
                 if (fusedFamily.Length <= MaxNameFieldLength) return (anchorGiven, fusedFamily);
             }
             string[] givenTokens = anchorGiven.Split([' ', '-'], StringSplitOptions.RemoveEmptyEntries);
-            if (givenTokens.Length >= 2 && !givenTokens[1].EndsWith('.') && givenTokens[1].Length >= 2 && !IsSuffix(givenTokens[1]) && !IsAbdulAlone(anchorGiven)) {
+            if (givenTokens.Length >= 2 && !givenTokens[1].EndsWith('.') && givenTokens[1].Length >= 2 && !NameUnits.IsSuffix(givenTokens[1]) && !IsAbdulAlone(anchorGiven)) {
                 string fusedGiven = givenTokens[0] + givenTokens[1].ToLowerInvariant()
                     + (givenTokens.Length > 2 ? " " + string.Join(' ', givenTokens[2..]) : "");
                 if (fusedGiven.Length <= MaxNameFieldLength) return (fusedGiven, anchorFamily);
@@ -492,8 +518,6 @@ namespace SoftWx.Match.PersonBuilder {
         // True for "Abdul Michael", whose words can't be fused into one the way "Abdulkarim" is.
         private static bool IsAbdulAlone(string given) =>
             AbdulNames.GetRoot(given) is string root && !AbdulNames.IsTheophoricRoot(root);
-
-        private static bool IsSuffix(string token) => FlipSuffix(token) != null;
 
         private static string? FlipSuffix(string token) => token.TrimEnd('.').ToUpperInvariant() switch {
             "JR" => "Sr.",

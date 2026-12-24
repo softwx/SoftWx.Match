@@ -31,29 +31,36 @@ namespace SoftWx.Match.SearchVisualizer {
         }
     }
 
-    // Picks a random person from the database and applies one or more realistic data-entry manglings (missing or
-    // added name word, spelling or nickname variant, typo, 0 for o, birthdate variant, partial or rare full field
-    // transposition) for the Random Search button. The search always has a birthdate, so it's never name-only.
+    // Picks a random person from the database and applies one or more realistic data-entry manglings for the Random
+    // Search button. The most common are a different spelling, nickname or typo, and a missing or added name word, then a
+    // birthdate variant. Now and then words of the name are in the wrong place, or an o is a 0. The search always has a
+    // birthdate, so it's never name-only.
     internal static class RandomSearchGenerator {
         private const int DbVariantLimit = 12;
+
+        // What is mangled: the name, the birthdate, or both.
+        private const double NameOnlyChance = 0.65;
+        private const double BirthdateOnlyChance = 0.10;
+
+        private const double SecondNameErrorChance = 0.35;
+
+        // How often a missing word is chosen over an added one, for a name that allows either.
+        private const double DroppedWordChance = 0.70;
+
+        // Chances of the rare name errors, for a name that allows them. About 1 person in 16 has a suffix, and 1 in 5 has
+        // two family names.
+        private const double MovedSuffixChance = 0.75;
+        private const double MovedFirstSurnameChance = 0.15;
+        private const double SwappedWordsChance = 0.01;
+        private const double SwappedFieldsChance = 0.01;
+
         private const double ZeroForOChance = 0.02;
+
         private const string LabelAddedMiddleWord = "added middle word";
         private const string LabelDroppedWord = "dropped word";
         private const string LabelSwappedLetters = "swapped letters";
         private const string LabelDoubledLetter = "doubled letter";
         private const string LabelSpellingVariant = "spelling variant";
-
-        private static readonly string[] ExtraMiddleWords = [
-            "A.", "B.", "C.", "D.", "E.", "J.", "L.", "M.", "R.", "S.",
-            "Marie", "Ann", "Lee", "Lynn", "Michael", "James", "David", "Rose", "Grace", "Ray"
-        ];
-
-        private enum NameMangleKind {
-            WordCount = 0,
-            SpellingOrNickname = 1,
-            PartialTranspose = 2,
-            FullTranspose = 3
-        }
 
         // Picks a random person with a birthdate from the database and mangles their name and/or birthdate.
         public static RandomSearchSample Generate(IVisualizerDatabase database, SearchParameters parameters, Random? random = null) {
@@ -84,15 +91,11 @@ namespace SoftWx.Match.SearchVisualizer {
             DateOnly dob = origDob;
             var applied = new List<string>(4);
 
-            // Mangle 65% name only, 25% name + DOB, 10% DOB only.
             double roll = random.NextDouble();
-            bool mangleName = roll < 0.90;
-            bool mangleDob = roll >= 0.65;
+            bool mangleName = roll < 1 - BirthdateOnlyChance;
+            bool mangleDob = roll >= NameOnlyChance;
 
-            if (mangleName) {
-                int targetNameEdits = random.NextDouble() < 0.65 ? 1 : 2;
-                ApplyNameMangles(ref given, ref family, targetNameEdits, random, dbVariantLookup, applied);
-            }
+            if (mangleName) MangleName(ref given, ref family, random, dbVariantLookup, applied);
 
             if (mangleDob && TryMangleBirthdate(origDob, parameters, random, out dob, out string? dobLabel)) {
                 applied.Add(dobLabel);
@@ -101,17 +104,10 @@ namespace SoftWx.Match.SearchVisualizer {
             // Strictly guarantee the returned query is never an exact match to the source record.
             if (IsExactMatch(origGiven ?? "", origFamily ?? "", origDob, given, family, dob)) {
                 applied.Clear();
-                if (TryApplySpellingOrTypo(given, family, random, dbVariantLookup, out string fbG1, out string fbF1, out string? fbLabel)) {
-                    given = fbG1;
-                    family = fbF1;
-                    applied.Add(fbLabel);
-                } else if (TryAddWord(given, random, out string fbAdded)) {
-                    given = fbAdded;
-                    applied.Add(LabelAddedMiddleWord);
-                } else if (TryDropWord(given, family, random, out string fbDropG, out string fbDropF)) {
-                    given = fbDropG;
-                    family = fbDropF;
-                    applied.Add(LabelDroppedWord);
+                if (TryApplySpellingOrTypo(given, family, random, dbVariantLookup, out given, out family, out string? spellingLabel)) {
+                    applied.Add(spellingLabel);
+                } else if (TryDropOrAddWord(ref given, ref family, random, out string? wordLabel)) {
+                    applied.Add(wordLabel);
                 } else if (TryMangleBirthdate(origDob, parameters, random, out DateOnly newDob, out string? newDobLabel)) {
                     dob = newDob;
                     applied.Add(newDobLabel);
@@ -136,108 +132,58 @@ namespace SoftWx.Match.SearchVisualizer {
                 applied);
         }
 
-        // Draws up to targetEdits distinct name-mangling categories using weighted sampling without replacement.
-        private static void ApplyNameMangles(
+        // Makes one or two name errors: at most one rare one, and otherwise a missing or added word and a different spelling,
+        // which are equally likely.
+        private static void MangleName(
             ref string given,
             ref string family,
-            int targetEdits,
             Random random,
             Func<string, Random, (string Variant, string Label)?>? dbVariantLookup,
             List<string> applied) {
-            var pool = new List<(NameMangleKind Kind, int Weight)> {
-                (NameMangleKind.WordCount, 45),
-                (NameMangleKind.SpellingOrNickname, 40),
-                (NameMangleKind.PartialTranspose, 10),
-                (NameMangleKind.FullTranspose, 5)
-            };
+            bool twoErrors = random.NextDouble() < SecondNameErrorChance;
+            bool changeSpelling;
+            if (TryMisplaceWords(ref given, ref family, random, out string? misplacedLabel)) {
+                applied.Add(misplacedLabel);
+                changeSpelling = twoErrors; // never a missing word, which could be the misplaced one
+            } else if ((twoErrors || random.Next(2) == 0) && TryDropOrAddWord(ref given, ref family, random, out string? wordLabel)) {
+                applied.Add(wordLabel);
+                changeSpelling = twoErrors;
+            } else {
+                changeSpelling = true;
+            }
 
-            int nameEdits = 0;
-            while (nameEdits < targetEdits && pool.Count > 0) {
-                int idx = PickWeightedIndex(pool, random);
-                NameMangleKind kind = pool[idx].Kind;
-                pool.RemoveAt(idx);
-
-                switch (kind) {
-                    case NameMangleKind.WordCount:
-                        if (TryApplyWordCountEdit(given, family, random, out string wcGiven, out string wcFamily, out string wcLabel)) {
-                            given = wcGiven;
-                            family = wcFamily;
-                            applied.Add(wcLabel);
-                            nameEdits++;
-                        }
-                        break;
-
-                    case NameMangleKind.SpellingOrNickname:
-                        if (TryApplySpellingOrTypo(given, family, random, dbVariantLookup, out string spGiven, out string spFamily, out string? spLabel)) {
-                            given = spGiven;
-                            family = spFamily;
-                            applied.Add(spLabel);
-                            nameEdits++;
-                        }
-                        break;
-
-                    case NameMangleKind.PartialTranspose:
-                        if (TryPartialTranspose(given, family, out string ptGiven, out string ptFamily)) {
-                            given = ptGiven;
-                            family = ptFamily;
-                            applied.Add("partial transpose");
-                            nameEdits++;
-                        }
-                        break;
-
-                    case NameMangleKind.FullTranspose:
-                        if (!string.IsNullOrWhiteSpace(given)
-                            && !string.IsNullOrWhiteSpace(family)
-                            && !string.Equals(given.Trim(), family.Trim(), StringComparison.OrdinalIgnoreCase)) {
-                            (given, family) = (family, given);
-                            applied.Add("transposed given/family");
-                            nameEdits++;
-                        }
-                        break;
-                }
+            // Last, so that a misspelled word can't then be dropped.
+            if (changeSpelling && TryApplySpellingOrTypo(given, family, random, dbVariantLookup, out given, out family, out string? spellingLabel)) {
+                applied.Add(spellingLabel);
             }
         }
 
-        private static int PickWeightedIndex(List<(NameMangleKind Kind, int Weight)> pool, Random random) {
-            int total = 0;
-            for (int i = 0; i < pool.Count; i++) total += pool[i].Weight;
-            int roll = random.Next(total);
-            int acc = 0;
-            for (int i = 0; i < pool.Count; i++) {
-                acc += pool[i].Weight;
-                if (roll < acc) return i;
+        // Makes at most one of the rare errors, each at its own chance.
+        private static bool TryMisplaceWords(ref string given, ref string family, Random random, [NotNullWhen(true)] out string? label) {
+            label = null;
+            if (random.NextDouble() < MovedSuffixChance && NameWordErrors.TryMoveSuffix(ref given, ref family)) {
+                label = "suffix on family name";
+            } else if (random.NextDouble() < MovedFirstSurnameChance && NameWordErrors.TryMoveFirstSurname(ref given, ref family)) {
+                label = "partial transpose";
+            } else if (random.NextDouble() < SwappedWordsChance && NameWordErrors.TrySwapWords(ref given, ref family, random)) {
+                label = "swapped words";
+            } else if (random.NextDouble() < SwappedFieldsChance && NameWordErrors.TrySwapFields(ref given, ref family)) {
+                label = "transposed given/family";
             }
-            return pool.Count - 1;
+            return label != null;
         }
 
-        // Mutually exclusive missing-or-added word edit so add+drop can never cancel out in the same search.
-        private static bool TryApplyWordCountEdit(
-            string given,
-            string family,
-            Random random,
-            out string outGiven,
-            out string outFamily,
-            out string label) {
-            outGiven = given;
-            outFamily = family;
-            label = "";
-
-            string[] gWords = given.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            string[] fWords = family.Split([' ', '-'], StringSplitOptions.RemoveEmptyEntries);
-            bool canDrop = gWords.Length >= 2 || fWords.Length >= 2;
-            bool canAdd = gWords.Length == 1;
-
-            if (canDrop && (!canAdd || random.NextDouble() < 0.70)) {
-                if (TryDropWord(given, family, random, out outGiven, out outFamily)) {
-                    label = LabelDroppedWord;
-                    return true;
-                }
-            }
-            if (canAdd && TryAddWord(given, random, out outGiven)) {
+        // Never does both, so that they can't cancel out.
+        private static bool TryDropOrAddWord(ref string given, ref string family, Random random, [NotNullWhen(true)] out string? label) {
+            label = null;
+            if (random.NextDouble() < DroppedWordChance && NameWordErrors.TryDropWord(ref given, ref family, random)) {
+                label = LabelDroppedWord;
+            } else if (NameWordErrors.TryAddMiddleName(ref given, random)) {
                 label = LabelAddedMiddleWord;
-                return true;
+            } else if (NameWordErrors.TryDropWord(ref given, ref family, random)) {
+                label = LabelDroppedWord;
             }
-            return false;
+            return label != null;
         }
 
         // Applies a database-backed spelling/nickname variant (when available) or a realistic character typo.
@@ -517,42 +463,6 @@ namespace SoftWx.Match.SearchVisualizer {
             if (positions.Length == 0) return false;
             int pos = positions[random.Next(positions.Length)];
             result = $"{field[..pos]}0{field[(pos + 1)..]}";
-            return true;
-        }
-
-        private static bool TryDropWord(string given, string family, Random random, out string outGiven, out string outFamily) {
-            outGiven = given;
-            outFamily = family;
-            string[] gWords = given.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            string[] fWords = family.Split([' ', '-'], StringSplitOptions.RemoveEmptyEntries);
-
-            if (gWords.Length >= 2 && (fWords.Length < 2 || random.Next(2) == 0)) {
-                outGiven = string.Join(' ', gWords[..^1]);
-                return true;
-            }
-            if (fWords.Length >= 2) {
-                outFamily = string.Join(' ', fWords[..^1]);
-                return true;
-            }
-            return false;
-        }
-
-        private static bool TryAddWord(string given, Random random, out string outGiven) {
-            outGiven = given;
-            string[] gWords = given.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (gWords.Length != 1) return false;
-            string extra = ExtraMiddleWords[random.Next(ExtraMiddleWords.Length)];
-            outGiven = $"{given} {extra}";
-            return true;
-        }
-
-        private static bool TryPartialTranspose(string given, string family, out string outGiven, out string outFamily) {
-            outGiven = given;
-            outFamily = family;
-            string[] fWords = family.Split([' ', '-'], StringSplitOptions.RemoveEmptyEntries);
-            if (fWords.Length < 2 || string.IsNullOrWhiteSpace(given)) return false;
-            outGiven = $"{given} {fWords[0]}";
-            outFamily = string.Join(' ', fWords[1..]);
             return true;
         }
     }

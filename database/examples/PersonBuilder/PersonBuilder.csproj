@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\ExampleDatabasePath.cs" Link="Shared\ExampleDatabasePath.cs" />
+    <Compile Include="..\Shared\NameUnits.cs" Link="Shared\NameUnits.cs" />
   </ItemGroup>
 
   <ItemGroup>

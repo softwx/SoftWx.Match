@@ -199,6 +199,43 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        public void PeoplePerBirthdateSetsTheNumberOfBirthdates() {
+            Assert.AreEqual(10_000, NameGenerator.ComputeDateRangeDays(1_000_000));
+            Assert.AreEqual(20_000, NameGenerator.ComputeDateRangeDays(1_000_000, 50));
+            Assert.AreEqual(4, NameGenerator.ComputeDateRangeDays(1_000, 300)); // Rounded up, so the average is at most 300
+            Assert.AreEqual(1, NameGenerator.ComputeDateRangeDays(10, 300));
+
+            // The birthdates never start before 1900.
+            foreach (int count in new[] { 1, 38_717, 38_718, 500_000, 1_000_000 }) {
+                int min = NameGenerator.ComputeMinPeoplePerBirthdate(count);
+                DateOnly Start(int average) => NameGenerator.EndDate.AddDays(1 - NameGenerator.ComputeDateRangeDays(count, average));
+                Assert.IsTrue(Start(min) >= NameGenerator.EarliestDate);
+                Assert.IsTrue(min == 1 || NameGenerator.ComputeDateRangeDays(count, min - 1) > NameGenerator.ComputeDateRangeDays(count, min));
+            }
+            Assert.AreEqual(26, NameGenerator.ComputeMinPeoplePerBirthdate(1_000_000));
+
+            // People made without a partner are born within the range; some partners' birthdates are a little off.
+            List<GeneratedPerson> people = new NameGenerator(sharedSources).Generate(1_000, seed: 5, peoplePerBirthdate: 200);
+            DateOnly[] birthdates = people.Where(person => person.Cohort == null).Select(person => person.Birthdate).Distinct().ToArray();
+            Assert.AreEqual(5, birthdates.Length);
+            Assert.AreEqual(NameGenerator.EndDate.AddDays(-4), birthdates.Min());
+        }
+
+        [TestMethod]
+        public void CliReadsPeoplePerBirthdate() {
+            Assert.IsTrue(Program.TryParseArgs(["1000"], out BuilderOptions? options, out _));
+            Assert.IsNull(options!.PeoplePerBirthdate);
+            Assert.IsTrue(Program.TryParseArgs(["--people-per-birthdate", "26", "1000000"], out options, out _));
+            Assert.AreEqual((1_000_000, 26), (options!.Count, options.PeoplePerBirthdate!.Value));
+
+            Assert.IsFalse(Program.TryParseArgs(["--people-per-birthdate", "25", "1000000"], out _, out string? error));
+            StringAssert.Contains(error, "at least 26");
+            Assert.IsFalse(Program.TryParseArgs(["--people-per-birthdate", "0"], out _, out _));
+            Assert.IsFalse(Program.TryParseArgs(["--people-per-birthdate", "many"], out _, out _));
+            Assert.IsFalse(Program.TryParseArgs(["--people-per-birthdate"], out _, out _));
+        }
+
+        [TestMethod]
         public void CliValidationRejectsInvalidCountsAndFlags() {
             Assert.IsFalse(Program.TryParseArgs(["0"], out _, out _));
             Assert.IsFalse(Program.TryParseArgs(["-5"], out _, out _));
@@ -288,6 +325,9 @@ namespace SoftWx.Match.NameDatabase.Test {
                 conn.Open();
 
                 Assert.AreEqual("ok", QueryScalar(conn, "PRAGMA integrity_check"));
+
+                long sharedPairs = QueryInt64(conn, "SELECT COUNT(*) FROM Person a JOIN Person b ON b.Birthdate = a.Birthdate AND b.PersonId <> a.PersonId");
+                StringAssert.Contains(log.ToString(), $"(a typical person shares theirs with {sharedPairs / (double)options.Count:N0} others)");
                 Assert.AreEqual(0L, QueryInt64(conn, "SELECT COUNT(*) FROM pragma_foreign_key_check"));
                 Assert.AreEqual(200L, QueryInt64(conn, "SELECT COUNT(*) FROM Person"));
                 Assert.AreEqual(0L, QueryInt64(conn, "SELECT COUNT(*) FROM Person WHERE Birthdate IS NULL"));

@@ -29,12 +29,15 @@ namespace SoftWx.Match.PersonBuilder {
     /// <summary>One row of <c>namegroups.csv</c>.</summary>
     internal readonly record struct NameGroupCsvRow(string Main, string Member, double Similarity, string Reason, string? Reviewed);
 
-    /// <summary>The row counts printed at the end of a build.</summary>
+    /// <summary>The counts printed at the end of a build. <paramref name="AverageOthersSharingBirthdate"/> is how many other
+    /// people have the same birthdate as a person, averaged over the people. An average over the birthdates would be
+    /// much lower, because a few near-duplicates are alone on birthdates outside the usual range.</summary>
     internal sealed record BuilderSummary(
         long PersonCount,
         long NameCount,
         long WordCount,
         long LinkCount,
         long DistinctBirthdateCount,
+        double AverageOthersSharingBirthdate,
         long TruthCount);
 }

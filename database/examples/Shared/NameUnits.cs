@@ -7,9 +7,10 @@ using System;
 using System.Collections.Generic;
 using SoftWx.Match.NameDatabase;
 
-namespace SoftWx.Match.PersonBuilder {
+namespace SoftWx.Match.Examples {
     /// <summary>Splits names into the parts that can be added, dropped or replaced without leaving half a name
-    /// behind: "Abd al-Karim", "bin Rashid" and "van der Berg" are one part each.</summary>
+    /// behind: "Abd al-Karim", "bin Rashid" and "van der Berg" are one part each. This file is compiled into both
+    /// PersonBuilder and SearchVisualizer.</summary>
     internal static class NameUnits {
         // Words that belong to the word after them, as PersonNameDatabase.Standardize spells them.
         private static readonly HashSet<string> Particles = new(StringComparer.Ordinal) {
@@ -26,6 +27,10 @@ namespace SoftWx.Match.PersonBuilder {
 
         /// <summary>True for a standardized word that isn't a name by itself, such as "van" or "abdul".</summary>
         public static bool IsParticle(string standardizedWord) => Particles.Contains(standardizedWord);
+
+        /// <summary>True for a generational suffix, such as "Jr." or "III".</summary>
+        public static bool IsSuffix(string word) =>
+            word.TrimEnd('.').ToUpperInvariant() is "JR" or "SR" or "II" or "III" or "IV";
 
         /// <summary>Splits a name field into its parts, each written as it was. Names joined by a hyphen are one part
         /// unless <paramref name="splitHyphens"/> is set.</summary>
