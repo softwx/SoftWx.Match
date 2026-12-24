@@ -83,7 +83,9 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Penalty (0..1) subtracted from a word match when adjacent words were fused or split to match (e.g. <c>Mary Ann</c> ↔ <c>MaryAnn</c>).</summary>
         public double SpacedFusedPenalty { get; set; } = 0.02;
 
-        // Method and short-key confidence penalties below match Data/matchadjustments.csv defaults.
+        // Word comparison penalties. The defaults match Data/matchadjustments.csv. WordSimilarityScorer.CreateDefault gives
+        // each comparison only its own. They are kept here, not in the comparison classes, because name-only blocking uses
+        // most of them too, to rank people when it finds too many.
 
         /// <summary>Confidence penalty (0..1) subtracted from <c>SimplifiedWord</c> matches.</summary>
         public double SimplifiedNamePenalty { get; set; } = 0.04;
@@ -91,20 +93,8 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Confidence penalty (0..1) subtracted from <c>SimplifiedNameGroup</c> matches.</summary>
         public double NameGroupPenalty { get; set; } = 0.05;
 
-        /// <summary>Confidence penalty (0..1) subtracted from <c>BigramDice</c> matches.</summary>
-        public double BigramPenalty { get; set; } = 0.12;
-
-        /// <summary>Confidence penalty (0..1) subtracted from sorted <c>BigramDice</c> matches.</summary>
-        public double SortedBigramPenalty { get; set; } = 0.12;
-
-        /// <summary>Confidence penalty (0..1) subtracted from <c>Editex</c> matches.</summary>
-        public double EditexPenalty { get; set; } = 0.15;
-
         /// <summary>Confidence penalty (0..1) subtracted from <c>DamerauOSA</c> matches.</summary>
         public double DamerauPenalty { get; set; } = 0.15;
-
-        /// <summary>Confidence penalty (0..1) subtracted from <c>JaroWinkler</c> matches.</summary>
-        public double JaroWinklerPenalty { get; set; } = 0.22;
 
         /// <summary>Confidence penalty (0..1) subtracted from <c>Amphone</c> matches.</summary>
         public double AmphonePenalty { get; set; } = 0.22;
@@ -198,11 +188,7 @@ namespace SoftWx.Match.PersonSearch {
             CheckUnit(SpacedFusedPenalty, nameof(SpacedFusedPenalty), errors);
             CheckUnit(SimplifiedNamePenalty, nameof(SimplifiedNamePenalty), errors);
             CheckUnit(NameGroupPenalty, nameof(NameGroupPenalty), errors);
-            CheckUnit(BigramPenalty, nameof(BigramPenalty), errors);
-            CheckUnit(SortedBigramPenalty, nameof(SortedBigramPenalty), errors);
-            CheckUnit(EditexPenalty, nameof(EditexPenalty), errors);
             CheckUnit(DamerauPenalty, nameof(DamerauPenalty), errors);
-            CheckUnit(JaroWinklerPenalty, nameof(JaroWinklerPenalty), errors);
             CheckUnit(AmphonePenalty, nameof(AmphonePenalty), errors);
             CheckUnit(ShortKey1Penalty, nameof(ShortKey1Penalty), errors);
             CheckUnit(ShortKey2Penalty, nameof(ShortKey2Penalty), errors);

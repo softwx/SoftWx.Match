@@ -47,11 +47,7 @@ namespace SoftWx.Match.SearchVisualizer {
 
         private string simplifiedNamePenalty = "";
         private string nameGroupPenalty = "";
-        private string bigramPenalty = "";
-        private string sortedBigramPenalty = "";
-        private string editexPenalty = "";
         private string damerauPenalty = "";
-        private string jaroWinklerPenalty = "";
         private string amphonePenalty = "";
         private string shortKey1Penalty = "";
         private string shortKey2Penalty = "";
@@ -103,11 +99,7 @@ namespace SoftWx.Match.SearchVisualizer {
 
         public string SimplifiedNamePenalty { get => simplifiedNamePenalty; set => SetField(ref simplifiedNamePenalty, value); }
         public string NameGroupPenalty { get => nameGroupPenalty; set => SetField(ref nameGroupPenalty, value); }
-        public string BigramPenalty { get => bigramPenalty; set => SetField(ref bigramPenalty, value); }
-        public string SortedBigramPenalty { get => sortedBigramPenalty; set => SetField(ref sortedBigramPenalty, value); }
-        public string EditexPenalty { get => editexPenalty; set => SetField(ref editexPenalty, value); }
         public string DamerauPenalty { get => damerauPenalty; set => SetField(ref damerauPenalty, value); }
-        public string JaroWinklerPenalty { get => jaroWinklerPenalty; set => SetField(ref jaroWinklerPenalty, value); }
         public string AmphonePenalty { get => amphonePenalty; set => SetField(ref amphonePenalty, value); }
         public string ShortKey1Penalty { get => shortKey1Penalty; set => SetField(ref shortKey1Penalty, value); }
         public string ShortKey2Penalty { get => shortKey2Penalty; set => SetField(ref shortKey2Penalty, value); }
@@ -158,11 +150,7 @@ namespace SoftWx.Match.SearchVisualizer {
 
             p.SimplifiedNamePenalty = ParseUnit(SimplifiedNamePenalty, "Simplified name penalty", errors);
             p.NameGroupPenalty = ParseUnit(NameGroupPenalty, "Name group penalty", errors);
-            p.BigramPenalty = ParseUnit(BigramPenalty, "Bigram penalty", errors);
-            p.SortedBigramPenalty = ParseUnit(SortedBigramPenalty, "Sorted bigram penalty", errors);
-            p.EditexPenalty = ParseUnit(EditexPenalty, "Editex penalty", errors);
             p.DamerauPenalty = ParseUnit(DamerauPenalty, "Damerau penalty", errors);
-            p.JaroWinklerPenalty = ParseUnit(JaroWinklerPenalty, "Jaro-Winkler penalty", errors);
             p.AmphonePenalty = ParseUnit(AmphonePenalty, "Amphone penalty", errors);
             p.ShortKey1Penalty = ParseUnit(ShortKey1Penalty, "Short key (1) penalty", errors);
             p.ShortKey2Penalty = ParseUnit(ShortKey2Penalty, "Short key (2) penalty", errors);
@@ -213,11 +201,7 @@ namespace SoftWx.Match.SearchVisualizer {
 
             simplifiedNamePenalty = FormatDecimal(p.SimplifiedNamePenalty);
             nameGroupPenalty = FormatDecimal(p.NameGroupPenalty);
-            bigramPenalty = FormatDecimal(p.BigramPenalty);
-            sortedBigramPenalty = FormatDecimal(p.SortedBigramPenalty);
-            editexPenalty = FormatDecimal(p.EditexPenalty);
             damerauPenalty = FormatDecimal(p.DamerauPenalty);
-            jaroWinklerPenalty = FormatDecimal(p.JaroWinklerPenalty);
             amphonePenalty = FormatDecimal(p.AmphonePenalty);
             shortKey1Penalty = FormatDecimal(p.ShortKey1Penalty);
             shortKey2Penalty = FormatDecimal(p.ShortKey2Penalty);

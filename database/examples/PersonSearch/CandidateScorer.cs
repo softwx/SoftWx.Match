@@ -83,7 +83,7 @@ namespace SoftWx.Match.PersonSearch {
                 Dictionary<(string QuerySimplified, string CandidateSimplified), GroupLink> groupLinks =
                     database.GetGroupLinks(querySimplifiedKeys, parameters.GetEnabledGroupReasons());
 
-                wordScorer = new WordSimilarityScorer(parameters, groupLinks.Count > 0 ? groupLinks : null);
+                wordScorer = WordSimilarityScorer.CreateDefault(parameters, groupLinks.Count > 0 ? groupLinks : null);
             }
 
             bool includeNonMatches = output.HasFlag(SearchOutput.NonMatches);

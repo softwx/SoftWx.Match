@@ -132,12 +132,8 @@ namespace SoftWx.Match.PersonSearch {
         Initial = 2,
         SimplifiedName = 3,
         NameGroup = 4,
-        Bigram = 5,
-        SortedBigram = 6,
-        Editex = 7,
-        Damerau = 8,
-        JaroWinkler = 9,
-        Amphone = 10
+        Amphone = 5,
+        Damerau = 6
     }
 
     /// <summary>One matched pair of words in a <see cref="NameMatchDetails"/>.</summary>

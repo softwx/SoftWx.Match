@@ -150,11 +150,7 @@ namespace SoftWx.Match.NameDatabase.Test {
             }
             Assert.AreEqual(expected["SimplifiedName"], p.SimplifiedNamePenalty);
             Assert.AreEqual(expected["NameGroup"], p.NameGroupPenalty);
-            Assert.AreEqual(expected["Bigram"], p.BigramPenalty);
-            Assert.AreEqual(expected["SortedBigram"], p.SortedBigramPenalty);
-            Assert.AreEqual(expected["Editex"], p.EditexPenalty);
             Assert.AreEqual(expected["Damerau"], p.DamerauPenalty);
-            Assert.AreEqual(expected["JaroWinkler"], p.JaroWinklerPenalty);
             Assert.AreEqual(expected["Amphone"], p.AmphonePenalty);
             Assert.AreEqual(expected["ShortKey1"], p.ShortKey1Penalty);
             Assert.AreEqual(expected["ShortKey2"], p.ShortKey2Penalty);
@@ -689,11 +685,11 @@ namespace SoftWx.Match.NameDatabase.Test {
                 [("bil", "wiliam")] = new(0.95, "Nickname"),
                 [("al", "el")] = new(0.90, "Spelling")
             };
-            var scorer = new WordSimilarityScorer(p, groups);
+            var scorer = WordSimilarityScorer.CreateDefault(p, groups);
 
             static NameWord Info(string w) => new(w, PersonNameDatabase.SimplifiedKey(w), w.Length >= 2 ? PersonNameDatabase.PhoneticCode(w) : null, 1.0);
 
-            // Exact & single-letter initial guard (never let Jaro-Winkler match "a" inside "mary").
+            // Exact & single-letter initial guard (never match "a" inside "mary").
             WordPairScore exact = scorer.Score(Info("smith"), Info("smith"));
             Assert.AreEqual(1.0, exact.Similarity);
             Assert.AreEqual(WordMatchMethod.Exact, exact.Method);
@@ -706,7 +702,7 @@ namespace SoftWx.Match.NameDatabase.Test {
             Assert.AreEqual(0.0, initFalse.Similarity);
             Assert.AreEqual(WordMatchMethod.None, initFalse.Method);
 
-            // Unrelated full words ("john" vs "robert", JaroWinkler ~0.252) dropped below MinWordMatchSimilarity (0.50).
+            // Unrelated full words ("john" vs "robert") dropped below MinWordMatchSimilarity (0.50).
             WordPairScore unrelated = scorer.Score(Info("john"), Info("robert"));
             Assert.AreEqual(0.0, unrelated.Similarity);
             Assert.AreEqual(WordMatchMethod.None, unrelated.Method);
@@ -721,29 +717,32 @@ namespace SoftWx.Match.NameDatabase.Test {
             Assert.AreEqual("Nickname", grp.GroupReason);
             Assert.AreEqual(0.85, grp.Similarity); // 0.95 - 0.05 (NameGroup) - 0.05 (ShortKey3 "bil")
 
-            // Exact IEEE-754 boundary check: 0.50 + 0.12 = 0.6200000000000001 must NOT drop a raw 0.62 match!
-            // "abcdef" (5 bigrams) vs "abcxyz" (5 bigrams) -> 2 shared ("ab","bc"), raw = 4/10 = 0.40;
-            // "abcde" (4 bigrams) vs "abcdx" (4 bigrams) -> 3 shared ("ab","bc","cd"), raw = 6/8 = 0.75.
-            // Use BigramPenalty = 0.25 so 0.75 - 0.25 = 0.50 exactly (0.50 + 0.25 = 0.75).
-            // Also test 0.62 - 0.12 = 0.50 with Damerau on a pair whose raw is 0.625 -> penalty 0.125, and
-            // BigramDice raw = 2*4/(7+6) or raw = 0.62 (e.g. DamerauPenalty = 0.12 on raw 0.62? Use Editex/Bigram with penalty 0.12 on 0.625, and specifically 0.62 with a custom penalty).
+            // A similarity exactly at the minimum counts: "abcde" / "abcdx" is 0.80 raw, and 0.80 - 0.30 = 0.50. The early
+            // stop inside the comparison must not drop it through floating-point rounding.
             SearchParameters boundaryP = SearchParameters.CreateDefault();
-            boundaryP.SimplifiedNamePenalty = 1.0;
-            boundaryP.NameGroupPenalty = 1.0;
-            boundaryP.SortedBigramPenalty = 1.0;
-            boundaryP.EditexPenalty = 1.0;
-            boundaryP.DamerauPenalty = 1.0;
-            boundaryP.JaroWinklerPenalty = 1.0;
-            boundaryP.AmphonePenalty = 1.0;
-            boundaryP.BigramPenalty = 0.12;
+            boundaryP.DamerauPenalty = 0.30;
             boundaryP.MinWordMatchSimilarity = 0.50;
-            // "robert" (5 bigrams) vs "roberx" (5 bigrams): 4 shared -> raw = 8/10 = 0.80 -> 0.80 - 0.12 = 0.68.
-            // Check exact boundary 0.50 with BigramPenalty = 0.30 (0.80 - 0.30 = 0.50, while 0.50 + 0.30 = 0.80):
-            boundaryP.BigramPenalty = 0.30;
-            var boundaryScorer = new WordSimilarityScorer(boundaryP, null);
-            WordPairScore boundaryHit = boundaryScorer.Score(Info("robert"), Info("roberx"));
-            Assert.AreEqual(WordMatchMethod.Bigram, boundaryHit.Method);
+            WordPairScore boundaryHit = WordSimilarityScorer.CreateDefault(boundaryP, null).Score(Info("abcde"), Info("abcdx"));
+            Assert.AreEqual(WordMatchMethod.Damerau, boundaryHit.Method);
             Assert.AreEqual(0.50, boundaryHit.Similarity);
+        }
+
+        [TestMethod]
+        public void WordSimilarityScorerKeepsTheBestComparisonAndTheEarlierOneOnATie() {
+            SearchParameters p = SearchParameters.CreateDefault();
+            NameWord smith = NameWord.Create("smith"), smyth = NameWord.Create("smyth");
+            static SpellingComparison Fixed(WordMatchMethod method, double similarity) => new(method, (_, _, _) => similarity, 0.0);
+
+            var scorer = new WordSimilarityScorer(p, [
+                Fixed(WordMatchMethod.Damerau, 0.6), Fixed(WordMatchMethod.Amphone, 0.7), Fixed(WordMatchMethod.NameGroup, 0.7)]);
+            Assert.AreEqual(new WordPairScore(0.7, WordMatchMethod.Amphone), scorer.Score(smith, smyth));
+
+            // Exact matches, initials, and the minimum similarity don't depend on the list.
+            var empty = new WordSimilarityScorer(p, []);
+            Assert.AreEqual(new WordPairScore(1.0, WordMatchMethod.Exact), empty.Score(smith, smith));
+            Assert.AreEqual(new WordPairScore(0.8, WordMatchMethod.Initial), empty.Score(NameWord.Create("s"), smith));
+            Assert.AreEqual(WordPairScore.None, empty.Score(smith, smyth));
+            Assert.AreEqual(WordPairScore.None, new WordSimilarityScorer(p, [Fixed(WordMatchMethod.Damerau, 0.49)]).Score(smith, smyth));
         }
 
         [TestMethod]
@@ -1245,7 +1244,7 @@ namespace SoftWx.Match.NameDatabase.Test {
                 }
 
                 // NameScorer on its own: same totals with or without details.
-                var scorer = new WordSimilarityScorer(p, null);
+                var scorer = WordSimilarityScorer.CreateDefault(p, null);
                 NameWord[] john = [NameWord.Create("john")], alan = [NameWord.Create("john"), NameWord.Create("alan")];
                 NameWord[] smith = [NameWord.Create("smith")];
                 NameComparison bare = NameScorer.Score(john, smith, alan, smith, scorer, p);
@@ -1271,7 +1270,7 @@ namespace SoftWx.Match.NameDatabase.Test {
                 [(kim, zuzana)] = new(0.9, "Nickname")
             };
             SearchParameters p = SearchParameters.CreateDefault();
-            var scorer = new WordSimilarityScorer(p, links);
+            var scorer = WordSimilarityScorer.CreateDefault(p, links);
             string[] shared = ["alan", "peter", "hector", "douglas", "vincent", "oswald", "theodore", "gregory", "samuel"];
             NameWord[] family = [NameWord.Create("smith")];
 
@@ -1355,9 +1354,9 @@ namespace SoftWx.Match.NameDatabase.Test {
                 using (setupConn) {
                     var db = new PersonNameDatabase(setupConn, DatabaseKind.Sqlite);
                     idJuan = db.AddPerson(dob, "Juan", "Garcia Lopez").PersonId;
-                    idTypo = db.AddPerson(dob, "J", "Garcia Lobez").PersonId;
+                    idTypo = db.AddPerson(dob, "J", "Garcia Lopas").PersonId;
                     idTwoNames = db.AddPerson(dob, "Juan", "Garcia Lopez").PersonId;
-                    db.AddName(idTwoNames, "J", "Garcia Lobez");
+                    db.AddName(idTwoNames, "J", "Garcia Lopas");
                     db.UpdateFrequencies();
                 }
 
@@ -1394,7 +1393,7 @@ namespace SoftWx.Match.NameDatabase.Test {
 
         private static NameComparison CompareNames(string queryGiven, string queryFamily, string candidateGiven, string candidateFamily, SearchParameters p) {
             return NameScorer.Score(Words(queryGiven), Words(queryFamily), Words(candidateGiven), Words(candidateFamily),
-                new WordSimilarityScorer(p, null), p, includeWordDetails: true);
+                WordSimilarityScorer.CreateDefault(p, null), p, includeWordDetails: true);
 
             static NameWord[] Words(string names) => [.. names.Split(' ').Select(w => NameWord.Create(w, w == "jr" ? 0.1 : 1.0))];
         }

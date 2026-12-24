@@ -150,7 +150,7 @@
         </Border>
       </TabItem>
 
-      <!-- Tab 3: Word Similarity Confidence Penalties + Short-Key Penalties (matching WordMatchVisualizer) -->
+      <!-- Tab 3: Word Similarity Confidence Penalties + Short-Key Penalties -->
       <TabItem Header="Word Similarity Penalties">
         <Border Classes="tabPage">
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
@@ -159,7 +159,7 @@
               <TextBlock Text="Penalties are subtracted from a method's similarity (0 = no penalty). Simplified Name, Name Group, and Amphone also weight Pass-2 blocking priority."
                          Classes="dim" TextWrapping="Wrap" Margin="0,0,0,4" />
 
-              <Grid ColumnDefinitions="185,85,28,185,85" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+              <Grid ColumnDefinitions="185,85,28,185,85" RowDefinitions="Auto,Auto" RowSpacing="6">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Simplified name:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
                 <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding SimplifiedNamePenalty}" />
                 <TextBlock Grid.Row="0" Grid.Column="3" Text="Damerau:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
@@ -167,18 +167,8 @@
 
                 <TextBlock Grid.Row="1" Grid.Column="0" Text="Name group:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
                 <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding NameGroupPenalty}" />
-                <TextBlock Grid.Row="1" Grid.Column="3" Text="Jaro-Winkler:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
-                <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding JaroWinklerPenalty}" />
-
-                <TextBlock Grid.Row="2" Grid.Column="0" Text="Bigram:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
-                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BigramPenalty}" />
-                <TextBlock Grid.Row="2" Grid.Column="3" Text="Amphone:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
-                <TextBox Grid.Row="2" Grid.Column="4" Text="{Binding AmphonePenalty}" />
-
-                <TextBlock Grid.Row="3" Grid.Column="0" Text="Sorted bigram:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
-                <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding SortedBigramPenalty}" />
-                <TextBlock Grid.Row="3" Grid.Column="3" Text="Editex:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
-                <TextBox Grid.Row="3" Grid.Column="4" Text="{Binding EditexPenalty}" />
+                <TextBlock Grid.Row="1" Grid.Column="3" Text="Amphone:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding AmphonePenalty}" />
               </Grid>
 
               <TextBlock Text="Simplified Word Short-Key Penalties (0–1.0; added for 1–3 letter keys)" Classes="sectionHeader" Margin="0,12,0,4" />

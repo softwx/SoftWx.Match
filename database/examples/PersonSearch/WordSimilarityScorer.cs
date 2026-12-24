@@ -42,31 +42,49 @@ namespace SoftWx.Match.PersonSearch {
         public static WordPairScore None => new(0.0, WordMatchMethod.None);
     }
 
-    /// <summary>Computes how similar two standardized name words are, trying an exact match, initials, and the
-    /// <c>SoftWx.Match</c> methods in turn and keeping the best result after each method's penalty.</summary>
+    /// <summary>Computes how similar two standardized name words are. It handles exact matches and initials itself, and
+    /// for two full words keeps the best result of its <see cref="IWordComparison"/> list.</summary>
     /// <remarks>
-    /// <para>Methods and penalties match the Word Match Visualizer tool, except that Double Metaphone is left out: it
-    /// matches too many unrelated names, such as Ann and John. Results below <see cref="SearchParameters.MinWordMatchSimilarity"/> count as no match.</para>
+    /// <para>Results below <see cref="SearchParameters.MinWordMatchSimilarity"/> count as no match.</para>
     /// <para>An instance remembers the pairs it has scored, so use one per search (or per batch of comparisons with
     /// the same settings). It is not thread-safe.</para>
     /// </remarks>
     public sealed class WordSimilarityScorer {
-        private static readonly BigramDice SortedBigrams = new(sortPairs: true);
-
-        private readonly SearchParameters parameters;
-        private readonly IReadOnlyDictionary<(string QuerySimplified, string CandidateSimplified), GroupLink>? groupLinks;
+        private readonly IReadOnlyList<IWordComparison> comparisons;
+        private readonly double initialSimilarity;
+        private readonly double minSimilarity;
         private readonly Dictionary<(string QueryWord, string CandidateWord), WordPairScore> pairCache = new();
 
-        /// <summary>Initializes a scorer using the given settings and name-group links.</summary>
-        /// <param name="parameters">The settings that give each method's penalty and the minimum similarity.</param>
+        /// <summary>Initializes a scorer that uses the given comparisons.</summary>
+        /// <param name="parameters">The settings that give the similarity of an initial and the minimum similarity.</param>
+        /// <param name="comparisons">The ways to compare two full words. The best result wins, and the earlier comparison
+        /// wins a tie. Put the fastest first, so that slower ones can stop early.</param>
+        /// <exception cref="ArgumentNullException">Any argument is <see langword="null"/>.</exception>
+        public WordSimilarityScorer(SearchParameters parameters, IReadOnlyList<IWordComparison> comparisons) {
+            ArgumentNullException.ThrowIfNull(parameters);
+            ArgumentNullException.ThrowIfNull(comparisons);
+            this.comparisons = comparisons;
+            initialSimilarity = SearchParameters.ApplyPenalty(1.0, parameters.ShortKey1Penalty);
+            minSimilarity = parameters.MinWordMatchSimilarity;
+        }
+
+        /// <summary>Creates a scorer with the comparisons this example uses. To add, replace, or drop one, change the list
+        /// here.</summary>
+        /// <param name="parameters">The settings that give each comparison's penalty.</param>
         /// <param name="groupLinks">Reviewed name-group links keyed by the query word's and candidate word's simplified
         /// keys (see <see cref="ISearchDatabase.GetGroupLinks"/>), or <see langword="null"/> to skip name groups.</param>
+        /// <returns>The scorer.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="parameters"/> is <see langword="null"/>.</exception>
-        public WordSimilarityScorer(
+        public static WordSimilarityScorer CreateDefault(
             SearchParameters parameters,
             IReadOnlyDictionary<(string QuerySimplified, string CandidateSimplified), GroupLink>? groupLinks) {
-            this.parameters = parameters ?? throw new ArgumentNullException(nameof(parameters));
-            this.groupLinks = groupLinks;
+            ArgumentNullException.ThrowIfNull(parameters);
+            return new WordSimilarityScorer(parameters, [
+                new SimplifiedNameComparison(parameters.SimplifiedNamePenalty, parameters.ShortKeyPenalty),
+                new NameGroupComparison(groupLinks, parameters.NameGroupPenalty, parameters.ShortKeyPenalty),
+                new AmphoneComparison(parameters.AmphonePenalty),
+                new SpellingComparison(WordMatchMethod.Damerau, Similarity.DamerauOSA, parameters.DamerauPenalty)
+            ]);
         }
 
         /// <summary>Computes the best similarity between a query word and a candidate word.</summary>
@@ -80,107 +98,28 @@ namespace SoftWx.Match.PersonSearch {
             }
 
             var cacheKey = (query.Word, candidate.Word);
-            if (pairCache.TryGetValue(cacheKey, out WordPairScore cached)) return cached;
-
-            WordPairScore computed = ComputeNonExact(query, candidate);
-            pairCache[cacheKey] = computed;
-            return computed;
+            if (!pairCache.TryGetValue(cacheKey, out WordPairScore score)) {
+                bool hasInitial = query.Word.Length == 1 || candidate.Word.Length == 1;
+                score = hasInitial ? CompareInitial(query.Word, candidate.Word) : CompareFullWords(query, candidate);
+                if (score.Similarity < minSimilarity) score = WordPairScore.None;
+                pairCache[cacheKey] = score;
+            }
+            return score;
         }
 
-        // Evaluates non-exact word pairs, handling single-letter initials separately to prevent false Jaro-Winkler hits.
-        private WordPairScore ComputeNonExact(NameWord query, NameWord candidate) {
-            // Single-character initials only match words sharing the same leading letter (never interior letters).
-            if (query.Word.Length == 1 || candidate.Word.Length == 1) {
-                if (char.IsLetter(query.Word[0]) && query.Word[0] == candidate.Word[0]) {
-                    double initSim = SearchParameters.ApplyPenalty(1.0, parameters.ShortKey1Penalty);
-                    if (initSim > 0.0 && initSim >= parameters.MinWordMatchSimilarity) {
-                        return new WordPairScore(initSim, WordMatchMethod.Initial);
-                    }
-                }
-                return WordPairScore.None;
+        // An initial matches only a word that starts with it, never a letter inside the word.
+        private WordPairScore CompareInitial(string query, string candidate) =>
+            initialSimilarity > 0.0 && char.IsLetter(query[0]) && query[0] == candidate[0]
+                ? new WordPairScore(initialSimilarity, WordMatchMethod.Initial)
+                : WordPairScore.None;
+
+        private WordPairScore CompareFullWords(NameWord query, NameWord candidate) {
+            WordPairScore best = WordPairScore.None;
+            foreach (IWordComparison comparison in comparisons) {
+                WordPairScore score = comparison.Compare(query, candidate, best.Similarity);
+                if (score.Similarity > best.Similarity) best = score;
             }
-
-            double best = 0.0;
-            WordMatchMethod bestMethod = WordMatchMethod.None;
-            string? bestReason = null;
-
-            void Offer(WordMatchMethod method, double sim, string? reason = null) {
-                if (sim > best) {
-                    best = sim;
-                    bestMethod = method;
-                    bestReason = reason;
-                }
-            }
-
-            if (query.Simplified.Length > 0
-                && string.Equals(query.Simplified, candidate.Simplified, StringComparison.Ordinal)) {
-                double pen = parameters.SimplifiedNamePenalty + parameters.ShortKeyPenalty(query.Simplified.Length);
-                Offer(WordMatchMethod.SimplifiedName, SearchParameters.ApplyPenalty(1.0, pen));
-            }
-
-            if (groupLinks != null
-                && query.Simplified.Length > 0
-                && candidate.Simplified.Length > 0
-                && groupLinks.TryGetValue((query.Simplified, candidate.Simplified), out GroupLink link)) {
-                double pen = parameters.NameGroupPenalty
-                    + parameters.ShortKeyPenalty(query.Simplified.Length)
-                    + parameters.ShortKeyPenalty(candidate.Simplified.Length);
-                Offer(WordMatchMethod.NameGroup, SearchParameters.ApplyPenalty(link.Similarity, pen), link.Reason);
-            }
-
-            // Pre-check cheap Amphone match to tighten the early-exit floor, while offering it in method order
-            // so ties still go to earlier methods.
-            double penAmphone = parameters.AmphonePenalty;
-            double amphoneSim = (1.0 - penAmphone > 0.0
-                && !string.IsNullOrEmpty(query.PhoneticCode)
-                && string.Equals(query.PhoneticCode, candidate.PhoneticCode, StringComparison.Ordinal))
-                ? SearchParameters.ApplyPenalty(1.0, penAmphone)
-                : 0.0;
-
-            // Start floor at 0.0 (not MinWordMatchSimilarity) so IEEE-754 floor + penalty never drops exact boundary scores.
-            double floor = Math.Max(best, amphoneSim);
-
-            double penBigram = parameters.BigramPenalty;
-            if (1.0 - penBigram > floor) {
-                double raw = Similarity.BigramDice(query.Word, candidate.Word, Math.Min(1.0, floor + penBigram));
-                if (raw > 0.0) Offer(WordMatchMethod.Bigram, SearchParameters.ApplyPenalty(raw, penBigram));
-                floor = Math.Max(best, amphoneSim);
-            }
-
-            double penSorted = parameters.SortedBigramPenalty;
-            if (1.0 - penSorted > floor) {
-                double raw = SortedBigrams.Similarity(query.Word, candidate.Word, Math.Min(1.0, floor + penSorted));
-                if (raw > 0.0) Offer(WordMatchMethod.SortedBigram, SearchParameters.ApplyPenalty(raw, penSorted));
-                floor = Math.Max(best, amphoneSim);
-            }
-
-            double penEditex = parameters.EditexPenalty;
-            if (1.0 - penEditex > floor) {
-                double raw = Similarity.Editex(query.Word, candidate.Word, Math.Min(1.0, floor + penEditex));
-                if (raw > 0.0) Offer(WordMatchMethod.Editex, SearchParameters.ApplyPenalty(raw, penEditex));
-                floor = Math.Max(best, amphoneSim);
-            }
-
-            double penDamerau = parameters.DamerauPenalty;
-            if (1.0 - penDamerau > floor) {
-                double raw = Similarity.DamerauOSA(query.Word, candidate.Word, Math.Min(1.0, floor + penDamerau));
-                if (raw > 0.0) Offer(WordMatchMethod.Damerau, SearchParameters.ApplyPenalty(raw, penDamerau));
-                floor = Math.Max(best, amphoneSim);
-            }
-
-            double penJaro = parameters.JaroWinklerPenalty;
-            if (1.0 - penJaro > floor) {
-                double raw = Similarity.JaroWinkler(query.Word, candidate.Word, Math.Min(1.0, floor + penJaro));
-                if (raw > 0.0) Offer(WordMatchMethod.JaroWinkler, SearchParameters.ApplyPenalty(raw, penJaro));
-            }
-
-            // Offered after Jaro-Winkler so ties break in MatchMethod order.
-            Offer(WordMatchMethod.Amphone, amphoneSim);
-
-            if (best <= 0.0 || best < parameters.MinWordMatchSimilarity) {
-                return WordPairScore.None;
-            }
-            return new WordPairScore(best, bestMethod, bestReason);
+            return best;
         }
     }
 }
