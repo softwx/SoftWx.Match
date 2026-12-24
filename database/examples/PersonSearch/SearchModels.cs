@@ -8,23 +8,29 @@ using System.Collections.Generic;
 using SoftWx.Match.NameDatabase;
 
 namespace SoftWx.Match.PersonSearch {
-    /// <summary>Which blocking strategy was executed for a search.</summary>
+    /// <summary>How a whole search looks people up. A search with a birthdate always uses the birthdate, so there is no
+    /// mode for both. See <see cref="BlockingSources"/> for why one candidate was included.</summary>
     public enum BlockingMode {
-        /// <summary>No search could run (empty or particle/initial-only query without birthdate).</summary>
+        /// <summary>No search could run, because neither a birthdate nor a name was entered.</summary>
         None,
         /// <summary>Blocked by birthdate. When a name is also supplied, people born on a near-miss date must share at
         /// least one name word with it.</summary>
         Birthdate,
-        /// <summary>Blocked strictly by name because no birthdate was supplied.</summary>
+        /// <summary>Blocked by name because no birthdate was supplied.</summary>
         NameOnly
     }
 
-    /// <summary>Which blocker(s) retrieved a given candidate.</summary>
+    /// <summary>What qualified one candidate to be included: a birthdate, a name, or both.</summary>
     [Flags]
     public enum BlockingSources {
+        /// <summary>Nothing.</summary>
         None = 0,
+        /// <summary>The birthdate alone: an exact match, or a near-miss date when no name was searched.</summary>
         Birthdate = 1,
+        /// <summary>The name alone, in a search with no birthdate.</summary>
         Name = 2,
+        /// <summary>A near-miss birthdate and at least one shared name word, which such dates need when a name was
+        /// searched.</summary>
         Both = Birthdate | Name
     }
 

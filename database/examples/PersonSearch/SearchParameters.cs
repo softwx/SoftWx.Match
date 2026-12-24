@@ -10,12 +10,6 @@ using System.Globalization;
 namespace SoftWx.Match.PersonSearch {
     /// <summary>Editable tuning levers governing candidate blocking (Stage 1) and composite scoring (Stage 2).</summary>
     public sealed class SearchParameters {
-        /// <summary>Minimum allowed value for <see cref="RareWordMaxFrequency"/>.</summary>
-        public const int RareWordMaxFrequencyMin = 0;
-
-        /// <summary>Maximum allowed value for <see cref="RareWordMaxFrequency"/>.</summary>
-        public const int RareWordMaxFrequencyMax = 1_000_000;
-
         /// <summary>Minimum allowed value for <see cref="MaxNameCandidates"/>.</summary>
         public const int MaxNameCandidatesMin = 1;
 
@@ -145,7 +139,9 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Whether spaced-vs-fused word expansion (adjacent pair fusion and long-word splitting) is enabled during name blocking.</summary>
         public bool UseSpacedFusedBlocking { get; set; } = true;
 
-        /// <summary>Maximum total query-slot frequency for single-rare-word rescue during multi-word name blocking; 0 disables rare-word rescue.</summary>
+        /// <summary>How often a search word can appear in the database and still count as rare. A name-only search of two
+        /// or more words normally needs two of them to match, but one rare word is enough. The count includes the word's
+        /// other spellings and name-group links. 0 turns this off.</summary>
         public int RareWordMaxFrequency { get; set; } = 10;
 
         /// <summary>Maximum number of candidates returned by name blocking (1..50,000).</summary>
@@ -212,10 +208,7 @@ namespace SoftWx.Match.PersonSearch {
             CheckUnit(ShortKey2Penalty, nameof(ShortKey2Penalty), errors);
             CheckUnit(ShortKey3Penalty, nameof(ShortKey3Penalty), errors);
             CheckUnit(PhoneticBlockingMinDamerau, nameof(PhoneticBlockingMinDamerau), errors);
-            if (RareWordMaxFrequency is < RareWordMaxFrequencyMin or > RareWordMaxFrequencyMax) {
-                errors.Add(string.Create(CultureInfo.InvariantCulture,
-                    $"Rare-word max frequency must be between {RareWordMaxFrequencyMin:N0} and {RareWordMaxFrequencyMax:N0}."));
-            }
+            if (RareWordMaxFrequency < 0) errors.Add("Rare-word max frequency must be 0 or more.");
             if (MaxNameCandidates is < MaxNameCandidatesMin or > MaxNameCandidatesMax) {
                 errors.Add(string.Create(CultureInfo.InvariantCulture,
                     $"Max name candidates must be between {MaxNameCandidatesMin:N0} and {MaxNameCandidatesMax:N0}."));

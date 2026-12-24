@@ -143,10 +143,9 @@ namespace SoftWx.Match.SearchVisualizer {
             p.UseAmphoneBlocking = UseAmphoneBlocking;
             p.PhoneticBlockingMinDamerau = ParseUnit(PhoneticBlockingMinDamerau, "Phonetic min Damerau", errors);
             p.UseSpacedFusedBlocking = UseSpacedFusedBlocking;
-            p.RareWordMaxFrequency = ParseIntRange(
-                RareWordMaxFrequency, "Rare-word max frequency", SearchParameters.RareWordMaxFrequencyMin, SearchParameters.RareWordMaxFrequencyMax, errors);
+            p.RareWordMaxFrequency = ParseIntRange(RareWordMaxFrequency, "Rare-word max frequency", errors, 0);
             p.MaxNameCandidates = ParseIntRange(
-                MaxNameCandidates, "Max name candidates", SearchParameters.MaxNameCandidatesMin, SearchParameters.MaxNameCandidatesMax, errors);
+                MaxNameCandidates, "Max name candidates", errors, SearchParameters.MaxNameCandidatesMin, SearchParameters.MaxNameCandidatesMax);
 
             p.MismatchedNameTypePenalty = ParseUnit(MismatchedNameTypePenalty, "Mismatched name type penalty", errors);
             p.MismatchedPositionPenalty = ParseUnit(MismatchedPositionPenalty, "Mismatched position penalty", errors);
@@ -261,11 +260,13 @@ namespace SoftWx.Match.SearchVisualizer {
             return 0.0;
         }
 
-        private static int ParseIntRange(string text, string label, int min, int max, List<string> errors) {
+        private static int ParseIntRange(string text, string label, List<string> errors, int min, int max = int.MaxValue) {
             if (int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) && v >= min && v <= max) {
                 return v;
             }
-            errors.Add(string.Create(CultureInfo.InvariantCulture, $"{label} must be an integer from {min:N0} to {max:N0}."));
+            errors.Add(max == int.MaxValue
+                ? string.Create(CultureInfo.InvariantCulture, $"{label} must be a whole number, {min:N0} or more.")
+                : string.Create(CultureInfo.InvariantCulture, $"{label} must be a whole number from {min:N0} to {max:N0}."));
             return min;
         }
 

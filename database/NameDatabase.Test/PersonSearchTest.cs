@@ -134,6 +134,12 @@ namespace SoftWx.Match.NameDatabase.Test {
             p = SearchParameters.CreateDefault();
             Assert.AreEqual(0, p.Validate().Count);
 
+            p.RareWordMaxFrequency = -1;
+            Assert.AreEqual(1, p.Validate().Count, "A negative rare-word frequency must fail validation.");
+            p.RareWordMaxFrequency = 0;
+            Assert.AreEqual(0, p.Validate().Count);
+            p = SearchParameters.CreateDefault();
+
             // Default word-similarity penalties stay in sync with Data/matchadjustments.csv.
             string csvPath = Path.Combine(ExampleDatabase.FindDataFolder(), "matchadjustments.csv");
             var expected = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
