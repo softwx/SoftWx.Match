@@ -14,8 +14,7 @@ namespace SoftWx.Match.PersonBuilder {
     internal static class ExampleDatabase {
         internal const string NcWordCountsFileName = "NCnamewordcounts.csv";
         internal const string NameGroupsFileName = "namegroups.csv";
-        internal const string GivenNamesFileName = "givennames.txt";
-        internal const string FamilyNamesFileName = "familynames.txt";
+        internal const string WikidataNamesFileName = "WIKIDATAnames.csv";
 
         private static readonly string[] ExpectedNameGroupsHeader = [
             "main", "simplified", "similarity", "reason", "main_example", "example", "note", "reviewed"
@@ -39,6 +38,7 @@ namespace SoftWx.Match.PersonBuilder {
         public static string FindDataFolder() {
             string localData = Path.Combine(AppContext.BaseDirectory, "Data");
             if (File.Exists(Path.Combine(localData, NcWordCountsFileName))
+                && File.Exists(Path.Combine(localData, WikidataNamesFileName))
                 && File.Exists(Path.Combine(localData, NameGroupsFileName))) {
                 return localData;
             }
@@ -49,36 +49,6 @@ namespace SoftWx.Match.PersonBuilder {
             }
             throw new DirectoryNotFoundException("Could not locate the Data/ folder (checked next to the executable and above it).");
         }
-
-        /// <summary>Locates the raw Wikidata name data folder (<paramref name="overrideFolder"/>, beside the executable,
-        /// or <c>SoftWx.Match.Test/NameData</c> above it), failing clearly if absent.</summary>
-        public static string FindNameDataFolder(string? overrideFolder = null) {
-            if (!string.IsNullOrWhiteSpace(overrideFolder)) {
-                string full = Path.GetFullPath(overrideFolder);
-                if (HasNameDataFiles(full)) return full;
-                throw new DirectoryNotFoundException($"NameData files ({GivenNamesFileName} and {FamilyNamesFileName}) were not found in '{full}'.");
-            }
-
-            foreach (string candidate in new[] {
-                Path.Combine(AppContext.BaseDirectory, "Data", "NameData"),
-                Path.Combine(AppContext.BaseDirectory, "NameData"),
-                Path.Combine(AppContext.BaseDirectory, "Data")
-            }) {
-                if (HasNameDataFiles(candidate)) return candidate;
-            }
-
-            string repoRoot = TryFindRepoRoot()
-                ?? throw new DirectoryNotFoundException("Could not locate NameData files (checked next to the executable and above it).");
-            string folder = Path.Combine(repoRoot, "SoftWx.Match.Test", "NameData");
-            if (!HasNameDataFiles(folder)) {
-                throw new DirectoryNotFoundException($"NameData files ({GivenNamesFileName} and {FamilyNamesFileName}) were not found in '{folder}'.");
-            }
-            return folder;
-        }
-
-        private static bool HasNameDataFiles(string folder) =>
-            File.Exists(Path.Combine(folder, GivenNamesFileName))
-            && File.Exists(Path.Combine(folder, FamilyNamesFileName));
 
         /// <summary>Validates that <paramref name="dbPath"/> is safe to overwrite.</summary>
         /// <exception cref="InvalidOperationException">The path points to a protected schema folder or to an

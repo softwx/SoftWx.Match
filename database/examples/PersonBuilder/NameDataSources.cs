@@ -15,21 +15,13 @@ namespace SoftWx.Match.PersonBuilder {
     /// <summary>A single name word with its cumulative frequency weight for binary-search sampling.</summary>
     internal readonly record struct WeightedWord(string Word, long Count, long CumulativeWeight);
 
-    /// <summary>Broad script buckets so raw Wikidata given and family names are paired within compatible scripts.</summary>
-    internal enum ScriptFamily {
-        Latin,
-        Cyrillic,
-        Greek,
-        Arabic,
-        Hebrew,
-        Devanagari,
-        EastAsian,
-        Other
-    }
-
-    /// <summary>Loads and indexes all non-census name sources: <c>Data/NCnamewordcounts.csv</c>, Wikidata rows
-    /// from <c>SoftWx.Match.Test/NameData</c>, and <c>Data/namegroups.csv</c>.</summary>
+    /// <summary>Loads and indexes all non-census name sources: <c>NCnamewordcounts.csv</c>,
+    /// <c>WIKIDATAnames.csv</c> and <c>namegroups.csv</c>, all in <c>Data/</c>.</summary>
     internal sealed class NameDataSources {
+        // Values of the field column in WIKIDATAnames.csv.
+        private const string WikidataGivenField = "given";
+        private const string WikidataFamilyField = "family";
+
         // Generational suffixes. Like particles, they are never picked from the NC data as a whole given or family name.
         private static readonly HashSet<string> Suffixes = new(StringComparer.Ordinal) { "jr", "sr", "ii", "iii", "iv", "v", "vi" };
 
@@ -51,18 +43,11 @@ namespace SoftWx.Match.PersonBuilder {
         /// <summary>NC family words grouped by <c>Amphone</c> code (count >= 2).</summary>
         public Dictionary<string, WeightedWord[]> FamilyByAmphone { get; }
 
-        /// <summary>Wikidata (non-census) raw given names grouped by script family.</summary>
-        public Dictionary<ScriptFamily, string[]> WikidataGivenByScript { get; }
+        /// <summary>Raw given names from <c>WIKIDATAnames.csv</c>.</summary>
+        public string[] WikidataGiven { get; }
 
-        /// <summary>Wikidata (non-census) raw family names grouped by script family.</summary>
-        public Dictionary<ScriptFamily, string[]> WikidataFamilyByScript { get; }
-
-        /// <summary>Script families that have at least one Wikidata given name and one Wikidata family name.</summary>
-        public ScriptFamily[] UsableWikidataScripts { get; }
-
-        public int WikidataGivenCount { get; }
-
-        public int WikidataFamilyCount { get; }
+        /// <summary>Raw family names from <c>WIKIDATAnames.csv</c>.</summary>
+        public string[] WikidataFamily { get; }
 
         /// <summary>Curated variant example words from <c>Data/namegroups.csv</c>, keyed by <c>SimplifiedWord</c>.</summary>
         public Dictionary<string, string[]> NameGroupPartnersBySimplified { get; }
@@ -76,8 +61,8 @@ namespace SoftWx.Match.PersonBuilder {
             Dictionary<string, WeightedWord[]> familyBySimplified,
             Dictionary<string, WeightedWord[]> givenByAmphone,
             Dictionary<string, WeightedWord[]> familyByAmphone,
-            Dictionary<ScriptFamily, string[]> wikidataGivenByScript,
-            Dictionary<ScriptFamily, string[]> wikidataFamilyByScript,
+            string[] wikidataGiven,
+            string[] wikidataFamily,
             Dictionary<string, string[]> nameGroupPartners,
             string nameGroupsCsvPath) {
             GivenWords = givenWords;
@@ -86,21 +71,17 @@ namespace SoftWx.Match.PersonBuilder {
             FamilyBySimplified = familyBySimplified;
             GivenByAmphone = givenByAmphone;
             FamilyByAmphone = familyByAmphone;
-            WikidataGivenByScript = wikidataGivenByScript;
-            WikidataFamilyByScript = wikidataFamilyByScript;
-            UsableWikidataScripts = wikidataGivenByScript.Keys
-                .Where(script => wikidataFamilyByScript.ContainsKey(script))
-                .Order()
-                .ToArray();
-            WikidataGivenCount = wikidataGivenByScript.Values.Sum(list => list.Length);
-            WikidataFamilyCount = wikidataFamilyByScript.Values.Sum(list => list.Length);
+            WikidataGiven = wikidataGiven;
+            WikidataFamily = wikidataFamily;
             NameGroupPartnersBySimplified = nameGroupPartners;
             NameGroupsCsvPath = nameGroupsCsvPath;
         }
 
-        public static NameDataSources Load(string dataFolder, string nameDataFolder) {
+        public static NameDataSources Load(string dataFolder) {
             string ncPath = Path.Combine(dataFolder, ExampleDatabase.NcWordCountsFileName);
             if (!File.Exists(ncPath)) throw new FileNotFoundException($"{ExampleDatabase.NcWordCountsFileName} was not found.", ncPath);
+            string wikidataPath = Path.Combine(dataFolder, ExampleDatabase.WikidataNamesFileName);
+            if (!File.Exists(wikidataPath)) throw new FileNotFoundException($"{ExampleDatabase.WikidataNamesFileName} was not found.", wikidataPath);
             string nameGroupsPath = Path.Combine(dataFolder, ExampleDatabase.NameGroupsFileName);
             if (!File.Exists(nameGroupsPath)) throw new FileNotFoundException($"{ExampleDatabase.NameGroupsFileName} was not found.", nameGroupsPath);
 
@@ -108,8 +89,8 @@ namespace SoftWx.Match.PersonBuilder {
                 Dictionary<string, WeightedWord[]> givenBySimp, Dictionary<string, WeightedWord[]> familyBySimp,
                 Dictionary<string, WeightedWord[]> givenByAmp, Dictionary<string, WeightedWord[]> familyByAmp) = LoadNcWordCounts(ncPath);
 
-            Dictionary<ScriptFamily, string[]> wikiGiven = LoadWikidataNames(Path.Combine(nameDataFolder, ExampleDatabase.GivenNamesFileName));
-            Dictionary<ScriptFamily, string[]> wikiFamily = LoadWikidataNames(Path.Combine(nameDataFolder, ExampleDatabase.FamilyNamesFileName));
+            string[] wikiGiven = LoadWikidataNames(wikidataPath, WikidataGivenField);
+            string[] wikiFamily = LoadWikidataNames(wikidataPath, WikidataFamilyField);
             Dictionary<string, string[]> groupPartners = LoadNameGroupPartners(nameGroupsPath);
 
             return new NameDataSources(
@@ -146,24 +127,6 @@ namespace SoftWx.Match.PersonBuilder {
                 if (acc > target) return entry.Word;
             }
             return null;
-        }
-
-        // Classifies a name by its first letter's script so Wikidata given+family pairings stay coherent.
-        private static ScriptFamily DetectScript(string rawName) {
-            foreach (Rune rune in rawName.EnumerateRunes()) {
-                // Marks like the one starting "ʻAbd al-Karīm" count as letters but don't tell the script.
-                if (!Rune.IsLetter(rune) || Rune.GetUnicodeCategory(rune) == UnicodeCategory.ModifierLetter) continue;
-                int cp = rune.Value;
-                if (cp is <= 0x024F or (>= 0x1E00 and <= 0x1EFF)) return ScriptFamily.Latin;
-                if (cp is (>= 0x0400 and <= 0x052F)) return ScriptFamily.Cyrillic;
-                if (cp is (>= 0x0370 and <= 0x03FF) or (>= 0x1F00 and <= 0x1FFF)) return ScriptFamily.Greek;
-                if (cp is (>= 0x0600 and <= 0x06FF) or (>= 0x0750 and <= 0x077F)) return ScriptFamily.Arabic;
-                if (cp is (>= 0x0590 and <= 0x05FF)) return ScriptFamily.Hebrew;
-                if (cp is (>= 0x0900 and <= 0x097F)) return ScriptFamily.Devanagari;
-                if (cp is (>= 0x3040 and <= 0x30FF) or (>= 0x4E00 and <= 0x9FFF) or (>= 0xAC00 and <= 0xD7AF)) return ScriptFamily.EastAsian;
-                return ScriptFamily.Other;
-            }
-            return ScriptFamily.Other;
         }
 
         private static (
@@ -256,24 +219,16 @@ namespace SoftWx.Match.PersonBuilder {
             return result;
         }
 
-        // Reads Wikidata-only rows (empty 2nd tab column) as UTF-8.
-        private static Dictionary<ScriptFamily, string[]> LoadWikidataNames(string path) {
-            var buckets = new Dictionary<ScriptFamily, List<string>>();
-            foreach (string line in File.ReadLines(path, Encoding.UTF8)) {
-                int tab = line.IndexOf('\t');
-                if (tab <= 0) continue;
-                if (tab + 1 < line.Length && !string.IsNullOrWhiteSpace(line[(tab + 1)..])) continue; // skip census rows
-                string name = line[..tab];
-                if (name.Length == 0 || name.Length > NameGenerator.MaxNameFieldLength) continue;
-                string standardized = PersonNameDatabase.Standardize(name);
-                if (standardized.Length == 0) continue;
-                ScriptFamily script = DetectScript(name);
-                if (!buckets.TryGetValue(script, out List<string>? list)) {
-                    buckets[script] = list = new List<string>();
-                }
-                list.Add(name);
+        // Reads the given or the family names from WIKIDATAnames.csv (name,field).
+        private static string[] LoadWikidataNames(string path, string field) {
+            var names = new List<string>();
+            foreach (string line in File.ReadLines(path, Encoding.UTF8).Skip(1)) {
+                int comma = line.IndexOf(',');
+                if (comma <= 0 || line[(comma + 1)..] != field) continue;
+                string name = line[..comma];
+                if (name.Length <= NameGenerator.MaxNameFieldLength && PersonNameDatabase.Standardize(name).Length > 0) names.Add(name);
             }
-            return buckets.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.ToArray());
+            return names.ToArray();
         }
 
         // Indexes Data/namegroups.csv so any key can quickly sample a real partner example word (nickname/cultural/spelling).

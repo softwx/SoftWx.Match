@@ -24,7 +24,7 @@ namespace SoftWx.Match.NameDatabase.Test {
 
         [ClassInitialize]
         public static void LoadSourcesOnce(TestContext _) {
-            sharedSources = NameDataSources.Load(ExampleDatabase.FindDataFolder(), ExampleDatabase.FindNameDataFolder());
+            sharedSources = NameDataSources.Load(ExampleDatabase.FindDataFolder());
             samplePeople = new NameGenerator(sharedSources).Generate(SamplePeople, seed: 7);
         }
 
@@ -119,6 +119,14 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        public void NearDuplicatesNeverRepeatTheOriginalName() {
+            foreach (GeneratedPerson person in samplePeople) {
+                if (person.AnchorIndex is not int anchorIndex) continue;
+                Assert.AreNotEqual(samplePeople[anchorIndex].Names[0], person.Names[0], $"{person.Cohort} changed nothing.");
+            }
+        }
+
+        [TestMethod]
         public void AbdulIsCompletedByANameOfGodOrStandsAlone() {
             (string Given, string Family)[] names = samplePeople.SelectMany(person => person.Names).ToArray();
             foreach ((string given, string family) in names) {
@@ -142,7 +150,52 @@ namespace SoftWx.Match.NameDatabase.Test {
 
         [TestMethod]
         public void NoWikidataNameIsPickedFarMoreThanOthers() {
-            Assert.IsFalse(sharedSources.WikidataGivenByScript.ContainsKey(ScriptFamily.Other), "A Latin name was taken for another script.");
+            var mostPicked = samplePeople
+                .Where(person => person.Cohort == null && person.Source == NameSource.Wikidata)
+                .GroupBy(person => person.Names[0].GivenNames, (name, uses) => (Name: name, Count: uses.Count()))
+                .MaxBy(use => use.Count);
+            Assert.IsTrue(mostPicked.Count < 10, $"'{mostPicked.Name}' was picked {mostPicked.Count} times.");
+        }
+
+        [TestMethod]
+        public void AboutFivePercentOfOrdinaryNamesComeFromWikidata() {
+            // Ordinary names are 91% of the base people, so 5% of those is about 4.6% of all base people.
+            GeneratedPerson[] basePeople = samplePeople.Where(person => person.Cohort == null).ToArray();
+            double wikidataShare = (double)basePeople.Count(person => person.Source == NameSource.Wikidata) / basePeople.Length;
+            Assert.IsTrue(wikidataShare is > 0.040 and < 0.051, $"{wikidataShare:P1} of the base people have a Wikidata name.");
+        }
+
+        [TestMethod]
+        public void WikidataNamesAreOnlyMixedWithWikidataNames() {
+            // Variant spellings come from the North Carolina data, and fused words aren't in either source. "Abdul" names
+            // get Arabic names added to them, and an Arabic family name is changed to another one.
+            HashSet<string> wikidataWords = sharedSources.WikidataGiven.Concat(sharedSources.WikidataFamily)
+                .SelectMany(name => Standardize(name).Split(' '))
+                .ToHashSet(StringComparer.Ordinal);
+            string[] cohorts = ["ExtraOrMissingWord", "ConflictingComponent", "FullTransposition", "PartialTransposition"];
+            GeneratedPerson[] people = samplePeople
+                .Where(person => person.Source == NameSource.Wikidata && (person.Cohort == null || cohorts.Contains(person.Cohort)))
+                .ToArray();
+            Assert.IsTrue(cohorts.All(cohort => people.Any(person => person.Cohort == cohort)), "A cohort has no Wikidata names.");
+            foreach (GeneratedPerson person in people) {
+                (string given, string family) = person.Names[0];
+                if (AbdulNames.GetRoot(given) != null || AbdulNames.GetRoot(family) != null) continue;
+                if (person.Cohort == "ConflictingComponent" && ArabicNames.IsArabicFamilyName(family)) continue;
+                foreach (string word in Standardize($"{given} {family}").Split(' ')) {
+                    Assert.IsTrue(word.Length == 1 || wikidataWords.Contains(word), $"'{word}' in '{given} | {family}' isn't from Wikidata.");
+                }
+            }
+        }
+
+        [TestMethod]
+        public void UncommonDiacriticsAreOnlyInWikidataNames() {
+            // The other names only have the accents added to common Spanish and French names.
+            HashSet<char> commonLetters = NameGenerator.AccentedForms.Values.SelectMany(name => name).Append('ü').ToHashSet();
+            foreach (GeneratedPerson person in samplePeople.Where(person => person.Source != NameSource.Wikidata)) {
+                foreach ((string given, string family) in person.Names) {
+                    Assert.IsTrue($"{given}{family}".All(c => char.IsAscii(c) || commonLetters.Contains(c)), $"'{given} | {family}'");
+                }
+            }
         }
 
         [TestMethod]
@@ -220,7 +273,7 @@ namespace SoftWx.Match.NameDatabase.Test {
         public void EndToEndBuildProducesValidDatabaseWithCohortsAndTruth() {
             string dbPath = Path.Combine(Path.GetTempPath(), $"SoftWxPersonBuilder{Guid.NewGuid():N}.db");
             try {
-                var options = new BuilderOptions(Count: 200, DatabasePath: dbPath, Seed: 42, NameDataFolder: null, Force: true, ShowHelp: false);
+                var options = new BuilderOptions(Count: 200, DatabasePath: dbPath, Seed: 42, Force: true, ShowHelp: false);
                 using var log = new StringWriter();
                 Program.Build(options, log, sharedSources);
 

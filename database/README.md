@@ -464,13 +464,13 @@ dotnet publish examples/PersonBuilder -p:PublishProfile=linux-x64
   and `database/sqlserver/` are always refused. If the target file already exists, `PersonBuilder` asks for `[y/N]`
   confirmation before overwriting it unless `--force` is passed (existing files outside `database/examples/` without
   `PersonBuilder`'s SQLite `application_id` marker also require `--force`).
-- **Data sources (no US Census data):** Checks for `Data/` (and `NameData/`) beside the executable first, then walks up
+- **Data sources (no US Census data):** Checks for `Data/` beside the executable first, then walks up
   to the repository root. Combines `Data/NCnamewordcounts.csv` (frequency-weighted words based on North Carolina voter names, with
   light de-normalization for accents/`ñ`/`ç`, `O'` apostrophes, hyphens, and `Mc`/`St.`/`de la`/`van der`
-  forms), the non-census rows of `SoftWx.Match.Test/NameData/givennames.txt` & `familynames.txt` (raw names
-  from many cultures, based on Wikidata), a small curated set of Arabic names (`Abdelaziz`, `Sulaiman bin Rashid al Tikriti`),
-  and `Data/namegroups.csv` (always loaded in full into `SimplifiedNameGroup`).
-  Output is deterministic for a given `--seed` and set of `Data/` files.
+  forms), `Data/WIKIDATAnames.csv` (raw names from many cultures, based on Wikidata), small curated sets of Arabic and Hispanic names
+  (`Sulaiman bin Rashid al Tikriti`, `María del Carmen García López`), and `Data/namegroups.csv` (always loaded in full into `SimplifiedNameGroup`).
+  A person's names keep to one source, so uncommon diacritics don't mix with English names: about 95% of ordinary names
+  are from North Carolina and 5% from Wikidata. Output is deterministic for a given `--seed` and set of `Data/` files.
 - **Cohorts & birthdates:** Generates up to `500,000` people, all with non-null birthdates spaced to average `min(5% of count, 100)`
   people per birthdate. About 75% form a diverse base population (with ~5% having a second `PersonName`), and ~25% are
   intentional pairs anchored to base people — real variant spellings/name-group partners, extra/missing non-conflicting

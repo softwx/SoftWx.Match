@@ -5,7 +5,7 @@ Companion apps for the [SoftWx.Match](https://github.com/softwx/SoftWx.Match) li
 
 | Folder | What it is |
 |---|---|
-| `../Data/` | The repository's `Data` folder, beside `tools/`: the one copy of the data both apps use, found from any build folder below it. The library's tests also read `namegroups.csv`, so keep its header row and column layout: `NCnamewordcounts.csv` (read only; word counts based on North Carolina voter names, the default for both apps), `namegroups.csv` (the groupings copy the apps work on) and `matchadjustments.csv` (the Visualizer's confidence penalties). Also `USCENSUSnamewordcounts.csv`, word counts based on US Census names, which the apps open with **File > Open Word Counts** |
+| `../Data/` | The repository's `Data` folder, beside `tools/`: the one copy of the data both apps use, found from any build folder below it. The library's tests also read `namegroups.csv`, so keep its header row and column layout: `NCnamewordcounts.csv` (read only; word counts based on North Carolina voter names, the default for both apps), `namegroups.csv` (the groupings copy the apps work on) and `matchadjustments.csv` (the Visualizer's confidence penalties). Also `USCENSUSnamewordcounts.csv`, word counts based on US Census names, which the apps open with **File > Open Word Counts**, and `WIKIDATAnames.csv`, which only the [database example](../database/README.md) uses |
 | `NameTools.defaults.json` | The default data files both apps open; edit it to change them without rebuilding |
 | `NameTools.Core/` | Shared code with no UI: word counts, groupings files, matching, settings, and the apps' view models |
 | `NameTools.Core.Test/` | MSTest unit tests for the core |
@@ -64,6 +64,7 @@ Both word counts files hold only totals for each separate word, not anyone's ful
   [first and last names from the 2020 Census](https://www.census.gov/topics/population/genealogy/data/2020_names.html).
   Note that the Census surname source strips spaces before publication, so this file retains
   source-joined surnames such as `delacruz` and `vandyke`.
+- `WIKIDATAnames.csv` (`name,field`): based on Wikidata given-name and family-name items, available under CC0.
 
 ### Publishing (Windows and Linux)
 

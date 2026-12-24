@@ -614,8 +614,8 @@ namespace SoftWx.Match.NameDatabase.Test {
         public void PersonBuilderTruthPairsAreFoundAndScoredEndToEnd() {
             string dbPath = Path.Combine(Path.GetTempPath(), $"SoftWxSearchRecall{Guid.NewGuid():N}.db");
             try {
-                var sources = NameDataSources.Load(ExampleDatabase.FindDataFolder(), ExampleDatabase.FindNameDataFolder());
-                var options = new BuilderOptions(Count: 400, DatabasePath: dbPath, Seed: 42, NameDataFolder: null, Force: true, ShowHelp: false);
+                var sources = NameDataSources.Load(ExampleDatabase.FindDataFolder());
+                var options = new BuilderOptions(Count: 400, DatabasePath: dbPath, Seed: 42, Force: true, ShowHelp: false);
                 using (var log = new StringWriter()) {
                     Program.Build(options, log, sources);
                 }

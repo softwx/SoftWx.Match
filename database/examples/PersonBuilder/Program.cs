@@ -16,7 +16,6 @@ namespace SoftWx.Match.PersonBuilder {
         int Count,
         string DatabasePath,
         int Seed,
-        string? NameDataFolder,
         bool Force,
         bool ShowHelp);
 
@@ -68,7 +67,6 @@ namespace SoftWx.Match.PersonBuilder {
             bool countSet = false;
             string? dbPath = null;
             int seed = DefaultSeed;
-            string? nameDataFolder = null;
             bool force = false;
 
             for (int i = 0; i < args.Length; i++) {
@@ -76,7 +74,7 @@ namespace SoftWx.Match.PersonBuilder {
                 switch (arg) {
                     case "-h":
                     case "--help":
-                        options = new BuilderOptions(count, ExampleDatabasePath.Resolve(dbPath), seed, nameDataFolder, force, ShowHelp: true);
+                        options = new BuilderOptions(count, ExampleDatabasePath.Resolve(dbPath), seed, force, ShowHelp: true);
                         error = null;
                         return true;
                     case "--count":
@@ -102,14 +100,6 @@ namespace SoftWx.Match.PersonBuilder {
                             return false;
                         }
                         break;
-                    case "--namedata":
-                        if (i + 1 >= args.Length) {
-                            options = null;
-                            error = "--namedata requires a folder path.";
-                            return false;
-                        }
-                        nameDataFolder = args[++i];
-                        break;
                     case "--force":
                         force = true;
                         break;
@@ -130,7 +120,7 @@ namespace SoftWx.Match.PersonBuilder {
                 return false;
             }
 
-            options = new BuilderOptions(count, ExampleDatabasePath.Resolve(dbPath), seed, nameDataFolder, force, ShowHelp: false);
+            options = new BuilderOptions(count, ExampleDatabasePath.Resolve(dbPath), seed, force, ShowHelp: false);
             error = null;
             return true;
         }
@@ -140,13 +130,12 @@ namespace SoftWx.Match.PersonBuilder {
 
             NameDataSources sources = preloadedSources ?? RunStep(output, "Loading name datasets", () => {
                 string dataFolder = ExampleDatabase.FindDataFolder();
-                string nameDataFolder = ExampleDatabase.FindNameDataFolder(options.NameDataFolder);
-                return NameDataSources.Load(dataFolder, nameDataFolder);
+                return NameDataSources.Load(dataFolder);
             });
             if (preloadedSources == null) {
                 output.WriteLine(
                     $"  NC words: {sources.GivenWords.Length:N0} given / {sources.FamilyWords.Length:N0} family; " +
-                    $"Wikidata raw: {sources.WikidataGivenCount:N0} given / {sources.WikidataFamilyCount:N0} family.");
+                    $"Wikidata raw: {sources.WikidataGiven.Length:N0} given / {sources.WikidataFamily.Length:N0} family.");
             }
 
             (IBuilderDatabase database, int nameGroupsLoaded) = RunStep(output,
@@ -241,13 +230,12 @@ namespace SoftWx.Match.PersonBuilder {
                 PersonBuilder — creates and populates a sample SQLite person-matching database.
 
                 Usage:
-                  PersonBuilder [count] [--count <n>] [--db <path>] [--seed <int>] [--namedata <dir>] [--force]
+                  PersonBuilder [count] [--count <n>] [--db <path>] [--seed <int>] [--force]
 
                 Options:
                   count, --count <n>  Number of people to generate (1..{NameGenerator.MaxPeople:N0}; default: {DefaultCount:N0})
                   --db <path>         SQLite output file (default: {ExampleDatabasePath.EnvVarName} or {ExampleDatabasePath.DefaultFileName} next to the executable)
                   --seed <int>        Random seed for reproducible generation (default: {DefaultSeed})
-                  --namedata <dir>    Folder containing givennames.txt and familynames.txt (default: SoftWx.Match.Test/NameData)
                   --force             Overwrite an existing database without prompting (also allows files outside database/examples/)
                   -h, --help          Show this help message
                 """));
