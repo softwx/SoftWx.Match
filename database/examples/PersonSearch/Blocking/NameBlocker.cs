@@ -65,8 +65,8 @@ namespace SoftWx.Match.PersonSearch {
             return output;
         }
 
-        // Runs Query 2, the between-query C# step, and Query 3 for the given slot words: the search's substantive words,
-        // or low-weight words standing in for missing ones.
+        // Finds the people for the given slot words: the search's substantive words, or low-weight words standing in for
+        // missing ones. It looks up the related words (Query 2), rates them, and then finds the people (Query 3).
         private static NameBlockOutput BlockBySlots(
             ISearchDatabase database,
             List<QueryToken> tokens,
@@ -88,118 +88,14 @@ namespace SoftWx.Match.PersonSearch {
             // Query 2: single combined Pass-1 expansion (Simplified + Reviewed Groups + Amphone).
             ExpandedWords expanded = ExpandPass1Words(database, slotTokens, resolvedFused, parameters);
 
-            // --- BETWEEN PASSES (C#): DamerauOSA filter on Amphone-only hits, priority scoring, and query-slot rarity ---
-            var matchByKey = new Dictionary<(int NameWordId, int SlotId), NameWordMatch>();
+            // Work out how well each related word matches its slot.
+            var matches = new SlotMatches();
             int filteredPhoneticCount = 0;
-
-            void OfferMatch(int nameWordId, int slotId, double weight, NameType queryNameType, bool isRareSlot, bool isFullFused = false) {
-                var key = (nameWordId, slotId);
-                if (!matchByKey.TryGetValue(key, out NameWordMatch existing)) {
-                    matchByKey[key] = new NameWordMatch(nameWordId, slotId, weight, queryNameType, isRareSlot, isFullFused);
-                    return;
-                }
-                matchByKey[key] = new NameWordMatch(
-                    nameWordId,
-                    slotId,
-                    Math.Max(existing.Weight, weight),
-                    existing.QueryNameType,
-                    existing.IsRareSlot || isRareSlot,
-                    existing.IsFullFused || isFullFused);
+            for (int slotId = 0; slotId < slotTokens.Count; slotId++) {
+                filteredPhoneticCount += AddSlotMatches(matches, slotTokens[slotId], slotId, exactRows, expanded, parameters);
             }
-
-            foreach (QueryToken tok in slotTokens) {
-                int slotId = slotByTokenIndex[tok.TokenIndex];
-                var slotStrongFreqById = new Dictionary<int, int>();
-
-                exactRows.TryGetValue(tok.Word, out NameWordRow? exactRow);
-                if (exactRow != null) {
-                    slotStrongFreqById[exactRow.Id] = exactRow.Frequency;
-                }
-
-                if (expanded.BySimplified.TryGetValue(tok.Simplified, out List<NameWordRow>? simpList)) {
-                    foreach (NameWordRow row in simpList) {
-                        slotStrongFreqById[row.Id] = row.Frequency;
-                    }
-                }
-
-                expanded.ByGroupKey.TryGetValue(tok.Simplified, out List<(NameWordRow Row, double GroupSim)>? groupHits);
-                if (groupHits != null) {
-                    foreach ((NameWordRow row, _) in groupHits) {
-                        slotStrongFreqById[row.Id] = row.Frequency;
-                    }
-                }
-
-                long slotTotalFreq = 0;
-                foreach (int freq in slotStrongFreqById.Values) slotTotalFreq += freq;
-                // A low-weight word standing in for a slot is never rare enough to qualify a person on its own.
-                bool isRareSlot = tok.IsSubstantive
-                    && parameters.RareWordMaxFrequency > 0
-                    && slotTotalFreq > 0
-                    && slotTotalFreq <= parameters.RareWordMaxFrequency;
-
-                // A match's score counts only as much as the slot word's weight (1.0 for substantive words).
-                double tokWeight = tok.Weight;
-                if (exactRow != null) {
-                    OfferMatch(exactRow.Id, slotId, tokWeight, tok.NameType, isRareSlot);
-                }
-
-                if (simpList != null) {
-                    double simpScore = tokWeight * SearchParameters.ApplyPenalty(1.0, parameters.SimplifiedNamePenalty + parameters.ShortKeyPenalty(tok.Simplified.Length));
-                    foreach (NameWordRow row in simpList) {
-                        if (exactRow != null && row.Id == exactRow.Id) continue;
-                        OfferMatch(row.Id, slotId, simpScore, tok.NameType, isRareSlot);
-                    }
-                }
-
-                if (groupHits != null) {
-                    double qShortPen = parameters.ShortKeyPenalty(tok.Simplified.Length);
-                    foreach ((NameWordRow row, double groupSim) in groupHits) {
-                        double grpScore = tokWeight * SearchParameters.ApplyPenalty(
-                            groupSim,
-                            parameters.NameGroupPenalty + qShortPen + parameters.ShortKeyPenalty(row.Simplified.Length));
-                        OfferMatch(row.Id, slotId, grpScore, tok.NameType, isRareSlot);
-                    }
-                }
-
-                if (parameters.UseAmphoneBlocking && tok.PhoneticCode != null
-                    && expanded.ByPhoneticQuery.TryGetValue((tok.PhoneticCode, tok.Simplified), out List<NameWordRow>? phoneList)) {
-                    foreach (NameWordRow row in phoneList) {
-                        // Skips words this slot already matched by exact word or reviewed group (ExpandWords already left
-                        // out words with the slot's own simplified key).
-                        if (slotStrongFreqById.ContainsKey(row.Id)) continue;
-                        double damSim = Similarity.DamerauOSA(tok.Word, row.Word);
-                        if (damSim < parameters.PhoneticBlockingMinDamerau) {
-                            filteredPhoneticCount++;
-                            continue;
-                        }
-                        double phoneScore = SearchParameters.ApplyPenalty(damSim, parameters.AmphonePenalty);
-                        OfferMatch(row.Id, slotId, tokWeight * Math.Max(MinPhoneticScore, phoneScore), tok.NameType, isRareSlot: false);
-                    }
-                }
-            }
-
-            foreach (ResolvedFusedToken ft in resolvedFused) {
-                var fusedRows = new Dictionary<int, (NameWordRow Row, bool IsExact)>();
-                if (exactRows.TryGetValue(ft.Word, out NameWordRow? exRow)) {
-                    fusedRows[exRow.Id] = (exRow, true);
-                }
-                if (expanded.BySimplified.TryGetValue(ft.Simplified, out List<NameWordRow>? simpList)) {
-                    foreach (NameWordRow row in simpList) {
-                        if (!fusedRows.ContainsKey(row.Id)) fusedRows[row.Id] = (row, false);
-                    }
-                }
-                if (fusedRows.Count == 0) continue;
-
-                long fusedFreq = fusedRows.Values.Sum(v => (long)v.Row.Frequency);
-                bool isRareFused = parameters.RareWordMaxFrequency > 0
-                    && fusedFreq > 0
-                    && fusedFreq <= parameters.RareWordMaxFrequency;
-                double simpScore = SearchParameters.ApplyPenalty(1.0, parameters.SimplifiedNamePenalty + parameters.ShortKeyPenalty(ft.Simplified.Length));
-
-                foreach ((NameWordRow row, bool isExact) in fusedRows.Values) {
-                    double score = isExact ? 1.0 : simpScore;
-                    OfferMatch(row.Id, ft.PrimarySlot, score, ft.NameType, isRareFused, ft.IsFullFused);
-                }
+            foreach (ResolvedFusedToken fused in resolvedFused) {
+                AddFusedMatches(matches, fused, exactRows, expanded, parameters);
             }
 
             // Build split pairs directly from the exactRows already fetched in Query 1.
@@ -207,21 +103,105 @@ namespace SoftWx.Match.PersonSearch {
                 ? BuildSplitPairs(exactRows, slotTokens, slotByTokenIndex)
                 : [];
 
-            if (matchByKey.Count == 0 && splitPairs.Count == 0) {
+            if (matches.All.Count == 0 && splitPairs.Count == 0) {
                 return new NameBlockOutput([], false, 0, filteredPhoneticCount, Notice: null);
             }
 
             // Query 3 (Pass 2): find the people whose names contain these words.
             (List<CandidatePerson> candidates, bool truncated) = FindNameCandidates(
                 database,
-                matchByKey.Values,
+                matches.All,
                 splitPairs,
                 minRequiredSlots,
                 parameters.MaxNameCandidates);
 
-            int expandedDistinctWords = matchByKey.Keys.Select(k => k.NameWordId).Distinct().Count();
+            int expandedDistinctWords = matches.All.Select(m => m.NameWordId).Distinct().Count();
             return new NameBlockOutput(candidates, truncated, expandedDistinctWords, filteredPhoneticCount, Notice: null);
         }
+
+        // Adds the stored words that match one slot. Returns how many words that sound alike were left out for being spelled
+        // too differently.
+        private static int AddSlotMatches(
+            SlotMatches matches,
+            QueryToken tok,
+            int slotId,
+            Dictionary<string, NameWordRow> exactRows,
+            ExpandedWords expanded,
+            SearchParameters parameters) {
+            exactRows.TryGetValue(tok.Word, out NameWordRow? exactRow);
+            List<NameWordRow> simplifiedRows = expanded.BySimplified.GetValueOrDefault(tok.Simplified) ?? [];
+            List<(NameWordRow Row, double GroupSim)> groupRows = expanded.ByGroupKey.GetValueOrDefault(tok.Simplified) ?? [];
+
+            // The slot is rare if all these words together are. Words that only sound alike don't count.
+            var frequencyById = new Dictionary<int, int>();
+            if (exactRow != null) frequencyById[exactRow.Id] = exactRow.Frequency;
+            foreach (NameWordRow row in simplifiedRows) frequencyById[row.Id] = row.Frequency;
+            foreach ((NameWordRow row, _) in groupRows) frequencyById[row.Id] = row.Frequency;
+            // A low-weight word standing in for a slot is never rare enough to qualify a person on its own.
+            bool isRare = tok.IsSubstantive && IsRare(frequencyById.Values, parameters);
+
+            // A match's score counts only as much as the slot word's weight.
+            if (exactRow != null) matches.Add(exactRow.Id, slotId, tok.Weight, tok.NameType, isRare);
+
+            double simplifiedScore = tok.Weight * SimplifiedScore(tok.Simplified, parameters);
+            foreach (NameWordRow row in simplifiedRows) {
+                if (row.Id != exactRow?.Id) matches.Add(row.Id, slotId, simplifiedScore, tok.NameType, isRare);
+            }
+
+            foreach ((NameWordRow row, double groupSim) in groupRows) {
+                double penalty = parameters.NameGroupPenalty
+                    + parameters.ShortKeyPenalty(tok.Simplified.Length)
+                    + parameters.ShortKeyPenalty(row.Simplified.Length);
+                matches.Add(row.Id, slotId, tok.Weight * SearchParameters.ApplyPenalty(groupSim, penalty), tok.NameType, isRare);
+            }
+
+            if (!parameters.UseAmphoneBlocking || tok.PhoneticCode == null) return 0;
+            int filteredCount = 0;
+            foreach (NameWordRow row in expanded.ByPhoneticQuery.GetValueOrDefault((tok.PhoneticCode, tok.Simplified)) ?? []) {
+                // Skips words the slot already matched above.
+                if (frequencyById.ContainsKey(row.Id)) continue;
+                double similarity = Similarity.DamerauOSA(tok.Word, row.Word);
+                if (similarity < parameters.PhoneticBlockingMinDamerau) {
+                    filteredCount++;
+                    continue;
+                }
+                double score = Math.Max(MinPhoneticScore, SearchParameters.ApplyPenalty(similarity, parameters.AmphonePenalty));
+                matches.Add(row.Id, slotId, tok.Weight * score, tok.NameType, isRareSlot: false);
+            }
+            return filteredCount;
+        }
+
+        // Adds the stored words that match two neighboring words of the search joined into one ("maryann" for "mary ann").
+        private static void AddFusedMatches(
+            SlotMatches matches,
+            ResolvedFusedToken fused,
+            Dictionary<string, NameWordRow> exactRows,
+            ExpandedWords expanded,
+            SearchParameters parameters) {
+            exactRows.TryGetValue(fused.Word, out NameWordRow? exactRow);
+            List<NameWordRow> otherRows = (expanded.BySimplified.GetValueOrDefault(fused.Simplified) ?? [])
+                .Where(row => row.Id != exactRow?.Id)
+                .ToList();
+
+            IEnumerable<int> frequencies = otherRows.Select(row => row.Frequency);
+            if (exactRow != null) frequencies = frequencies.Append(exactRow.Frequency);
+            bool isRare = IsRare(frequencies, parameters);
+
+            if (exactRow != null) matches.Add(exactRow.Id, fused.PrimarySlot, 1.0, fused.NameType, isRare, fused.IsFullFused);
+            double simplifiedScore = SimplifiedScore(fused.Simplified, parameters);
+            foreach (NameWordRow row in otherRows) {
+                matches.Add(row.Id, fused.PrimarySlot, simplifiedScore, fused.NameType, isRare, fused.IsFullFused);
+            }
+        }
+
+        // Whether words with these frequencies are, all together, rare enough that matching one of them is enough.
+        private static bool IsRare(IEnumerable<int> frequencies, SearchParameters parameters) {
+            long total = frequencies.Sum(frequency => (long)frequency);
+            return total > 0 && total <= parameters.RareWordMaxFrequency;
+        }
+
+        private static double SimplifiedScore(string simplified, SearchParameters parameters) =>
+            SearchParameters.ApplyPenalty(1.0, parameters.SimplifiedNamePenalty + parameters.ShortKeyPenalty(simplified.Length));
 
         // Maps each fused pair to its primary slot (-1 avoids leading particles colliding with slot 0).
         private static List<ResolvedFusedToken> ResolveFusedTokens(
@@ -316,6 +296,25 @@ namespace SoftWx.Match.PersonSearch {
                 }
             }
             return pairs;
+        }
+
+        // The stored words that match each slot. A word that matches a slot in several ways is kept once, with its best score.
+        private sealed class SlotMatches {
+            private readonly Dictionary<(int NameWordId, int SlotId), NameWordMatch> byWordAndSlot = [];
+
+            public Dictionary<(int NameWordId, int SlotId), NameWordMatch>.ValueCollection All => byWordAndSlot.Values;
+
+            public void Add(int nameWordId, int slotId, double score, NameType queryNameType, bool isRareSlot, bool isFullFused = false) {
+                var match = new NameWordMatch(nameWordId, slotId, score, queryNameType, isRareSlot, isFullFused);
+                if (byWordAndSlot.TryGetValue((nameWordId, slotId), out NameWordMatch existing)) {
+                    match = existing with {
+                        Weight = Math.Max(existing.Weight, score),
+                        IsRareSlot = existing.IsRareSlot || isRareSlot,
+                        IsFullFused = existing.IsFullFused || isFullFused
+                    };
+                }
+                byWordAndSlot[(nameWordId, slotId)] = match;
+            }
         }
 
         private sealed record ResolvedFusedToken(
