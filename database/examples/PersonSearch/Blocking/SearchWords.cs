@@ -69,13 +69,13 @@ namespace SoftWx.Match.PersonSearch {
             return tokens;
         }
 
-        // Appends classified tokens for one name field (unseen words default to substantive Weight = 1.0). PhoneticCode is
+        // Appends classified tokens for one name field (unseen words count as ordinary full-weight words). PhoneticCode is
         // null for words too short to look up by sound.
         private static void AddFieldTokens(string[] fieldWords, NameType nameType, Dictionary<string, NameWordRow> exactRows, List<QueryToken> target) {
             for (int i = 0; i < fieldWords.Length; i++) {
                 string word = fieldWords[i];
-                double weight = exactRows.TryGetValue(word, out NameWordRow? row) ? row.Weight : 1.0;
-                bool isSubstantive = word.Length > 1 && weight >= 1.0;
+                double weight = exactRows.TryGetValue(word, out NameWordRow? row) ? row.Weight : SearchConstants.FullWordWeight;
+                bool isSubstantive = word.Length > 1 && weight >= SearchConstants.FullWordWeight;
                 string simplified = PersonNameDatabase.SimplifiedKey(word);
                 string? phonetic = word.Length >= MinAmphoneWordLength ? PersonNameDatabase.PhoneticCode(word) : null;
                 target.Add(new QueryToken(target.Count, word, simplified, phonetic, nameType, i + 1, weight, isSubstantive));

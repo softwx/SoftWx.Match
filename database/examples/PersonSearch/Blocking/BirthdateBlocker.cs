@@ -60,7 +60,7 @@ namespace SoftWx.Match.PersonSearch {
                     foreach ((string left, string right) in SearchWords.EnumerateCandidateSplits(tok.Word)) {
                         if (!exactRows.TryGetValue(left, out NameWordRow? leftRow)) continue;
                         if (!exactRows.TryGetValue(right, out NameWordRow? rightRow)) continue;
-                        if (leftRow.Weight < 1.0) matchedIds.Add(rightRow.Id);
+                        if (leftRow.Weight < SearchConstants.FullWordWeight) matchedIds.Add(rightRow.Id);
                     }
                 }
             }

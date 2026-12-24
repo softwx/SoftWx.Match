@@ -50,10 +50,10 @@ namespace SoftWx.Match.PersonSearch {
 
             if (substantiveTokens.Count == 0) {
                 // A search made only of low-weight words ("Al Bin") uses its two heaviest as the two slots.
-                if (lowWeightTokens.Count < 2) {
+                if (lowWeightTokens.Count < MinMatchedSlots) {
                     return NameBlockOutput.Empty("Enter at least one non-particle name word or two particles (2+ letters), or a birthdate.");
                 }
-                return BlockBySlots(database, tokens, [lowWeightTokens[0], lowWeightTokens[1]], exactRows, parameters);
+                return BlockBySlots(database, tokens, lowWeightTokens.GetRange(0, MinMatchedSlots), exactRows, parameters);
             }
 
             NameBlockOutput output = BlockBySlots(database, tokens, substantiveTokens, exactRows, parameters);
@@ -309,7 +309,7 @@ namespace SoftWx.Match.PersonSearch {
                 foreach ((string left, string right) in SearchWords.EnumerateCandidateSplits(tok.Word)) {
                     if (!exactRows.TryGetValue(left, out NameWordRow? leftRow)) continue;
                     if (!exactRows.TryGetValue(right, out NameWordRow? rightRow)) continue;
-                    if (left.Length < MinOrdinaryLeftPartLength && leftRow.Weight >= 1.0) continue;
+                    if (left.Length < MinOrdinaryLeftPartLength && leftRow.Weight >= SearchConstants.FullWordWeight) continue;
                     if (dedupe.Add((leftRow.Id, rightRow.Id, slotId))) {
                         pairs.Add(new SplitWordMatch(leftRow.Id, rightRow.Id, slotId, SplitWordScore * tok.Weight, tok.NameType));
                     }

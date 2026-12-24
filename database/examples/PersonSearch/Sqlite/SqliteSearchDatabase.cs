@@ -19,6 +19,11 @@ namespace SoftWx.Match.PersonSearch.Sqlite {
     /// <remarks>Lists are passed to the scripts as JSON text and read with SQLite's <c>json_each</c>, so the SQL never has
     /// to be built at run time. An instance has one connection, so it can't be used by two threads at once.</remarks>
     public class SqliteSearchDatabase : ISearchDatabase, IDisposable {
+        // The SourceKind values in expand_name_words.sql, which say how each word it returns is related to the search.
+        private const int SimplifiedSource = 2;
+        private const int GroupSource = 3;
+        private const int PhoneticSource = 4;
+
         /// <summary>Opens a database read-only for searching.</summary>
         /// <remarks>The connection is not pooled, so the file is released as soon as this instance is disposed. If the
         /// database lacks the helper views in <c>Sqlite/views.sql</c>, they are added as temporary views for this
@@ -109,13 +114,13 @@ namespace SoftWx.Match.PersonSearch.Sqlite {
                 double groupSim = reader.GetDouble(3);
                 var row = new NameWordRow(reader.GetInt32(4), reader.GetString(5), reader.GetString(6), reader.GetDouble(7), reader.GetInt32(8));
                 switch (sourceKind) {
-                    case 2:
+                    case SimplifiedSource:
                         AddToList(bySimplified, queryKey, row);
                         break;
-                    case 3:
+                    case GroupSource:
                         AddToList(byGroupKey, queryKey, (row, groupSim));
                         break;
-                    case 4:
+                    case PhoneticSource:
                         AddToList(byPhoneticQuery, (reader.GetString(2), queryKey), row);
                         break;
                 }

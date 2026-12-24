@@ -11,5 +11,9 @@ namespace SoftWx.Match.PersonSearch {
 
         /// <summary>Decimal precision used when rounding normalized scores to prevent IEEE-754 drift.</summary>
         public const int ScoreRoundingDecimals = 12;
+
+        /// <summary>The weight of an ordinary name word. Words with less, such as <c>"de"</c> or <c>"jr"</c>, are low-weight
+        /// words, which count less and follow different rules.</summary>
+        public const double FullWordWeight = 1.0;
     }
 }

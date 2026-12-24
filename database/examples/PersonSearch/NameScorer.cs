@@ -456,9 +456,9 @@ namespace SoftWx.Match.PersonSearch {
             public string Simplified => Info.Simplified;
             public double DbWeight => Info.Weight;
             // False for initials and low-weight particles.
-            public bool IsFullName => Word.Length > 1 && DbWeight >= 1.0;
+            public bool IsFullName => Word.Length > 1 && DbWeight >= SearchConstants.FullWordWeight;
             // Low-weight particles (e.g. de, van, jr) are never penalized; full words and initials are.
-            public bool IsPenalizedWhenUnmatched => Word.Length == 1 || DbWeight >= 1.0;
+            public bool IsPenalizedWhenUnmatched => Word.Length == 1 || DbWeight >= SearchConstants.FullWordWeight;
         }
 
         private readonly record struct UnmatchedTotals(double GivenWeight, int GivenCount, double FamilyWeight, int FamilyCount);

@@ -21,7 +21,7 @@ namespace SoftWx.Match.PersonSearch {
         /// <param name="word">The standardized word.</param>
         /// <param name="weight">The word's weight; 1 for an ordinary word.</param>
         /// <returns>The name word.</returns>
-        public static NameWord Create(string word, double weight = 1.0) {
+        public static NameWord Create(string word, double weight = SearchConstants.FullWordWeight) {
             ArgumentNullException.ThrowIfNull(word);
             return new(word, PersonNameDatabase.SimplifiedKey(word), PersonNameDatabase.PhoneticCode(word), weight);
         }
