@@ -18,14 +18,7 @@ namespace SoftWx.Match {
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) {
                 var window = new MainWindow();
                 var viewModel = new VisualizerViewModel(new AvaloniaDialogService(window));
-                window.DataContext = viewModel;
-                RequestedThemeVariant = Converters.ToThemeVariant(viewModel.Theme);
-                viewModel.PropertyChanged += (_, e) => {
-                    if (e.PropertyName == nameof(VisualizerViewModel.Theme)) {
-                        RequestedThemeVariant = Converters.ToThemeVariant(viewModel.Theme);
-                    }
-                };
-                window.Opened += async (_, _) => await viewModel.InitializeAsync();
+                ToolWindow.Connect(this, window, viewModel);
                 window.Closed += (_, _) => viewModel.Dispose();
                 desktop.MainWindow = window;
             }

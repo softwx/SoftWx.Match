@@ -238,18 +238,18 @@ namespace SoftWx.Match {
             vm.MaxResultsText = "1000";
             await vm.SearchCompletion;
             vm.SelectedResult = vm.Results.First(r => r.Word == "mike");
-            Assert.IsFalse(vm.HasUnsavedAdjustments);
+            Assert.IsFalse(vm.HasUnsavedChanges);
             Assert.IsFalse(vm.SaveAdjustmentsCommand.CanExecute(null));
 
             vm.Adjustments.Single(a => a.Method == MatchMethod.NameGroup).Text = "0.5";
             await vm.SearchCompletion;
-            Assert.IsTrue(vm.HasUnsavedAdjustments);
+            Assert.IsTrue(vm.HasUnsavedChanges);
             Assert.AreEqual("michael → mike", vm.Detail!.Heading, "the detail survives the new search");
             Assert.AreEqual(vm.Results.Any(r => r.Word == "mike") ? "mike" : null, vm.SelectedResult?.Word);
             Assert.AreEqual("0.9000 − 0.50 = 0.4000", vm.Detail!.Methods.Single(m => m.Name == "Name group").Calculation);
 
             await vm.SaveAdjustmentsCommand.ExecuteAsync();
-            Assert.IsFalse(vm.HasUnsavedAdjustments);
+            Assert.IsFalse(vm.HasUnsavedChanges);
             Assert.AreEqual(0.5, MatchAdjustments.Load(_adjustmentsPath)[MatchMethod.NameGroup]);
         }
 
@@ -266,9 +266,9 @@ namespace SoftWx.Match {
             two.Text = "0.3";
             await vm.SearchCompletion;
             Assert.IsTrue(two.IsChanged);
-            Assert.IsTrue(vm.HasUnsavedAdjustments);
+            Assert.IsTrue(vm.HasUnsavedChanges);
             await vm.SaveAdjustmentsCommand.ExecuteAsync();
-            Assert.IsFalse(vm.HasUnsavedAdjustments);
+            Assert.IsFalse(vm.HasUnsavedChanges);
             Assert.AreEqual(0.3, MatchAdjustments.Load(_adjustmentsPath).ShortKey(2));
             await vm.DefaultAdjustmentsCommand.ExecuteAsync();
             Assert.AreEqual("0.10", two.Text);
@@ -285,7 +285,7 @@ namespace SoftWx.Match {
             Assert.IsFalse(vm.SaveAdjustmentsCommand.CanExecute(null));
             await vm.RevertAdjustmentsCommand.ExecuteAsync();
             Assert.AreEqual("0.12", bigram.Text);
-            Assert.IsFalse(vm.HasUnsavedAdjustments);
+            Assert.IsFalse(vm.HasUnsavedChanges);
         }
 
         [TestMethod]
@@ -312,7 +312,7 @@ namespace SoftWx.Match {
                 await vm.SearchCompletion;
                 Assert.IsFalse(vm.Results.Any(r => r.Method == "Simplified name"));
                 Assert.AreEqual("0.04", row.Text, "the penalty is kept");
-                Assert.IsFalse(vm.HasUnsavedAdjustments, "checkboxes are not part of the penalties file");
+                Assert.IsFalse(vm.HasUnsavedChanges, "checkboxes are not part of the penalties file");
                 var line = vm.Detail!.Methods.Single(m => m.Name == "Simplified name");
                 Assert.IsFalse(line.IsIncluded);
                 Assert.IsFalse(line.IsBest);
@@ -342,10 +342,10 @@ namespace SoftWx.Match {
             await vm.SearchCompletion;
             vm.SelectedResult = vm.Results.First(r => r.Key == "mikel");
             Assert.AreEqual("0.9500 − 0.20 = 0.7500", vm.Detail!.Methods.Single(m => m.Name == "Name group").Calculation);
-            Assert.IsTrue(vm.HasUnsavedAdjustments);
+            Assert.IsTrue(vm.HasUnsavedChanges);
             Assert.IsTrue(vm.SaveAdjustmentsCommand.CanExecute(null));
             await vm.SaveAdjustmentsCommand.ExecuteAsync();
-            Assert.IsFalse(vm.HasUnsavedAdjustments);
+            Assert.IsFalse(vm.HasUnsavedChanges);
             var saved = MatchAdjustments.Load(_adjustmentsPath);
             Assert.IsFalse(saved.ConvertedFromMultipliers);
             Assert.AreEqual(0.2, saved[MatchMethod.NameGroup]);
@@ -377,12 +377,12 @@ namespace SoftWx.Match {
             Assert.AreEqual("Replace Penalties File?", _dialogs.Questions[0].Title);
             Assert.AreEqual(broken, File.ReadAllText(_adjustmentsPath), "canceling preserves the broken file");
             Assert.IsFalse(File.Exists(_adjustmentsPath + ".bak"));
-            Assert.IsTrue(vm.HasUnsavedAdjustments);
+            Assert.IsTrue(vm.HasUnsavedChanges);
 
             _dialogs.ConfirmResult = true;
             await vm.SaveAdjustmentsCommand.ExecuteAsync();
             Assert.AreEqual(2, _dialogs.ConfirmCount);
-            Assert.IsFalse(vm.HasUnsavedAdjustments);
+            Assert.IsFalse(vm.HasUnsavedChanges);
             Assert.AreEqual(0.25, MatchAdjustments.Load(_adjustmentsPath)[MatchMethod.Bigram]);
             Assert.AreEqual(broken, File.ReadAllText(_adjustmentsPath + ".bak"));
 

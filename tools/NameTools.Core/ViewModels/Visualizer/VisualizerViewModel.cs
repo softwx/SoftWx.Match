@@ -15,7 +15,7 @@ namespace SoftWx.Match {
     /// <summary>The Word Match Visualizer's main window: type a name word to see the words that match it
     /// best, and how each match method rates a chosen word. Holds no UI types, so any UI framework
     /// can bind to it.</summary>
-    public sealed class VisualizerViewModel : ObservableObject, IDisposable {
+    public sealed class VisualizerViewModel : ToolViewModel, IDisposable {
         /// <summary>The app's display name.</summary>
         public const string AppName = "Word Match Visualizer";
 
@@ -29,19 +29,12 @@ namespace SoftWx.Match {
         /// <see cref="MaxResultsLimit"/> can be typed.</summary>
         public static IReadOnlyList<int> MaxResultsChoices { get; } = [25, 50, 100, 250, 500, 1000, 5000];
 
-        private readonly IDialogService _dialogs;
-        private readonly string _settingsPath;
-        private readonly AppSettings _settings;
-        private readonly RelayCommand[] _busyCommands;
-        private WordCounts _counts = WordCounts.Empty;
         private NameGroupIndex _groups = NameGroupIndex.Empty;
         private MatchAdjustments _savedAdjustments = new();
         private PhoneticCodes _codes;
         private WordMatcher _matcher;
         private CancellationTokenSource? _searchCts;
 
-        private string _title = AppName;
-        private string _groupingsPath = "";
         private string _adjustmentsPath = "";
         private string _input = "";
         private NameHeader _inputHeader = NameHeader.None;
@@ -52,69 +45,44 @@ namespace SoftWx.Match {
         private NameWord? _detailWord;
         private string _detailInput = "";
         private string _searchInfo = "";
-        private string _statusText = "";
-        private StatusKind _statusKind;
-        private bool _isBusy;
         private int _maxResults;
         private string _maxResultsText;
         private int _codeLength;
         private string _codeLengthText;
         private int _amphoneLength;
         private string _amphoneLengthText;
-        private readonly DefaultFiles? _fixedDefaults;
         private readonly AdjustmentRow[] _allAdjustments;
-        private DefaultFiles _defaults;
         private bool _adjustmentsLoadFailed;
 
-        /// <summary>Creates the view model. Call <see cref="InitializeAsync"/> once the window is shown.</summary>
+        /// <summary>Creates the view model. Call <see cref="ToolViewModel.InitializeAsync"/> once the window is shown.</summary>
         /// <param name="dialogs">Shows dialogs for the view model.</param>
         /// <param name="settingsPath">The settings file, or <see langword="null"/> for the per-user
         /// default (see <see cref="AppSettings.GetFilePath"/>).</param>
         /// <param name="defaults">The default files, or <see langword="null"/> to read them from
         /// <see cref="DefaultFiles.FileName"/> at startup and on each reload.</param>
-        public VisualizerViewModel(IDialogService dialogs, string? settingsPath = null, DefaultFiles? defaults = null) {
-            _dialogs = dialogs;
-            _fixedDefaults = defaults;
-            _defaults = defaults ?? DefaultFiles.Load();
-            _settingsPath = settingsPath ?? AppSettings.GetFilePath("WordMatchVisualizer");
-            _settings = AppSettings.Load(_settingsPath);
-            _maxResults = _settings.MaxResults is int saved and >= 1 and <= MaxResultsLimit ? saved : DefaultMaxResults;
+        public VisualizerViewModel(IDialogService dialogs, string? settingsPath = null, DefaultFiles? defaults = null)
+                : base(AppName, "WordMatchVisualizer", dialogs, settingsPath, defaults) {
+            _maxResults = Settings.MaxResults is int saved and >= 1 and <= MaxResultsLimit ? saved : DefaultMaxResults;
             _maxResultsText = _maxResults.ToString(CultureInfo.CurrentCulture);
-            _codeLength = _settings.CodeLength is int length && PhoneticCodes.IsValidLength(length) ? length : PhoneticCodes.DefaultCodeLength;
+            _codeLength = Settings.CodeLength is int length && PhoneticCodes.IsValidLength(length) ? length : PhoneticCodes.DefaultCodeLength;
             _codeLengthText = _codeLength.ToString(CultureInfo.CurrentCulture);
-            _amphoneLength = _settings.AmphoneLength is int amphone && PhoneticCodes.IsValidLength(amphone) ? amphone : Amphone.DefaultMaxLength;
+            _amphoneLength = Settings.AmphoneLength is int amphone && PhoneticCodes.IsValidLength(amphone) ? amphone : Amphone.DefaultMaxLength;
             _amphoneLengthText = _amphoneLength.ToString(CultureInfo.CurrentCulture);
-            _codes = PhoneticCodes.Create(_counts, _codeLength, _amphoneLength);
-            var excluded = _settings.ExcludedMethods ?? [];
+            _codes = PhoneticCodes.Create(Counts, _codeLength, _amphoneLength);
+            var excluded = Settings.ExcludedMethods ?? [];
             Adjustments = [.. MatchAdjustments.Methods.Select(m => new AdjustmentRow(m, OnAdjustmentEdited, OnIncludedChanged,
                 isIncluded: !excluded.Contains(m.ToString(), StringComparer.OrdinalIgnoreCase)))];
             ShortKeyAdjustments = [.. Enumerable.Range(1, MatchAdjustments.MaxShortKeyLength).Select(n => new AdjustmentRow(n, OnAdjustmentEdited))];
             _allAdjustments = [.. Adjustments, .. ShortKeyAdjustments];
-            _matcher = new WordMatcher(_counts, _groups, _savedAdjustments, _codes,
+            _matcher = new WordMatcher(Counts, _groups, _savedAdjustments, _codes,
                 Adjustments.Where(a => !a.IsIncluded).Select(a => a.Method));
-            OpenGroupingsCommand = new RelayCommand(OpenGroupingsAsync, () => !IsBusy);
-            OpenWordCountsCommand = new RelayCommand(OpenWordCountsAsync, () => !IsBusy);
-            UseDefaultWordCountsCommand = new RelayCommand(UseDefaultWordCountsAsync, () => !IsBusy);
             OpenAdjustmentsCommand = new RelayCommand(OpenAdjustmentsAsync, () => !IsBusy);
-            ReloadCommand = new RelayCommand(ReloadAsync, () => !IsBusy);
-            SetThemeCommand = new RelayCommand(p => {
-                if (p is AppTheme theme) Theme = theme;
-                else if (p is string s && Enum.TryParse(s, out AppTheme parsed)) Theme = parsed;
-                return Task.CompletedTask;
-            });
-            SaveAdjustmentsCommand = new RelayCommand(SaveAdjustmentsAsync, () => HasUnsavedAdjustments && AdjustmentsValid);
-            RevertAdjustmentsCommand = new RelayCommand(RevertAdjustments, () => HasUnsavedAdjustments);
+            SaveAdjustmentsCommand = new RelayCommand(SaveAdjustmentsAsync, () => HasUnsavedChanges && AdjustmentsValid);
+            RevertAdjustmentsCommand = new RelayCommand(RevertAdjustments, () => HasUnsavedChanges);
             DefaultAdjustmentsCommand = new RelayCommand(DefaultAdjustments);
-            _busyCommands = [OpenGroupingsCommand, OpenWordCountsCommand, UseDefaultWordCountsCommand,
-                OpenAdjustmentsCommand, ReloadCommand];
+            BusyCommands = [.. BusyCommands, OpenAdjustmentsCommand];
             ShowAdjustments(_savedAdjustments);
         }
-
-        /// <summary>The window title.</summary>
-        public string Title { get => _title; private set => SetProperty(ref _title, value); }
-
-        /// <summary>The groupings file in use (read only here: edit it with the Simplified Name Grouper).</summary>
-        public string GroupingsPath { get => _groupingsPath; private set => SetProperty(ref _groupingsPath, value); }
 
         /// <summary>The adjustments file in use.</summary>
         public string AdjustmentsPath { get => _adjustmentsPath; private set => SetProperty(ref _adjustmentsPath, value); }
@@ -145,7 +113,7 @@ namespace SoftWx.Match {
                 if (!valid || max == _maxResults) return;
                 _maxResults = max;
                 OnPropertyChanged(nameof(MaxResults));
-                _settings.MaxResults = max == DefaultMaxResults ? null : max;
+                Settings.MaxResults = max == DefaultMaxResults ? null : max;
                 SaveSettings();
                 StartSearch();
             }
@@ -177,7 +145,7 @@ namespace SoftWx.Match {
                 if (!valid || length == _codeLength) return;
                 _codeLength = length;
                 OnPropertyChanged(nameof(CodeLength));
-                _settings.CodeLength = length == PhoneticCodes.DefaultCodeLength ? null : length;
+                Settings.CodeLength = length == PhoneticCodes.DefaultCodeLength ? null : length;
                 SaveSettings();
                 CodesCompletion = RecodeAsync();
             }
@@ -205,7 +173,7 @@ namespace SoftWx.Match {
                 if (!valid || length == _amphoneLength) return;
                 _amphoneLength = length;
                 OnPropertyChanged(nameof(AmphoneLength));
-                _settings.AmphoneLength = length == Amphone.DefaultMaxLength ? null : length;
+                Settings.AmphoneLength = length == Amphone.DefaultMaxLength ? null : length;
                 SaveSettings();
                 CodesCompletion = RecodeAsync();
             }
@@ -225,11 +193,11 @@ namespace SoftWx.Match {
         // codes when only one length changed. The old codes stay in use until then, and a result is dropped if the
         // length or the words changed meanwhile.
         private async Task RecodeAsync() {
-            var counts = _counts;
+            var counts = Counts;
             var current = _codes;
             int length = _codeLength, amphoneLength = _amphoneLength;
             var codes = await Task.Run(() => current.WithCodeLength(length).WithAmphoneLength(amphoneLength));
-            if (counts != _counts || length != _codeLength || amphoneLength != _amphoneLength) return;
+            if (counts != Counts || length != _codeLength || amphoneLength != _amphoneLength) return;
             _codes = codes;
             RebuildMatcher();
         }
@@ -271,56 +239,14 @@ namespace SoftWx.Match {
 
         /// <summary>Whether the penalties differ from the saved file, or the file held old-style multipliers that
         /// were converted to penalties and not yet saved.</summary>
-        public bool HasUnsavedAdjustments => _savedAdjustments.ConvertedFromMultipliers
+        public override bool HasUnsavedChanges => _savedAdjustments.ConvertedFromMultipliers
             || _allAdjustments.Any(a => a.Value is not { } v || v != a.ValueIn(_savedAdjustments));
 
         /// <summary>Whether every penalty is a number from 0 up to 1.</summary>
         public bool AdjustmentsValid => _allAdjustments.All(a => a.IsValid);
 
-        /// <summary>The status message.</summary>
-        public string StatusText { get => _statusText; private set => SetProperty(ref _statusText, value); }
-
-        /// <summary>The kind of status message, which the view shows in a matching color.</summary>
-        public StatusKind StatusKind { get => _statusKind; private set => SetProperty(ref _statusKind, value); }
-
-        /// <summary>Whether files are loading.</summary>
-        public bool IsBusy {
-            get => _isBusy;
-            private set {
-                if (SetProperty(ref _isBusy, value)) {
-                    foreach (var command in _busyCommands) command.RaiseCanExecuteChanged();
-                }
-            }
-        }
-
-        /// <summary>The color theme, remembered between sessions.</summary>
-        public AppTheme Theme {
-            get => _settings.Theme;
-            set {
-                if (_settings.Theme == value) return;
-                _settings.Theme = value;
-                SaveSettings();
-                OnPropertyChanged();
-            }
-        }
-
-        /// <summary>File &gt; Open Groupings.</summary>
-        public RelayCommand OpenGroupingsCommand { get; }
-
-        /// <summary>File &gt; Open Word Counts.</summary>
-        public RelayCommand OpenWordCountsCommand { get; }
-
-        /// <summary>File &gt; Use Default Word Counts.</summary>
-        public RelayCommand UseDefaultWordCountsCommand { get; }
-
         /// <summary>File &gt; Open Adjustments.</summary>
         public RelayCommand OpenAdjustmentsCommand { get; }
-
-        /// <summary>File &gt; Reload: reads every file again.</summary>
-        public RelayCommand ReloadCommand { get; }
-
-        /// <summary>View &gt; Theme; the parameter is an <see cref="AppTheme"/> or its name.</summary>
-        public RelayCommand SetThemeCommand { get; }
 
         /// <summary>Saves the adjustments to their file.</summary>
         public RelayCommand SaveAdjustmentsCommand { get; }
@@ -334,20 +260,21 @@ namespace SoftWx.Match {
         /// <summary>The search in progress or last finished, for tests.</summary>
         internal Task SearchCompletion { get; private set; } = Task.CompletedTask;
 
-        /// <summary>Loads the word counts, groupings and adjustments. Call once the window is shown.</summary>
-        /// <returns>A task that completes when loading is done.</returns>
-        public Task InitializeAsync() => ReloadCommand.ExecuteAsync();
-
-        /// <summary>If the adjustments have unsaved changes, asks whether to discard them. The view calls
-        /// this before the window closes.</summary>
-        /// <returns><see langword="true"/> if there were no unsaved changes or the user chose to discard them.</returns>
-        public async Task<bool> ConfirmDiscardAdjustmentsAsync() =>
-            !HasUnsavedAdjustments || await _dialogs.ConfirmAsync("Discard Changes",
+        /// <inheritdoc/>
+        public override async Task<bool> ConfirmDiscardAsync() =>
+            !HasUnsavedChanges || await Dialogs.ConfirmAsync("Discard Changes",
                 "Discard your unsaved changes to the confidence penalties?");
 
-        // Reloads defaults, word counts, groupings, and penalties from disk after confirming unsaved penalty edits.
-        private async Task ReloadAsync() {
-            if (!await ConfirmDiscardAdjustmentsAsync()) return;
+        /// <inheritdoc/>
+        protected override string MissingCountsAdvice =>
+            "There is nothing to search until you choose one with File > Open Word Counts.";
+
+        /// <inheritdoc/>
+        protected override void RefreshForCounts() => RebuildMatcher();
+
+        /// <inheritdoc/>
+        protected override async Task ReloadAsync() {
+            if (!await ConfirmDiscardAsync()) return;
             var notes = new List<string>();
             var kind = StatusKind.Success;
             void Note(string? note, StatusKind noteKind) {
@@ -355,49 +282,30 @@ namespace SoftWx.Match {
                 notes.Add(note);
                 if (noteKind > kind) kind = noteKind;
             }
-            // Read the defaults file again, so edits to it apply on File > Reload.
-            _defaults = _fixedDefaults ?? DefaultFiles.Load();
-            Note(_defaults.Problem, StatusKind.Warning);
-            Note(await LoadCountsAsync(AppSettings.Choose(_settings.WordCountsPath, _defaults.WordCounts)), StatusKind.Warning);
-            string groupingsPath = AppSettings.Choose(_settings.GroupingsPath, _defaults.Groupings);
+            ReloadDefaults();
+            Note(Defaults.Problem, StatusKind.Warning);
+            Note(await LoadCountsAsync(AppSettings.Choose(Settings.WordCountsPath, Defaults.WordCounts)), StatusKind.Warning);
+            string groupingsPath = AppSettings.Choose(Settings.GroupingsPath, Defaults.Groupings);
             Note(groupingsPath.Length == 0 ? "No groupings file: name groups will not match. Use File > Open Groupings."
                 : await LoadGroupingsAsync(groupingsPath), StatusKind.Warning);
-            string adjustmentsPath = AppSettings.Choose(_settings.AdjustmentsPath, _defaults.Adjustments);
+            string adjustmentsPath = AppSettings.Choose(Settings.AdjustmentsPath, Defaults.Adjustments);
             Note(await LoadAdjustmentsAsync(adjustmentsPath), StatusKind.Warning);
-            notes.Insert(0, DataNotes.Loaded(GroupCountText(), _counts));
+            notes.Insert(0, DataNotes.Loaded(GroupCountText(), Counts));
             SetStatus(string.Join(Environment.NewLine, notes), kind);
             RebuildMatcher();
         }
 
-        // Loads word counts off the UI thread; returns a note for the status if they could not be loaded.
-        private async Task<string?> LoadCountsAsync(string path) {
-            IsBusy = true;
-            try {
-                if (path.Length == 0 || !File.Exists(path)) {
-                    SetCounts(WordCounts.Empty, PhoneticCodes.Create(WordCounts.Empty, _codeLength, _amphoneLength));
-                    return DataNotes.MissingCounts(path) + " There is nothing to search until you choose one with File > Open Word Counts.";
-                }
-                SetStatus($"Loading word counts from {Path.GetFileName(path)}…", StatusKind.None);
-                int length = _codeLength, amphoneLength = _amphoneLength;
-                var (counts, codes) = await Task.Run(() => {
-                    var loaded = WordCounts.Load(path);
-                    return (loaded, PhoneticCodes.Create(loaded, length, amphoneLength));
-                });
-                // A length may have changed while loading; RecodeAsync then catches up.
-                SetCounts(counts, codes);
-                if (length != _codeLength || amphoneLength != _amphoneLength) CodesCompletion = RecodeAsync();
-                return null;
-            } catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) {
-                SetCounts(WordCounts.Empty, PhoneticCodes.Create(WordCounts.Empty, _codeLength, _amphoneLength));
-                return $"Could not load word counts: {ex.Message}";
-            } finally {
-                IsBusy = false;
-            }
-        }
-
-        private void SetCounts(WordCounts counts, PhoneticCodes codes) {
-            _counts = counts;
+        /// <summary>Puts new word counts in use together with their phonetic codes, which are worked out off the UI
+        /// thread.</summary>
+        /// <param name="counts">The word counts.</param>
+        /// <returns>A task that completes when they are in use.</returns>
+        protected override async Task UseCountsAsync(WordCounts counts) {
+            int length = _codeLength, amphoneLength = _amphoneLength;
+            var codes = await Task.Run(() => PhoneticCodes.Create(counts, length, amphoneLength));
+            Counts = counts;
             _codes = codes;
+            // A length may have changed meanwhile; RecodeAsync then catches up.
+            if (length != _codeLength || amphoneLength != _amphoneLength) CodesCompletion = RecodeAsync();
         }
 
         // Loads the groupings; returns a note for the status if they could not be loaded.
@@ -407,7 +315,7 @@ namespace SoftWx.Match {
                 var rows = GroupingsFile.Read(path);
                 _groups = new NameGroupIndex(rows);
                 _groupedRowCount = rows.Count;
-                _settings.GroupingsPath = DefaultFiles.Remembered(path, _defaults.Groupings);
+                Settings.GroupingsPath = DefaultFiles.Remembered(path, Defaults.Groupings);
                 SaveSettings();
                 GroupingsPath = path;
                 return null;
@@ -417,15 +325,13 @@ namespace SoftWx.Match {
                 string message = ex is FileNotFoundException ? $"The groupings file {path} does not exist."
                     : $"Could not open {Path.GetFileName(path)}: name groups will not match. {ex.Message}";
                 if (ex is GroupingsFileException { RowErrors.Count: > 0 } rowsEx) {
-                    await _dialogs.ShowRowErrorsAsync("Invalid Groupings File",
+                    await Dialogs.ShowRowErrorsAsync("Invalid Groupings File",
                         $"{path} was not opened because it has {GroupingsFile.InvalidRows(rowsEx.RowErrors.Count)}. "
                         + "Fix it in the Simplified Name Grouper or a text editor, then reload.", rowsEx.RowErrors);
                 } else if (ex is not FileNotFoundException) {
-                    await _dialogs.ShowErrorAsync("Error Opening Groupings File", message);
+                    await Dialogs.ShowErrorAsync("Error Opening Groupings File", message);
                 }
                 return message;
-            } finally {
-                Title = GroupingsPath.Length == 0 ? AppName : $"{AppName} — {Path.GetFileName(GroupingsPath)}";
             }
         }
 
@@ -455,53 +361,30 @@ namespace SoftWx.Match {
                     _adjustmentsLoadFailed = true;
                     _savedAdjustments = new MatchAdjustments();
                     note = $"Could not load {Path.GetFileName(path)}, so the defaults are in use: {ex.Message}";
-                    await _dialogs.ShowErrorAsync("Error Loading Penalties", note);
+                    await Dialogs.ShowErrorAsync("Error Loading Penalties", note);
                 }
             }
             ShowAdjustments(_savedAdjustments);
             return note;
         }
 
-        private async Task OpenGroupingsAsync() {
-            string? path = await _dialogs.PickFileToOpenAsync("Open Groupings", GroupingsPath.Length > 0 ? GroupingsPath : AppSettings.Choose(_settings.GroupingsPath, _defaults.Groupings));
+        /// <inheritdoc/>
+        protected override async Task OpenGroupingsAsync() {
+            string? path = await Dialogs.PickFileToOpenAsync("Open Groupings", GroupingsPath.Length > 0 ? GroupingsPath : AppSettings.Choose(Settings.GroupingsPath, Defaults.Groupings));
             if (path == null) return;
             string? note = await LoadGroupingsAsync(path);
             SetStatus(note ?? $"Loaded {GroupCountText()} from {Path.GetFileName(path)}.", note == null ? StatusKind.Success : StatusKind.Error);
             RebuildMatcher();
         }
 
-        private async Task OpenWordCountsAsync() {
-            string? path = await _dialogs.PickFileToOpenAsync("Open Word Counts", AppSettings.Choose(_settings.WordCountsPath, _defaults.WordCounts));
-            if (path == null) return;
-            string? note = await LoadCountsAsync(path);
-            if (note != null) {
-                SetStatus(note, StatusKind.Error);
-                await _dialogs.ShowErrorAsync("Error Loading Word Counts", note);
-            } else {
-                _settings.WordCountsPath = DefaultFiles.Remembered(path, _defaults.WordCounts);
-                SaveSettings();
-                SetStatus($"Loaded {_counts.WordCount:N0} words from {Path.GetFileName(path)}.", StatusKind.Success);
-            }
-            RebuildMatcher();
-        }
-
-        private async Task UseDefaultWordCountsAsync() {
-            _settings.WordCountsPath = "";
-            SaveSettings();
-            string? note = await LoadCountsAsync(_defaults.WordCounts ?? "");
-            SetStatus(note ?? $"Loaded {_counts.WordCount:N0} words from the default word counts.",
-                note == null ? StatusKind.Success : StatusKind.Warning);
-            RebuildMatcher();
-        }
-
         private async Task OpenAdjustmentsAsync() {
-            if (!await ConfirmDiscardAdjustmentsAsync()) return;
-            string? path = await _dialogs.PickFileToOpenAsync("Open Penalties", AdjustmentsPath);
+            if (!await ConfirmDiscardAsync()) return;
+            string? path = await Dialogs.PickFileToOpenAsync("Open Penalties", AdjustmentsPath);
             if (path == null) return;
             string? note = await LoadAdjustmentsAsync(path);
             bool converted = _savedAdjustments.ConvertedFromMultipliers;
             if (note == null || converted) {
-                _settings.AdjustmentsPath = DefaultFiles.Remembered(path, _defaults.Adjustments);
+                Settings.AdjustmentsPath = DefaultFiles.Remembered(path, Defaults.Adjustments);
                 SaveSettings();
             }
             SetStatus(note ?? $"Loaded the penalties from {Path.GetFileName(path)}.",
@@ -515,10 +398,10 @@ namespace SoftWx.Match {
             if (adjustments == null) return;
             string path = AdjustmentsPath;
             if (path.Length == 0) {
-                string? picked = await _dialogs.PickFileToSaveAsync("Save Penalties", GroupingsPath, MatchAdjustments.DefaultFileName);
+                string? picked = await Dialogs.PickFileToSaveAsync("Save Penalties", GroupingsPath, MatchAdjustments.DefaultFileName);
                 if (picked == null) return;
                 path = picked;
-            } else if (_adjustmentsLoadFailed && !await _dialogs.ConfirmAsync(
+            } else if (_adjustmentsLoadFailed && !await Dialogs.ConfirmAsync(
                     "Replace Penalties File?",
                     $"{Path.GetFileName(path)} could not be loaded. Replace it with the current penalties?",
                     "Replace", "Cancel")) {
@@ -528,14 +411,14 @@ namespace SoftWx.Match {
                 adjustments.Save(path);
             } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
                 SetStatus($"Could not save the penalties: {ex.Message}", StatusKind.Error);
-                await _dialogs.ShowErrorAsync("Error Saving Penalties", ex.Message);
+                await Dialogs.ShowErrorAsync("Error Saving Penalties", ex.Message);
                 return;
             }
             _adjustmentsLoadFailed = false;
             _savedAdjustments = adjustments;
             if (path != AdjustmentsPath) {
                 AdjustmentsPath = path;
-                _settings.AdjustmentsPath = DefaultFiles.Remembered(path, _defaults.Adjustments);
+                Settings.AdjustmentsPath = DefaultFiles.Remembered(path, Defaults.Adjustments);
                 SaveSettings();
             }
             ShowAdjustments(adjustments);
@@ -564,7 +447,7 @@ namespace SoftWx.Match {
         }
 
         private void OnAdjustmentsChanged() {
-            OnPropertyChanged(nameof(HasUnsavedAdjustments));
+            OnPropertyChanged(nameof(HasUnsavedChanges));
             OnPropertyChanged(nameof(AdjustmentsValid));
             SaveAdjustmentsCommand.RaiseCanExecuteChanged();
             RevertAdjustmentsCommand.RaiseCanExecuteChanged();
@@ -581,7 +464,7 @@ namespace SoftWx.Match {
 
         // Makes a matcher from the current files, adjustments and included methods, then searches again.
         private void RebuildMatcher() {
-            _matcher = new WordMatcher(_counts, _groups, CurrentAdjustments() ?? _savedAdjustments, _codes,
+            _matcher = new WordMatcher(Counts, _groups, CurrentAdjustments() ?? _savedAdjustments, _codes,
                 Adjustments.Where(a => !a.IsIncluded).Select(a => a.Method));
             StartSearch();
         }
@@ -589,7 +472,7 @@ namespace SoftWx.Match {
         // A method was checked or unchecked: remember it per user (not in the penalties file) and search again.
         private void OnIncludedChanged() {
             var excluded = Adjustments.Where(a => !a.IsIncluded).Select(a => a.Method.ToString()).ToList();
-            _settings.ExcludedMethods = excluded.Count > 0 ? excluded : null;
+            Settings.ExcludedMethods = excluded.Count > 0 ? excluded : null;
             SaveSettings();
             RebuildMatcher();
         }
@@ -606,11 +489,11 @@ namespace SoftWx.Match {
             _searchCts?.Cancel();
             _searchCts?.Dispose();
             var cts = _searchCts = new CancellationTokenSource();
-            string key = _counts.GetKey(Input);
-            InputHeader = NameHeader.ForKey(_counts, key);
+            string key = Counts.GetKey(Input);
+            InputHeader = NameHeader.ForKey(Counts, key);
             string word = WordCounts.NormalizeInput(Input);
-            InputCounts = word.Length == 0 || !_counts.IsLoaded ? ""
-                : _counts.Find(word) is { } found ? $"{found.Word}: {found.Given:N0} given / {found.Family:N0} family"
+            InputCounts = word.Length == 0 || !Counts.IsLoaded ? ""
+                : Counts.Find(word) is { } found ? $"{found.Word}: {found.Given:N0} given / {found.Family:N0} family"
                 : $"{word}: not in the word counts";
             SearchCompletion = RunSearchAsync(_matcher, Input, cts);
         }
@@ -646,20 +529,6 @@ namespace SoftWx.Match {
                 return;
             }
             Detail = new MatchDetailView(_matcher.Explain(Input, _detailWord));
-        }
-
-        private void SetStatus(string text, StatusKind kind) {
-            StatusText = text;
-            StatusKind = kind;
-        }
-
-        // Saving settings is best effort: failing to remember a path should not stop the app.
-        private void SaveSettings() {
-            try {
-                _settings.Save(_settingsPath);
-            } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-                // Ignored: the app keeps working with the paths in memory.
-            }
         }
 
         internal static string FormatSimilarity(double value) => value.ToString("0.0000", CultureInfo.InvariantCulture);

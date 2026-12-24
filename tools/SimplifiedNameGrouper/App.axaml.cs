@@ -20,14 +20,7 @@ namespace SoftWx.Match {
                 var window = new MainWindow();
                 var viewModel = new GrouperViewModel(new AvaloniaDialogService(window),
                     groupingsPathOverride: desktop.Args?.FirstOrDefault());
-                window.DataContext = viewModel;
-                RequestedThemeVariant = Converters.ToThemeVariant(viewModel.Theme);
-                viewModel.PropertyChanged += (_, e) => {
-                    if (e.PropertyName == nameof(GrouperViewModel.Theme)) {
-                        RequestedThemeVariant = Converters.ToThemeVariant(viewModel.Theme);
-                    }
-                };
-                window.Opened += async (_, _) => await viewModel.InitializeAsync();
+                ToolWindow.Connect(this, window, viewModel);
                 desktop.MainWindow = window;
             }
             base.OnFrameworkInitializationCompleted();

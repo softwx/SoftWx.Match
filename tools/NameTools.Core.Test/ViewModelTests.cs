@@ -276,7 +276,7 @@ namespace SoftWx.Match {
             await vm.SaveCommand.ExecuteAsync();
             Assert.AreEqual(new GroupingRow("michel", "mike", 0.95m, GroupingReason.Nickname, "michael", "mike", "n", Today),
                 Groupings.Open(_groupingsPath).Rows[0], "saving a change reviews the row");
-            Assert.IsFalse(vm.HasUnsavedEdits);
+            Assert.IsFalse(vm.HasUnsavedChanges);
             Assert.IsFalse(vm.SaveCommand.CanExecute(null));
             Assert.AreEqual("Reviewed", vm.SaveButtonText);
             Assert.AreEqual("Reviewed 2026-12-10", vm.ReviewedText);
@@ -650,7 +650,7 @@ namespace SoftWx.Match {
             Assert.AreEqual(1, _dialogs.ConfirmCount);
             Assert.AreEqual("mike", vm.SecondaryInput, "canceling undoes the typing");
             Assert.AreEqual("0.70", vm.SimilarityText, "and keeps the edits");
-            Assert.IsTrue(vm.HasUnsavedEdits);
+            Assert.IsTrue(vm.HasUnsavedChanges);
 
             // Typing a name that triggers a warning and canceling discard clears the stale warning.
             vm.PrimaryInput = "zebulon";
@@ -687,7 +687,7 @@ namespace SoftWx.Match {
             _dialogs.ConfirmResult = false;
             await vm.ReloadCommand.ExecuteAsync();
             Assert.AreEqual("draft", vm.Note);
-            Assert.IsFalse(await vm.ConfirmDiscardEditsAsync());
+            Assert.IsFalse(await vm.ConfirmDiscardAsync());
         }
 
         [TestMethod]

@@ -15,14 +15,11 @@ namespace SoftWx.Match {
     /// the events that have no command binding.</summary>
     public partial class MainWindow : Window {
         private readonly Control[] _tabOrder;
-        private bool _closeConfirmed;
-        private bool _confirmingClose;
 
         /// <summary>Creates the window.</summary>
         public MainWindow() {
             InitializeComponent();
             Opened += (_, _) => PrimaryNameBox.Focus();
-            Closing += OnClosing;
             // Tab goes across, then down, through the two panes (names, upper lists, lower lists), then
             // through the edit area on the right.
             _tabOrder = [BrowseButton, ReviewList, PrimaryNameBox, SecondaryNameBox, PrimaryList, SecondaryList,
@@ -130,28 +127,6 @@ namespace SoftWx.Match {
         // Puts the more popular name from the population note in the Name to Group box.
         private void OnPopulationNoteTapped(object? sender, TappedEventArgs e) {
             if (DataContext is GrouperViewModel { PopulationNote: { } line } vm) vm.SelectLineCommand.Execute(line);
-        }
-
-        // Asks before closing over unsaved edits. Closing is canceled while the question is asked,
-        // then done again if the user chooses to discard.
-        private async void OnClosing(object? sender, WindowClosingEventArgs e) {
-            if (_closeConfirmed) return;
-            // Defensive reentrancy guard: prevent duplicate modals if Close/Alt+F4 fires while awaiting confirmation.
-            if (_confirmingClose) {
-                e.Cancel = true;
-                return;
-            }
-            if (DataContext is not GrouperViewModel { HasUnsavedEdits: true } vm) return;
-            e.Cancel = true;
-            _confirmingClose = true;
-            try {
-                if (await vm.ConfirmDiscardEditsAsync()) {
-                    _closeConfirmed = true;
-                    Close();
-                }
-            } finally {
-                _confirmingClose = false;
-            }
         }
     }
 }
