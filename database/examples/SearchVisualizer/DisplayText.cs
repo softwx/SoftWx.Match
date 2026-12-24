@@ -119,23 +119,26 @@ namespace SoftWx.Match.SearchVisualizer {
             };
             return scores == null || scored.RarityAdjustment == 0.0
                 ? scores
-                : string.Create(CultureInfo.InvariantCulture, $"{scores} {scored.RarityAdjustment:+ 0.000;− 0.000}");
+                : $"{scores} {Signed(scored.RarityAdjustment, " ")}";
         }
+
+        // A number with its sign, such as "+0.015". A format string with a plus sign would show a tiny negative number as "-+0.000".
+        private static string Signed(double value, string afterSign = "") =>
+            string.Create(CultureInfo.InvariantCulture, $"{(value < 0.0 ? '−' : '+')}{afterSign}{Math.Abs(value):0.000}");
 
         // The tooltip's lines for how rare or common the matched words are, first in total and then for each word pair. Says so
         // when the composite score was changed by less than the total.
         private static IEnumerable<string> RarityAdjustment(ScoredCandidate scored) {
-            const string Format = "+0.000;−0.000";
             var parts = new List<string>();
             double total = 0.0;
             foreach (WordAlignmentDetail m in scored.BestNameComparison?.Details?.Matches ?? []) {
                 if (m.RarityAdjustment == 0.0) continue;
                 total += m.RarityAdjustment;
                 string words = m.QueryWord == m.CandidateWord ? m.QueryWord : $"{m.QueryWord}≈{m.CandidateWord}";
-                parts.Add($"{words} {m.RarityAdjustment.ToString(Format, CultureInfo.InvariantCulture)}");
+                parts.Add($"{words} {Signed(m.RarityAdjustment)}");
             }
-            string totalText = total.ToString(Format, CultureInfo.InvariantCulture);
-            string usedText = scored.RarityAdjustment.ToString(Format, CultureInfo.InvariantCulture);
+            string totalText = Signed(total);
+            string usedText = Signed(scored.RarityAdjustment);
             yield return $"Rarity adjustment: {totalText}{(usedText == totalText ? "" : $" (limited to {usedText})")}";
             yield return $"  • {string.Join(", ", parts)}";
         }
