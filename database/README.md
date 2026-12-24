@@ -549,7 +549,7 @@ dotnet publish examples/SearchVisualizer -p:PublishProfile=win-x64
   - Combines birthdate and name scores via `BirthdateWeight` / `NameWeight` (`1 - BirthdateWeight`), sorts by rating and
     then score, and groups rows under **Solid**, **Possible**, and **No Match** dividers (hover any candidate row for the full word-by-word score breakdown).
 - **Random Search & Parameters dialog:** **Random Search** picks a random person with a birthdate from the database,
-  applies realistic weighted manglings (missing/added word, DB-backed spelling/nickname variant or typo, birthdate
+  applies realistic weighted manglings (missing/added word, DB-backed spelling/nickname variant or typo, rarely a `0` for an `o`, birthdate
   variant, partial or rare full transposition — always keeping a birthdate and never an exact match), highlights the
   source person, and reports its rank, tier, and score. **Options > Parameters...** opens a 3-tab dialog to edit or reset every threshold, weight,
   birthdate variant score, blocking control, alignment/structure lever, and word-similarity penalty.

@@ -32,10 +32,11 @@ namespace SoftWx.Match.SearchVisualizer {
     }
 
     // Picks a random person from the database and applies one or more realistic data-entry manglings (missing or
-    // added name word, spelling or nickname variant, typo, birthdate variant, partial or rare full field
+    // added name word, spelling or nickname variant, typo, 0 for o, birthdate variant, partial or rare full field
     // transposition) for the Random Search button. The search always has a birthdate, so it's never name-only.
     internal static class RandomSearchGenerator {
         private const int DbVariantLimit = 12;
+        private const double ZeroForOChance = 0.02;
         private const string LabelAddedMiddleWord = "added middle word";
         private const string LabelDroppedWord = "dropped word";
         private const string LabelSwappedLetters = "swapped letters";
@@ -119,6 +120,11 @@ namespace SoftWx.Match.SearchVisualizer {
                     given = string.IsNullOrWhiteSpace(given) ? "A." : $"{given} A.";
                     applied.Add(LabelAddedMiddleWord);
                 }
+            }
+
+            // Always on top of another change, because matching reads 0 as o.
+            if (random.NextDouble() < ZeroForOChance && TryEditEitherField(given, family, random, TryTypeZeroForO, out given, out family)) {
+                applied.Add("0 for o");
             }
 
             return new RandomSearchSample(
@@ -501,6 +507,16 @@ namespace SoftWx.Match.SearchVisualizer {
             int pos = posList[random.Next(posList.Count)];
             words[wordIdx] = words[wordIdx].Insert(pos, words[wordIdx][pos].ToString());
             result = string.Join(' ', words);
+            return true;
+        }
+
+        // Replaces one randomly chosen letter o with the digit 0.
+        private static bool TryTypeZeroForO(string field, Random random, out string result) {
+            result = field;
+            int[] positions = Enumerable.Range(0, field.Length).Where(i => field[i] is 'o' or 'O').ToArray();
+            if (positions.Length == 0) return false;
+            int pos = positions[random.Next(positions.Length)];
+            result = $"{field[..pos]}0{field[(pos + 1)..]}";
             return true;
         }
 
