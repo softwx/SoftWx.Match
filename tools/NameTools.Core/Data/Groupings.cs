@@ -55,6 +55,12 @@ namespace SoftWx.Match {
         public IEnumerable<GroupingRow> WithMember(string key) =>
             _rows.Where(r => string.Equals(r.Simplified, key, StringComparison.Ordinal));
 
+        /// <summary>Gets the member keys grouped to <paramref name="main"/> as spelling variants, in file order.</summary>
+        /// <param name="main">The main key.</param>
+        /// <returns>The member keys.</returns>
+        public IEnumerable<string> SpellingMembers(string main) =>
+            WithMain(main).Where(r => r.Reason == GroupingReason.Spelling).Select(r => r.Simplified);
+
         /// <summary>Whether <paramref name="key"/> heads a group (is the main key of any row).</summary>
         /// <param name="key">The key.</param>
         /// <returns><see langword="true"/> if any row has this main key.</returns>

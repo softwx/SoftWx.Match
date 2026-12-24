@@ -172,6 +172,23 @@ namespace SoftWx.Match {
         public IReadOnlyList<NameWord> GetBucket(string? key) =>
             key != null && _buckets.TryGetValue(key, out var bucket) ? bucket : [];
 
+        /// <summary>Gets a bucket's canonical (most popular) word.</summary>
+        /// <param name="key">The simplified key.</param>
+        /// <returns>The word, or <see langword="null"/> if the key is empty or no word in its bucket has a count.</returns>
+        public NameWord? GetCanonicalWord(string? key) =>
+            key is { Length: > 0 } && GetBucket(key) is [{ Popularity: > 0 } first, ..] ? first : null;
+
+        /// <summary>Gets a name to show or type for a key: the example word if it has that key, else the bucket's
+        /// most popular word, else the key itself.</summary>
+        /// <param name="key">The simplified key.</param>
+        /// <param name="example">An example word for the key, or empty.</param>
+        /// <returns>The name.</returns>
+        public string NameFor(string key, string example) {
+            if (example.Length > 0 && GetKey(example) == key) return example;
+            var bucket = GetBucket(key);
+            return bucket.Count > 0 ? bucket[0].Word : key;
+        }
+
         /// <summary>Gets the summed counts of a key's bucket.</summary>
         /// <param name="key">The simplified key.</param>
         /// <returns>The bucket's totals, or zeros if the key has no words.</returns>

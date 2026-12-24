@@ -33,10 +33,8 @@ namespace SoftWx.Match {
         /// <summary>The app's name, used in the window title and the settings folder.</summary>
         public const string AppName = "Simplified Name Grouper";
 
-        // How many zero-count words to list per bucket before summarizing the rest.
-        private const int MaxZeroCountWordsShown = 25;
-
         private readonly IDialogService _dialogs;
+        private readonly NewMappingsIngester _ingester;
         private readonly string _settingsPath;
         private readonly AppSettings _settings;
         private readonly RelayCommand[] _busyCommands;
@@ -80,6 +78,7 @@ namespace SoftWx.Match {
         public GrouperViewModel(IDialogService dialogs, string? settingsPath = null, string? groupingsPathOverride = null,
                 DefaultFiles? defaults = null) {
             _dialogs = dialogs;
+            _ingester = new NewMappingsIngester(dialogs);
             _fixedDefaults = defaults;
             _defaults = defaults ?? DefaultFiles.Load();
             _settingsPath = settingsPath ?? AppSettings.GetFilePath("SimplifiedNameGrouper");
@@ -183,7 +182,7 @@ namespace SoftWx.Match {
         /// <summary>The edit area's heading: the row being edited, such as
         /// <c>Editing viktoria (victoria) → viky (vicki)</c>, or <c>New grouping</c>.</summary>
         public string EditHeading => _editingRow is { } row
-            ? $"Editing {Describe(row.Main, row.MainExample)} → {Describe(row.Simplified, row.Example)}"
+            ? $"Editing {GroupingLines.Describe(row.Main, row.MainExample)} → {GroupingLines.Describe(row.Simplified, row.Example)}"
             : "New grouping";
 
         /// <summary>Whether the row being edited has changes that are not saved.</summary>
@@ -350,6 +349,10 @@ namespace SoftWx.Match {
         /// <summary>The open groupings, or <see langword="null"/> if none is open.</summary>
         public Groupings? Groupings => _groupings;
 
+        // Both are made as needed, so they always use the current files.
+        private GroupingLines Lines => new(_counts, _groupings);
+        private GroupingAdvisor Advisor => new(_counts, _groupings);
+
         /// <summary>File &gt; Open Groupings (and the Browse button): asks for a groupings file and opens it.</summary>
         public RelayCommand OpenGroupingsCommand { get; }
 
@@ -460,7 +463,7 @@ namespace SoftWx.Match {
                 _groupings = Groupings.Open(path);
                 _settings.GroupingsPath = DefaultFiles.Remembered(path, _defaults.Groupings);
                 SaveSettings();
-                var ingest = await IngestAsync();
+                var ingest = await _ingester.IngestAsync(_groupings);
                 SetStatus(JoinLines(JoinLines(DataNotes.Loaded($"{_groupings.Rows.Count:N0} groupings", _counts), countsNote), ingest?.Text),
                     Worst(countsNote == null ? StatusKind.Success : StatusKind.Warning, ingest?.Kind ?? StatusKind.Success));
             } catch (Exception ex) when (ex is IOException or GroupingsFileException or UnauthorizedAccessException) {
@@ -485,91 +488,11 @@ namespace SoftWx.Match {
 
         private async Task IngestNewMappingsAsync() {
             if (!await ConfirmDiscardEditsAsync()) return;
-            var result = await IngestAsync();
+            var result = _groupings == null ? null : await _ingester.IngestAsync(_groupings);
             RefreshNewMappingsAvailable();
             RefreshReviewList();
             RefreshAll(reloadFields: true);
-            if (result is { } r) SetStatus(r.Text, r.Kind);
-            else SetStatus("There are no new mappings to ingest.", StatusKind.None);
-        }
-
-        // Ingests the new-mappings file, if it has rows: new rows are added, unchanged ones dropped, and a
-        // row that would change an existing one replaces it only if the user agrees. Then the file is
-        // renamed to .bak. Returns the status to show, or null if there was nothing to ingest.
-        private async Task<(string Text, StatusKind Kind)?> IngestAsync() {
-            if (_groupings == null) return null;
-            string path = NewMappingsFile.PathFor(_groupings.FilePath);
-            if (!NewMappingsFile.HasRows(path)) return null;
-            string name = Path.GetFileName(path);
-            List<GroupingRow> rows;
-            try {
-                rows = NewMappingsFile.Read(path);
-            } catch (GroupingsFileException ex) {
-                string message = $"{name} was not ingested. {ex.Message}";
-                if (ex.RowErrors.Count > 0) {
-                    await _dialogs.ShowRowErrorsAsync("Invalid New Mappings File",
-                        $"{path} was not ingested because it has {GroupingsFile.InvalidRows(ex.RowErrors.Count)}. "
-                        + "Fix the file in a text editor, then use File > Ingest New Mappings.", ex.RowErrors);
-                } else {
-                    await _dialogs.ShowErrorAsync("Invalid New Mappings File", message);
-                }
-                return (message, StatusKind.Error);
-            } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-                string message = $"Could not read {name}: {ex.Message}";
-                await _dialogs.ShowErrorAsync("Error Reading New Mappings", message);
-                return (message, StatusKind.Error);
-            }
-
-            var plan = _groupings.PlanIngest(rows);
-            var replacements = new List<GroupingRow>();
-            foreach (var conflict in plan.Conflicts) {
-                if (await _dialogs.ConfirmAsync("Replace Mapping?", ConflictQuestion(name, conflict), "Replace", "Keep Existing")) {
-                    replacements.Add(conflict.Incoming);
-                }
-            }
-            int kept = plan.Conflicts.Count - replacements.Count;
-            try {
-                _groupings.Merge(plan.Added, replacements);
-            } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) {
-                string message = $"Could not ingest {name}, so nothing was added: {ex.Message}";
-                await _dialogs.ShowErrorAsync("Error Ingesting New Mappings", message);
-                return (message, StatusKind.Error);
-            }
-
-            string text = FormatIngestSummary(name, plan, replacements.Count, kept);
-            try {
-                NewMappingsFile.MarkIngested(path);
-            } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-                return (text + $" But {name} could not be renamed to {name}.bak, so it will be ingested again "
-                    + $"(rows already present are skipped): {ex.Message}", StatusKind.Warning);
-            }
-            return (text + $" It is kept as {name}.bak.", StatusKind.Success);
-        }
-
-        // Formats the status summary after an ingest merge succeeds.
-        private static string FormatIngestSummary(string fileName, IngestPlan plan, int replaced, int kept) {
-            var parts = new List<string>();
-            if (plan.Added.Count > 0) parts.Add($"{plan.Added.Count:N0} added");
-            if (replaced > 0) parts.Add($"{replaced:N0} replaced");
-            if (plan.Unchanged.Count > 0) parts.Add($"{plan.Unchanged.Count:N0} already present");
-            if (kept > 0) parts.Add($"{kept:N0} not applied (existing kept)");
-            return $"Ingested {fileName}: {string.Join(", ", parts)}"
-                + (plan.Added.Count + replaced > 0 ? " (.bak saved)." : ".");
-        }
-
-        // Formats the confirmation prompt comparing an existing mapping with an incoming replacement.
-        private static string ConflictQuestion(string fileName, IngestConflict conflict) {
-            static string Describe(GroupingRow r) =>
-                $"{r.Reason}, {GroupingRow.FormatSimilarity(r.Similarity)}, examples {Show(r.MainExample)} → {Show(r.Example)}"
-                + (r.Note.Length > 0 ? $", note \"{r.Note}\"" : "")
-                + (r.Reviewed is { } d ? $", reviewed {GroupingRow.FormatReviewed(d)}" : ", not reviewed");
-            static string Show(string s) => s.Length > 0 ? s : "(none)";
-            var e = conflict.Existing;
-            return $"{fileName} changes the existing mapping {e.Main} → {e.Simplified}.{Environment.NewLine}{Environment.NewLine}"
-                + $"Existing: {Describe(e)}{Environment.NewLine}"
-                + $"New:      {Describe(conflict.Incoming with { Reviewed = null })}{Environment.NewLine}{Environment.NewLine}"
-                + "Replace the existing mapping with the new one? It will then need review. "
-                + "Keep Existing leaves the mapping as it is and drops the new one.";
+            SetStatus(result ?? new StatusMessage("There are no new mappings to ingest.", StatusKind.None));
         }
 
         private static StatusKind Worst(StatusKind a, StatusKind b) => (StatusKind)Math.Max((int)a, (int)b);
@@ -712,7 +635,7 @@ namespace SoftWx.Match {
 
         // Puts a row's names in the name boxes, so the edit area edits it.
         private void SelectRow(GroupingRow row) =>
-            SetInputs(NameFor(row.Main, row.MainExample), NameFor(row.Simplified, row.Example));
+            SetInputs(_counts.NameFor(row.Main, row.MainExample), _counts.NameFor(row.Simplified, row.Example));
 
         // Sets both name boxes programmatically and refreshes the panes, edit fields, and warnings.
         private void SetInputs(string primary, string secondary, bool reloadFields = true) {
@@ -777,56 +700,14 @@ namespace SoftWx.Match {
                     StatusKind.Error);
                 return;
             }
-            if (!await _dialogs.ConfirmAsync("Switch Primary", SwitchQuestion(oldMain, newMain), "Switch")) return;
+            if (!await _dialogs.ConfirmAsync("Switch Primary", Advisor.SwitchQuestion(oldMain, newMain), "Switch")) return;
             int moved = 0;
             if (!await TrySaveAsync(() => moved = _groupings.SwitchMain(oldMain, newMain, Today()), "switched")) return;
             var switched = _groupings.Find(newMain, oldMain)!;
             RefreshReviewList();
-            SetInputs(NameFor(newMain, switched.MainExample), NameFor(oldMain, switched.Example));
+            SetInputs(_counts.NameFor(newMain, switched.MainExample), _counts.NameFor(oldMain, switched.Example));
             SetStatus($"{newMain} now heads the group: {moved} mapping{(moved == 1 ? "" : "s")} changed, "
                 + $"including {newMain} → {oldMain} (.bak saved).", StatusKind.Success);
-        }
-
-        // The Switch confirmation, adding the populations when the new head's canonical word is not the
-        // group's most popular.
-        private string SwitchQuestion(string oldMain, string newMain) {
-            int others = _groupings!.WithMain(oldMain).Count() - 1;
-            string text = $"Make {newMain} the primary of the group instead of {oldMain}?\n\n{oldMain} will be grouped to {newMain} (Spelling)"
-                + (others == 0 ? "." : $", and {others} other mapping{(others == 1 ? "" : "s")} will move from {oldMain} to {newMain}.");
-            if (!_counts.IsLoaded) return text;
-            // The group's names after the switch: the old head and its Spelling members.
-            var candidates = new[] { oldMain }.Concat(SpellingMembers(oldMain));
-            var leader = candidates.Select(k => (Key: k, Word: Canonical(k)))
-                .Where(c => c.Word != null).OrderByDescending(c => c.Word!.Popularity).FirstOrDefault();
-            var target = Canonical(newMain);
-            if (leader.Word == null || leader.Key == newMain || leader.Word.Popularity <= (target?.Popularity ?? 0)) return text;
-            return text + "\n\nThis makes a lower-population name the primary:\n"
-                + $"    {target?.Word ?? newMain} ({newMain}): {Population(target)}, the new primary\n"
-                + $"    {leader.Word.Word} ({leader.Key}): {Population(leader.Word)}, the highest in the group";
-        }
-
-        // A bucket's canonical (most popular) word, or null if no word in it has a count.
-        private NameWord? Canonical(string key) {
-            if (key.Length == 0) return null;
-            var bucket = _counts.GetBucket(key);
-            return bucket.Count > 0 && bucket[0].Popularity > 0 ? bucket[0] : null;
-        }
-
-        private static string Population(NameWord? word) =>
-            word == null ? "no count" : word.Popularity.ToString("N0", CultureInfo.CurrentCulture);
-
-        // Member keys grouped to mainKey as Spelling variants.
-        private IEnumerable<string> SpellingMembers(string mainKey) =>
-            _groupings!.WithMain(mainKey).Where(r => r.Reason == GroupingReason.Spelling).Select(r => r.Simplified);
-
-        // The note shown when a Spelling member of the key's group has a more popular canonical word than the key.
-        private ListLine? CreatePopulationNote(string key) {
-            if (!_counts.IsLoaded || _groupings == null) return null;
-            var primary = Canonical(key);
-            var leader = SpellingMembers(key).Select(Canonical).Where(w => w != null).MaxBy(w => w!.Popularity);
-            if (leader == null || leader.Popularity <= (primary?.Popularity ?? 0)) return null;
-            return new ListLine("", leader.Word, $" has the highest population in the group: {Population(leader)}, vs "
-                + $"{Population(primary)} for {primary?.Word ?? key}.", TextEmphasis.Bold, new NamePick(null, leader.Word));
         }
 
         // Runs an edit that saves the file; if the save fails (and the edit is undone), shows why.
@@ -926,188 +807,41 @@ namespace SoftWx.Match {
 
         // The bucket's most popular word with a count, else the normalized input, else the key.
         private string ExampleWord(string key, string input) {
-            var bucket = _counts.GetBucket(key);
-            if (bucket.Count > 0 && bucket[0].Popularity > 0) return bucket[0].Word;
+            if (_counts.GetCanonicalWord(key) is { } canonical) return canonical.Word;
             string normalized = WordCounts.NormalizeInput(input);
             if (normalized.Length > 0) return normalized;
-            return bucket.Count > 0 ? bucket[0].Word : key;
-        }
-
-        // A name to type for a key: the row's example word if it has that key, else the bucket's most
-        // popular word, else the key itself.
-        private string NameFor(string key, string example) {
-            if (example.Length > 0 && _counts.GetKey(example) == key) return example;
             var bucket = _counts.GetBucket(key);
             return bucket.Count > 0 ? bucket[0].Word : key;
         }
 
-        // Rebuilds the primary name's key header, population note, bucket/group lines, and membership list.
+        // Rebuilds the primary name's key header, population note, lines and membership list.
         private void RefreshPrimary() {
             string key = _counts.GetKey(PrimaryInput);
             PrimaryHeader = NameHeader.ForKey(_counts, key);
-            PopulationNote = key.Length == 0 ? null : CreatePopulationNote(key);
-            if (key.Length == 0) {
-                PrimaryLines = [];
-                PrimaryMemberOf = [];
-                return;
-            }
-            var lines = new List<ListLine> { BucketTitleLine(key) };
-            AddBucketWords(lines, key, WordCounts.NormalizeInput(PrimaryInput), pickable: false);
-            var groupRows = (_groupings?.WithMain(key) ?? [])
-                .OrderBy(r => r.Reason)
-                .ThenByDescending(r => r.Similarity)
-                .ThenByDescending(r => _counts.GetTotals(r.Simplified).Total)
-                .ThenBy(r => r.Simplified, StringComparer.Ordinal)
-                .ToList();
-            // If the name to group's key is a member of this group, it matches every other member
-            // through the main key: show that similarity under each of them.
-            string secondaryKey = _counts.GetKey(SecondaryInput);
-            var secondaryRow = groupRows.Find(r => r.Simplified == secondaryKey);
-            foreach (var row in groupRows) {
-                lines.Add(ListLine.Plain(""));
-                lines.Add(HeadedGroupLine(row));
-                if (secondaryRow != null && row != secondaryRow) lines.Add(SharedGroupLine(secondaryRow, row));
-                AddBucketWords(lines, row.Simplified, row.Example, pickable: true);
-            }
-            PrimaryLines = lines;
-            PrimaryMemberOf = MemberOfLines(key);
+            PopulationNote = Advisor.PopulationNote(key);
+            PrimaryLines = Lines.ForPrimary(PrimaryInput, SecondaryInput);
+            PrimaryMemberOf = Lines.MemberOf(key);
         }
 
-        // Rebuilds the secondary name's key header, bucket lines, and membership list.
+        // Rebuilds the name to group's key header, lines and membership list.
         private void RefreshSecondary() {
             string key = _counts.GetKey(SecondaryInput);
             SecondaryHeader = NameHeader.ForKey(_counts, key);
-            if (key.Length == 0) {
-                SecondaryLines = [];
-                SecondaryMemberOf = [];
-                return;
-            }
-            var lines = new List<ListLine> { BucketTitleLine(key) };
-            AddBucketWords(lines, key, WordCounts.NormalizeInput(SecondaryInput), pickable: false);
-            SecondaryLines = lines;
-            SecondaryMemberOf = MemberOfLines(key);
+            SecondaryLines = Lines.ForSecondary(SecondaryInput);
+            SecondaryMemberOf = Lines.MemberOf(key);
         }
-
-        private ListLine BucketTitleLine(string key) {
-            var totals = _counts.GetTotals(key);
-            string suffix = !_counts.IsLoaded ? ""
-                : totals.Total == 0 ? "  (no count)"
-                : $"  ({totals.Total:N0} total: {totals.Given:N0} given, {totals.Family:N0} family)";
-            return new ListLine("", key, suffix, TextEmphasis.Italic);
-        }
-
-        // Adds a bucket's words, the canonical (most popular) one in bold, then at most
-        // MaxZeroCountWordsShown words with no count. Without counts, shows only fallbackWord.
-        // Pickable words fill in the Name to Group box when clicked.
-        private void AddBucketWords(List<ListLine> lines, string key, string fallbackWord, bool pickable) {
-            NamePick? Pick(string word) => pickable ? new NamePick(null, word) : null;
-            if (!_counts.IsLoaded) {
-                if (!string.IsNullOrWhiteSpace(fallbackWord)) lines.Add(new ListLine("  " + fallbackWord, "", "", Pick: Pick(fallbackWord)));
-                return;
-            }
-            var words = _counts.GetBucket(key);
-            if (words.Count == 0) {
-                lines.Add(string.IsNullOrWhiteSpace(fallbackWord) ? ListLine.Plain("  (no count)")
-                    : new ListLine($"  {fallbackWord}  (no count)", "", "", Pick: Pick(fallbackWord)));
-                return;
-            }
-            int withCount = 0, zeroShown = 0, zeroSkipped = 0;
-            foreach (var word in words) {
-                if (word.Popularity > 0) {
-                    string suffix = $"  ({word.Popularity:N0} | g: {word.Given:N0}, f: {word.Family:N0})";
-                    lines.Add(withCount++ == 0
-                        ? new ListLine("  ", word.Word, suffix, TextEmphasis.Bold, Pick(word.Word))
-                        : new ListLine("  " + word.Word + suffix, "", "", Pick: Pick(word.Word)));
-                } else if (zeroShown < MaxZeroCountWordsShown) {
-                    zeroShown++;
-                    lines.Add(new ListLine($"  {word.Word}  (0)", "", "", Pick: Pick(word.Word)));
-                } else {
-                    zeroSkipped++;
-                }
-            }
-            if (zeroSkipped > 0) lines.Add(ListLine.Plain($"  ... (+{zeroSkipped:N0} more with 0 count)"));
-        }
-
-        // A group the primary key heads: the member key in italic, then the row's details. Clicking it
-        // puts the member key's example word in the Name to Group box.
-        private ListLine HeadedGroupLine(GroupingRow row) {
-            string example = string.IsNullOrWhiteSpace(row.Example) ? "" : $", ex={row.Example}";
-            string counts = "";
-            if (_counts.IsLoaded) {
-                var totals = _counts.GetTotals(row.Simplified);
-                counts = totals.Total > 0 ? $", {totals.Total:N0} ({totals.Given:N0}g / {totals.Family:N0}f)" : ", no count";
-            }
-            string suffix = $"  ({row.Reason}, {GroupingRow.FormatSimilarity(row.Similarity)}{example}{counts}){NotePart(row)}";
-            return new ListLine("", row.Simplified, suffix, TextEmphasis.Italic, new NamePick(null, NameFor(row.Simplified, row.Example)));
-        }
-
-        // The similarity between two members of the same group: the product of their similarities to the
-        // main key. The listed member comes first, then the name to group's member, such as
-        // "bil ↔ wilaim = 0.931  (0.95 × 0.98)".
-        private static ListLine SharedGroupLine(GroupingRow from, GroupingRow to) {
-            static string Format(decimal value) => value.ToString("0.00##", CultureInfo.InvariantCulture);
-            return new ListLine($"  {to.Simplified} ↔ {from.Simplified} = {Format(to.Similarity * from.Similarity)}"
-                + $"  ({Format(to.Similarity)} × {Format(from.Similarity)})", "", "", IsDerived: true);
-        }
-
-        // The groups a key is a member of. Clicking one puts both of its names in the name boxes.
-        private List<ListLine> MemberOfLines(string key) =>
-            _groupings?.WithMember(key).Select(row => new ListLine("", Describe(row.Main, row.MainExample),
-                $" → {row.Simplified}  ({row.Reason}, {GroupingRow.FormatSimilarity(row.Similarity)}){NotePart(row)}",
-                TextEmphasis.Italic, new NamePick(NameFor(row.Main, row.MainExample), NameFor(row.Simplified, row.Example))))
-                .ToList() ?? [];
-
-        private static string NotePart(GroupingRow row) => string.IsNullOrWhiteSpace(row.Note) ? "" : " — " + row.Note;
-
-        // A key, followed by its example word in parentheses (omitted only if the row has none).
-        private static string Describe(string key, string example) =>
-            string.IsNullOrWhiteSpace(example) ? key : $"{key} ({example})";
 
         // Shows why the current pair cannot be added, or warnings about it, replacing the status.
-        private void UpdateWarnings() {
-            string mainKey = _counts.GetKey(PrimaryInput);
-            string memberKey = _counts.GetKey(SecondaryInput);
-            if (IsEditMode) {
-                SetStatus("", StatusKind.None);
-                return;
-            }
-            if (mainKey.Length > 0 && mainKey == memberKey) {
-                SetStatus("The main and simplified keys are the same (cannot add).", StatusKind.Error);
-                return;
-            }
-            var warnings = new List<string>();
-            bool memberHeads = memberKey.Length > 0 && _groupings?.IsMain(memberKey) == true;
-            // A Spelling grouping whose member's canonical word is more popular than the main key's.
-            var (mainWord, memberWord) = (Canonical(mainKey), Canonical(memberKey));
-            bool morePopular = Reason == GroupingReason.Spelling && mainKey.Length > 0 && memberWord != null
-                && memberWord.Popularity > (mainWord?.Popularity ?? 0);
-            string mainName = mainWord?.Word ?? mainKey;
-            if (mainKey.Length > 0 && _groupings?.Find(memberKey, mainKey) is { } reverse) {
-                // The pair is already grouped the other way: say that rather than suggest it.
-                warnings.Add($"Warning: {memberKey} → {mainKey} ({reverse.Reason}, {GroupingRow.FormatSimilarity(reverse.Similarity)}) "
-                    + "already exists: this pair the other way round (allowed).");
-            } else if (memberHeads && morePopular) {
-                warnings.Add($"Warning: '{memberKey}' already heads a group and {memberWord!.Word} is more popular "
-                    + $"({Population(memberWord)} vs {Population(mainWord)} for {mainName}). "
-                    + $"Consider grouping {mainName} to {memberWord.Word} instead (allowed).");
-            } else if (memberHeads) {
-                warnings.Add($"Warning: '{memberKey}' already heads a group (allowed).");
-            } else if (morePopular) {
-                warnings.Add($"Warning: {memberWord!.Word} ({Population(memberWord)}) is more popular than {mainName} "
-                    + $"({Population(mainWord)}). Consider making {memberWord.Word} the primary (allowed).");
-            }
-            if (mainKey.Length > 0 && _groupings?.IsMember(mainKey) == true) {
-                warnings.Add($"Warning: '{mainKey}' is already a member of another group. Prefer grouping to the canonical key (allowed).");
-            }
-            SetStatus(string.Join(Environment.NewLine, warnings),
-                warnings.Count > 0 ? StatusKind.Warning : StatusKind.None);
-        }
+        private void UpdateWarnings() => SetStatus(IsEditMode ? StatusMessage.None
+            : Advisor.CheckNewPair(_counts.GetKey(PrimaryInput), _counts.GetKey(SecondaryInput), Reason));
 
         private const string InvalidSimilarityMessage =
             "Invalid similarity (must be above 0 and up to 1, with at most two decimals, e.g. 0.85).";
 
         private static string DefaultSimilarityText(GroupingReason reason) =>
             GroupingRow.FormatSimilarity(GroupingRow.DefaultSimilarity(reason));
+
+        private void SetStatus(StatusMessage message) => SetStatus(message.Text, message.Kind);
 
         private void SetStatus(string text, StatusKind kind) {
             StatusText = text;
@@ -1131,20 +865,5 @@ namespace SoftWx.Match {
         // Joins two optional notes; null if there are none.
         private static string? JoinNotes(string? first, string? second) =>
             string.IsNullOrEmpty(first) ? second : JoinLines(first, second);
-    }
-
-    /// <summary>One mapping in the Grouper's review list.</summary>
-    /// <param name="Row">The mapping.</param>
-    public sealed record ReviewItem(GroupingRow Row) {
-        /// <summary>The example words, such as <c>michael → mike</c> (the keys when a row has none).</summary>
-        public string Names => $"{(Row.MainExample.Length > 0 ? Row.MainExample : Row.Main)} → {(Row.Example.Length > 0 ? Row.Example : Row.Simplified)}";
-
-        /// <summary>The keys, reason and similarity, and the review date if any, such as
-        /// <c>michel → mike · Nickname 0.90 · reviewed 2026-12-10</c>.</summary>
-        public string Details => $"{Row.Main} → {Row.Simplified} · {Row.Reason} {GroupingRow.FormatSimilarity(Row.Similarity)}"
-            + (Row.Reviewed is { } d ? $" · reviewed {GroupingRow.FormatReviewed(d)}" : "");
-
-        /// <summary>Whether the mapping has been reviewed.</summary>
-        public bool IsReviewed => Row.Reviewed != null;
     }
 }

@@ -45,16 +45,4 @@ namespace SoftWx.Match {
         /// <inheritdoc/>
         public override string ToString() => Text;
     }
-
-    /// <summary>The kind of status message, which the view shows in a matching color.</summary>
-    public enum StatusKind {
-        /// <summary>No status, or neutral information.</summary>
-        None,
-        /// <summary>Something succeeded.</summary>
-        Success,
-        /// <summary>A warning: allowed, but worth checking.</summary>
-        Warning,
-        /// <summary>An error: the action was not done.</summary>
-        Error,
-    }
 }
