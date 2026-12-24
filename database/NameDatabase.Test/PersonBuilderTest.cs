@@ -17,11 +17,15 @@ namespace SoftWx.Match.NameDatabase.Test {
     /// <summary>Tests for the <c>PersonBuilder</c> sample database generator.</summary>
     [TestClass]
     public sealed class PersonBuilderTest {
+        private const int SamplePeople = 50_000;
+
         private static NameDataSources sharedSources = null!;
+        private static List<GeneratedPerson> samplePeople = null!;
 
         [ClassInitialize]
         public static void LoadSourcesOnce(TestContext _) {
             sharedSources = NameDataSources.Load(ExampleDatabase.FindDataFolder(), ExampleDatabase.FindNameDataFolder());
+            samplePeople = new NameGenerator(sharedSources).Generate(SamplePeople, seed: 7);
         }
 
         [TestMethod]
@@ -73,10 +77,10 @@ namespace SoftWx.Match.NameDatabase.Test {
             foreach ((string joined, string spaced) in NameGenerator.ParticlePairs) {
                 Assert.AreEqual(joined, Standardize(spaced), $"Particle pair '{spaced}' did not round-trip to '{joined}'.");
             }
-            foreach (string root in NameGenerator.AbdulRoots) {
+            foreach (string root in AbdulNames.TheophoricRoots.SelectMany(spellings => spellings)) {
                 string expected = $"abdul {root.ToLowerInvariant()}";
-                for (int i = 0; i < 10; i++) {
-                    string formatted = NameGenerator.FormatAbdulName(root, random);
+                for (int i = 0; i < 50; i++) {
+                    string formatted = AbdulNames.Format(root, random);
                     Assert.AreEqual(expected, Standardize(formatted), $"Abdul form '{formatted}' did not round-trip to '{expected}'.");
                 }
             }
@@ -101,6 +105,44 @@ namespace SoftWx.Match.NameDatabase.Test {
                 Assert.AreEqual(run1[i].BirthdateMatch, run2[i].BirthdateMatch);
                 CollectionAssert.AreEqual(run1[i].Names, run2[i].Names);
             }
+        }
+
+        [TestMethod]
+        public void NoWordIsAllCapitals() {
+            foreach ((string given, string family) in samplePeople.SelectMany(person => person.Names)) {
+                foreach (string word in $"{given} {family}".Split(' ', '-')) {
+                    string letters = string.Concat(word.Where(char.IsLetter));
+                    if (letters.Length < 2 || letters is "II" or "III" or "IV") continue;
+                    Assert.IsFalse(letters.All(char.IsUpper), $"'{word}' is all capitals in '{given} | {family}'.");
+                }
+            }
+        }
+
+        [TestMethod]
+        public void AbdulIsCompletedByANameOfGodOrStandsAlone() {
+            (string Given, string Family)[] names = samplePeople.SelectMany(person => person.Names).ToArray();
+            foreach ((string given, string family) in names) {
+                Assert.IsTrue(AbdulNames.IsAcceptable(given, family), $"'{given} | {family}'");
+            }
+            string[] roots = names.Select(name => AbdulNames.GetRoot(name.Given)).OfType<string>().ToArray();
+            Assert.IsTrue(roots.Count(AbdulNames.IsTheophoricRoot) > SamplePeople / 100, "Too few theophoric names.");
+            Assert.IsTrue(names.Any(name => Standardize(name.Given) == "abdul"), "Abdul is never a given name by itself.");
+        }
+
+        [TestMethod]
+        public void AbdulNamesMostlyHaveArabicFamilyNames() {
+            // About a tenth of the Arabic family names have no article ("Masri"), so aren't recognized here.
+            string[] families = samplePeople
+                .Where(person => person.Cohort == null && AbdulNames.GetRoot(person.Names[0].GivenNames) is string root && AbdulNames.IsTheophoricRoot(root))
+                .Select(person => person.Names[0].FamilyNames)
+                .ToArray();
+            double arabicShare = (double)families.Count(ArabicNames.IsArabicFamilyName) / families.Length;
+            Assert.IsTrue(arabicShare is > 0.55 and < 0.85, $"{arabicShare:P1} of abdul names have a recognizably Arabic family name.");
+        }
+
+        [TestMethod]
+        public void NoWikidataNameIsPickedFarMoreThanOthers() {
+            Assert.IsFalse(sharedSources.WikidataGivenByScript.ContainsKey(ScriptFamily.Other), "A Latin name was taken for another script.");
         }
 
         [TestMethod]

@@ -465,10 +465,11 @@ dotnet publish examples/PersonBuilder -p:PublishProfile=linux-x64
   confirmation before overwriting it unless `--force` is passed (existing files outside `database/examples/` without
   `PersonBuilder`'s SQLite `application_id` marker also require `--force`).
 - **Data sources (no US Census data):** Checks for `Data/` (and `NameData/`) beside the executable first, then walks up
-  to the repository root. Combines `Data/NCnamewordcounts.csv` (frequency-weighted NC voter words with
-  light de-normalization for accents/`ñ`/`ç`, `O'` apostrophes, hyphens, and `Mc`/`St.`/`de la`/`van der`/`Abd al-`
-  forms), the Wikidata non-census rows of `SoftWx.Match.Test/NameData/givennames.txt` & `familynames.txt` (verbatim
-  raw names across scripts and cultures), and `Data/namegroups.csv` (always loaded in full into `SimplifiedNameGroup`).
+  to the repository root. Combines `Data/NCnamewordcounts.csv` (frequency-weighted words based on North Carolina voter names, with
+  light de-normalization for accents/`ñ`/`ç`, `O'` apostrophes, hyphens, and `Mc`/`St.`/`de la`/`van der`
+  forms), the non-census rows of `SoftWx.Match.Test/NameData/givennames.txt` & `familynames.txt` (raw names
+  from many cultures, based on Wikidata), a small curated set of Arabic names (`Abdelaziz`, `Sulaiman bin Rashid al Tikriti`),
+  and `Data/namegroups.csv` (always loaded in full into `SimplifiedNameGroup`).
   Output is deterministic for a given `--seed` and set of `Data/` files.
 - **Cohorts & birthdates:** Generates up to `500,000` people, all with non-null birthdates spaced to average `min(5% of count, 100)`
   people per birthdate. About 75% form a diverse base population (with ~5% having a second `PersonName`), and ~25% are

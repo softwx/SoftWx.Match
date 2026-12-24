@@ -30,13 +30,8 @@ namespace SoftWx.Match.PersonBuilder {
     /// <summary>Loads and indexes all non-census name sources: <c>Data/NCnamewordcounts.csv</c>, Wikidata rows
     /// from <c>SoftWx.Match.Test/NameData</c>, and <c>Data/namegroups.csv</c>.</summary>
     internal sealed class NameDataSources {
-        // Standalone suffixes and particles excluded from being picked as a sole given or family word from NC data.
-        private static readonly HashSet<string> ExcludedStandaloneWords = new(StringComparer.Ordinal) {
-            "jr", "sr", "ii", "iii", "iv", "v", "vi",
-            "de", "la", "le", "del", "da", "di", "du", "van", "von", "al", "el", "bin", "ibn", "abdul",
-            "delos", "delas", "dela", "vander", "vanden", "vande", "vonder", "san", "santa", "dos", "della",
-            "mc", "st"
-        };
+        // Generational suffixes. Like particles, they are never picked from the NC data as a whole given or family name.
+        private static readonly HashSet<string> Suffixes = new(StringComparer.Ordinal) { "jr", "sr", "ii", "iii", "iv", "v", "vi" };
 
         /// <summary>Frequency-weighted given-name words from <c>NCnamewordcounts.csv</c>.</summary>
         public WeightedWord[] GivenWords { get; }
@@ -156,7 +151,8 @@ namespace SoftWx.Match.PersonBuilder {
         // Classifies a name by its first letter's script so Wikidata given+family pairings stay coherent.
         private static ScriptFamily DetectScript(string rawName) {
             foreach (Rune rune in rawName.EnumerateRunes()) {
-                if (!Rune.IsLetter(rune)) continue;
+                // Marks like the one starting "ʻAbd al-Karīm" count as letters but don't tell the script.
+                if (!Rune.IsLetter(rune) || Rune.GetUnicodeCategory(rune) == UnicodeCategory.ModifierLetter) continue;
                 int cp = rune.Value;
                 if (cp is <= 0x024F or (>= 0x1E00 and <= 0x1EFF)) return ScriptFamily.Latin;
                 if (cp is (>= 0x0400 and <= 0x052F)) return ScriptFamily.Cyrillic;
@@ -195,9 +191,11 @@ namespace SoftWx.Match.PersonBuilder {
                 if (c1 <= 0 || c2 <= c1 + 1) continue;
 
                 string word = line[..c1];
-                if (word.Length < 2 || word.Length > PersonNameDatabase.MaxWordLength || ExcludedStandaloneWords.Contains(word)) continue;
+                if (word.Length < 2 || word.Length > PersonNameDatabase.MaxWordLength) continue;
+                bool isAbdul = word == AbdulNames.AloneWord; // a given name by itself, but not a family name
+                if (Suffixes.Contains(word) || AbdulNames.IsOtherAloneSpelling(word) || (NameUnits.IsParticle(word) && !isAbdul)) continue;
                 long givenCount = long.Parse(line.AsSpan(c1 + 1, c2 - c1 - 1), CultureInfo.InvariantCulture);
-                long familyCount = long.Parse(line.AsSpan(c2 + 1), CultureInfo.InvariantCulture);
+                long familyCount = isAbdul ? 0 : long.Parse(line.AsSpan(c2 + 1), CultureInfo.InvariantCulture);
 
                 if (givenCount > 0) {
                     givenCum += givenCount;
