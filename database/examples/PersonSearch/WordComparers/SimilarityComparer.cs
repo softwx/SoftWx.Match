@@ -9,8 +9,8 @@ namespace SoftWx.Match.PersonSearch {
     /// <summary>Compares the spelling of two words with a <c>SoftWx.Match</c> similarity function, such as
     /// <c>Similarity.DamerauOSA</c>, <c>Similarity.JaroWinkler</c>, or <c>Similarity.Editex</c>.</summary>
     /// <param name="method">The method to report for a match.</param>
-    /// <param name="similarity">The function, given the two words and the lowest similarity worth finding. It returns 0 when
-    /// the similarity is below that.</param>
+    /// <param name="similarity">The function, given the two words and the lowest similarity worth finding. It returns -1
+    /// when the similarity is below that.</param>
     /// <param name="penalty">The amount subtracted from every similarity.</param>
     public sealed class SimilarityComparer(
         WordMatchMethod method,

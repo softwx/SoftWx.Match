@@ -533,8 +533,8 @@ dotnet publish examples/SearchVisualizer -p:PublishProfile=win-x64
     `DamerauOSA` for typos. Results below `MinWordMatchSimilarity` count as no match.
   - Each comparison is a comparer class in `WordComparers/` that implements `IWordComparer` and is given only its own settings.
     The list is in `WordSimilarityScorer.CreateDefault`, so trying another one means adding a line there, such as a
-    `SimilarityComparer` that calls `JaroWinkler`, `Editex`, or `BigramDice`, plus a `WordMatchMethod` value to report it.
-    `DoubleMetaphone` isn't used because it matches too many unrelated names, such as Ann and John.
+    `SimilarityComparer` that calls `JaroWinkler`, `Editex`, or `BigramDice`. `WordMatchMethod` already has values for
+    these. `DoubleMetaphone` isn't used because it matches too many unrelated names, such as Ann and John.
   - Performs optimal 1-to-1 word alignment across each candidate's `PersonName` rows using reusable per-search scratch
     buffers and a 1-row fast path (with optional spaced/fused collapsing penalized by `SpacedFusedPenalty`,
     `MismatchedNameTypePenalty`, flat `MismatchedPositionPenalty` — also applied on full Given↔Family transposes —

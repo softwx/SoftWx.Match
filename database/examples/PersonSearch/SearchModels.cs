@@ -126,6 +126,9 @@ namespace SoftWx.Match.PersonSearch {
     }
 
     /// <summary>Word-level comparison method that produced the winning similarity for a matched word pair.</summary>
+    /// <remarks><see cref="WordSimilarityScorer.CreateDefault"/> doesn't use <see cref="Bigram"/>, <see cref="SortedBigram"/>,
+    /// <see cref="Levenshtein"/>, <see cref="JaroWinkler"/>, or <see cref="Editex"/>. They are here so that you can add
+    /// them to its list.</remarks>
     public enum WordMatchMethod {
         None = 0,
         Exact = 1,
@@ -133,7 +136,12 @@ namespace SoftWx.Match.PersonSearch {
         SimplifiedName = 3,
         NameGroup = 4,
         Amphone = 5,
-        Damerau = 6
+        Bigram = 6,
+        SortedBigram = 7,
+        Damerau = 8,
+        Levenshtein = 9,
+        JaroWinkler = 10,
+        Editex = 11
     }
 
     /// <summary>One matched pair of words in a <see cref="NameMatchDetails"/>.</summary>
