@@ -29,11 +29,13 @@ namespace SoftWx.Match.PersonSearch {
         /// <see cref="SearchParameters.EnsureValid"/> first.</param>
         /// <param name="knownWords">Stored words looked up by word, used to give a joined spaced/fused word its stored
         /// weight and keys, or <see langword="null"/> to use the matched word's weight instead.</param>
+        /// <param name="rarity">Computes <see cref="NameComparison.RarityAdjustment"/> from how common the words are in the
+        /// database, or <see langword="null"/> to leave it 0. It doesn't change the name score.</param>
         /// <param name="includeWordDetails"><see langword="true"/> to also return the matched word pairs and unmatched
         /// words in <see cref="NameComparison.Details"/>; otherwise it is <see langword="null"/>.</param>
         /// <returns>The name score from 0 to 1 and the totals it was computed from.</returns>
-        /// <exception cref="ArgumentNullException">Any argument other than <paramref name="knownWords"/> is
-        /// <see langword="null"/>.</exception>
+        /// <exception cref="ArgumentNullException">Any argument other than <paramref name="knownWords"/> and
+        /// <paramref name="rarity"/> is <see langword="null"/>.</exception>
         public static NameComparison Score(
             IReadOnlyList<NameWord> queryGiven,
             IReadOnlyList<NameWord> queryFamily,
@@ -42,6 +44,7 @@ namespace SoftWx.Match.PersonSearch {
             WordSimilarityScorer wordScorer,
             SearchParameters parameters,
             IReadOnlyDictionary<string, NameWord>? knownWords = null,
+            NameRarity? rarity = null,
             bool includeWordDetails = false) {
             ArgumentNullException.ThrowIfNull(queryGiven);
             ArgumentNullException.ThrowIfNull(queryFamily);
@@ -55,6 +58,7 @@ namespace SoftWx.Match.PersonSearch {
                 wordScorer,
                 parameters,
                 knownWords,
+                rarity,
                 includeWordDetails);
         }
 
@@ -81,12 +85,13 @@ namespace SoftWx.Match.PersonSearch {
             WordSimilarityScorer wordScorer,
             SearchParameters parameters,
             IReadOnlyDictionary<string, NameWord>? knownWords,
+            NameRarity? rarity,
             bool includeWordDetails) {
             if (baseQueryTokens.Count == 0 || baseCandTokens.Count == 0) {
                 NameMatchDetails? noDetails = includeWordDetails
                     ? new NameMatchDetails([], ExtractWords(baseQueryTokens), ExtractWords(baseCandTokens))
                     : null;
-                return new NameComparison(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, noDetails);
+                return new NameComparison(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, 0.0, noDetails);
             }
 
             List<ScoredToken> qTokens = baseQueryTokens;
@@ -110,7 +115,7 @@ namespace SoftWx.Match.PersonSearch {
             var matchedQ = new bool[qCount];
             var matchedC = new bool[cCount];
             List<WordAlignmentDetail>? matches = includeWordDetails ? new List<WordAlignmentDetail>(chosen.Count) : null;
-            double matchedScore = 0.0;
+            double matchedScore = 0.0, pairRarityTotal = 0.0;
             bool initialForGivenName = false, fullGivenNameMatched = false;
 
             for (int k = 0; k < chosen.Count; k++) {
@@ -136,6 +141,8 @@ namespace SoftWx.Match.PersonSearch {
 
                 double finalAlignedSim = Math.Round(pc.BaseSimilarity * finalFactor, SearchConstants.ScoreRoundingDecimals);
                 matchedScore += finalAlignedSim * pc.EffectiveWeight;
+                double rarityAdjustment = rarity?.ForPair(qt, ct, finalAlignedSim) ?? 0.0;
+                pairRarityTotal += rarityAdjustment;
                 matches?.Add(new WordAlignmentDetail(
                     qt.Word,
                     qt.NameType,
@@ -150,7 +157,8 @@ namespace SoftWx.Match.PersonSearch {
                     pc.GroupReason,
                     pc.IsSpacedFused,
                     UsedFirstNamePenalty: applyFirstPenalty,
-                    UsedPositionPenalty: applyPosPenalty));
+                    UsedPositionPenalty: applyPosPenalty,
+                    RarityAdjustment: rarityAdjustment));
             }
 
             // Each name's total is the weight of all its words, however they were matched. A full word matched only by an
@@ -187,6 +195,7 @@ namespace SoftWx.Match.PersonSearch {
                 mismatchedPenalty,
                 unmatchedPenalty,
                 GivenNameUnconfirmed: initialForGivenName && !fullGivenNameMatched,
+                NameRarity.ForName(pairRarityTotal, conflictWeight),
                 details);
         }
 

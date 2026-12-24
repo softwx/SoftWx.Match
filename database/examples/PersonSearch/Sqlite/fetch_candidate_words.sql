@@ -14,7 +14,8 @@ SELECT pnnw.PersonNameId,
        nw.Word,
        nw.Simplified,
        nw.PhoneticCode,
-       nw.Weight
+       nw.Weight,
+       nw.Frequency
 FROM PersonNameToNameWord pnnw
 JOIN NameWord nw ON nw.NameWordId = pnnw.NameWordId
 WHERE pnnw.PersonNameId IN (SELECT CAST(value AS INTEGER) FROM json_each(@PersonNameIdsJson));

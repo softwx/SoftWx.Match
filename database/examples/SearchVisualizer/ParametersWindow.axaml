@@ -48,6 +48,14 @@
                 <TextBlock Grid.Row="3" Grid.Column="2" Text="Computed automatically" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
               </Grid>
 
+              <TextBlock Text="Rarity Adjustment (rare names score a little higher, common names a little lower)" Classes="sectionHeader" Margin="0,12,0,4" />
+              <Grid ColumnDefinitions="235,85,*">
+                <TextBlock Grid.Column="0" Text="Minimum people in database:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                <TextBox Grid.Column="1" Text="{Binding MinPeopleForRarity}"
+                         ToolTip.Tip="In a small database almost every name looks rare, so the adjustment is used only when the database has at least this many people." />
+                <TextBlock Grid.Column="2" Text="0 = always on; a very large number = off" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
+              </Grid>
+
               <TextBlock Text="Birthdate Variant Scores (0–1.0; 0 disables a variant)" Classes="sectionHeader" Margin="0,12,0,4" />
               <Grid ColumnDefinitions="235,85,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Transposed day / month score:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />

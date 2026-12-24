@@ -108,6 +108,18 @@ namespace SoftWx.Match.SearchVisualizer {
         private static string Penalty(string label, double amount) =>
             amount > 0.0 ? string.Create(CultureInfo.InvariantCulture, $", {label} −{amount:0.000}") : "";
 
+        // The tooltip's line for how much rare or common names changed the composite score, with each word pair's part.
+        private static string RarityAdjustment(ScoredCandidate scored) {
+            var parts = new List<string>();
+            foreach (WordAlignmentDetail m in scored.BestNameComparison?.Details?.Matches ?? []) {
+                if (m.RarityAdjustment == 0.0) continue;
+                string words = m.QueryWord == m.CandidateWord ? m.QueryWord : $"{m.QueryWord}≈{m.CandidateWord}";
+                parts.Add(string.Create(CultureInfo.InvariantCulture, $"{words} {m.RarityAdjustment:+0.000;−0.000}"));
+            }
+            return string.Create(CultureInfo.InvariantCulture,
+                $"Rarity adjustment: {scored.RarityAdjustment:+0.000;−0.000} ({string.Join(", ", parts)})");
+        }
+
         // The multi-line breakdown shown in a row's tooltip.
         public static string MatchTooltip(ScoredCandidate scored) {
             var lines = new List<string>(8) {
@@ -135,6 +147,7 @@ namespace SoftWx.Match.SearchVisualizer {
                     }
                 }
             }
+            if (scored.RarityAdjustment != 0.0) lines.Add(RarityAdjustment(scored));
             string blockedBy = BlockedBy(scored.Candidate);
             if (!string.IsNullOrEmpty(blockedBy)) {
                 lines.Add($"Blocked by: {blockedBy}");

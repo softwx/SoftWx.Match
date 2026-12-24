@@ -19,6 +19,7 @@ namespace SoftWx.Match.SearchVisualizer {
         private string solidMatchThreshold = "";
         private string possibleMatchThreshold = "";
         private string birthdateWeight = "";
+        private string minPeopleForRarity = "";
         private string birthdateTransposedDayMonthScore = "";
         private string birthdateTransposedDayDigitsScore = "";
         private string birthdateTransposedYearDigitsScore = "";
@@ -68,6 +69,7 @@ namespace SoftWx.Match.SearchVisualizer {
         public string SolidMatchThreshold { get => solidMatchThreshold; set => SetField(ref solidMatchThreshold, value); }
         public string PossibleMatchThreshold { get => possibleMatchThreshold; set => SetField(ref possibleMatchThreshold, value); }
         public string BirthdateWeight { get => birthdateWeight; set => SetField(ref birthdateWeight, value); }
+        public string MinPeopleForRarity { get => minPeopleForRarity; set => SetField(ref minPeopleForRarity, value); }
         public string NameWeightDisplay { get => nameWeightDisplay; private set => SetRaw(ref nameWeightDisplay, value); }
 
         public string BirthdateTransposedDayMonthScore { get => birthdateTransposedDayMonthScore; set => SetField(ref birthdateTransposedDayMonthScore, value); }
@@ -121,6 +123,7 @@ namespace SoftWx.Match.SearchVisualizer {
             p.SolidMatchThreshold = ParseUnit(SolidMatchThreshold, "Solid match threshold", errors);
             p.PossibleMatchThreshold = ParseUnit(PossibleMatchThreshold, "Possible match threshold", errors);
             p.BirthdateWeight = ParseUnit(BirthdateWeight, "Birthdate weight", errors);
+            p.MinPeopleForRarity = ParseIntRange(MinPeopleForRarity, "Min people for rarity", errors, 0);
             p.BirthdateTransposedDayMonthScore = ParseUnit(BirthdateTransposedDayMonthScore, "Transposed day/month score", errors);
             p.BirthdateTransposedDayDigitsScore = ParseUnit(BirthdateTransposedDayDigitsScore, "Transposed day digits score", errors);
             p.BirthdateTransposedYearDigitsScore = ParseUnit(BirthdateTransposedYearDigitsScore, "Transposed year digits score", errors);
@@ -173,6 +176,7 @@ namespace SoftWx.Match.SearchVisualizer {
             solidMatchThreshold = FormatDecimal(p.SolidMatchThreshold);
             possibleMatchThreshold = FormatDecimal(p.PossibleMatchThreshold);
             birthdateWeight = FormatDecimal(p.BirthdateWeight);
+            minPeopleForRarity = p.MinPeopleForRarity.ToString(CultureInfo.InvariantCulture);
             birthdateTransposedDayMonthScore = FormatDecimal(p.BirthdateTransposedDayMonthScore);
             birthdateTransposedDayDigitsScore = FormatDecimal(p.BirthdateTransposedDayDigitsScore);
             birthdateTransposedYearDigitsScore = FormatDecimal(p.BirthdateTransposedYearDigitsScore);

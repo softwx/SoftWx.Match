@@ -85,11 +85,17 @@ have been only slightly worse. If you're short of time, spend it on the first tw
 
 ## Don't favor common spellings
 
-It seems logical that matching a rare name should count for more than matching a common one. We chose not to do that.
+Popularity is tempting to use in a score, but it matters which way you use it. Don't favor the spelling that more
+people have.
 
 Suppose someone's name is really spelled Vyctorhea, and it was entered correctly. Later, someone who has only heard the
-name searches for Victoria. If the score takes the popularity of each spelling into account, it steers away from the
-rare spelling, which is the right person.
+name searches for Victoria. If the score favors the popular spelling, it steers away from the rare one, which is the
+right person.
+
+If anything, do the opposite. Two records for John Smith and John Albert Smith may well be two different people, but two
+for Shanikqua Pinklewaite and Shanikqua Marie Pinklewaite are probably the same one. Our system didn't take that into
+account. The example search in this repository now does: a match on common names scores a little lower, and a match on
+rare names a little higher. The adjustment is small on purpose, so that it only matters for scores close to a threshold.
 
 We did give less weight to a small, hand-picked set of words that say little about who someone is, such as single
 letters, suffixes like Jr, and particles like "de la".
@@ -97,7 +103,8 @@ letters, suffixes like Jr, and particles like "de la".
 Suffixes can even change. I saw several cases where a man was Jr. until he gave a son the same name. Then the son became
 Jr. and the father became Sr.
 
-The risk with very common names was handled by the rule above: if several people match, choose none of them.
+In our system, the risk with very common names was handled by the rule above: if several people match, choose none of
+them. That rule is still needed, because lowering the score a little doesn't tell two John Smiths apart.
 
 ## Extra fields can be simple
 

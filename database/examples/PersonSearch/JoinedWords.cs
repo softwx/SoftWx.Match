@@ -50,7 +50,7 @@ namespace SoftWx.Match.PersonSearch {
                             left.NameType,
                             left.Position,
                             dbWeight,
-                            new NameWord(fusedWord, fusedSimp, phonetic, dbWeight),
+                            new NameWord(fusedWord, fusedSimp, phonetic, dbWeight, fusedKnown?.Frequency ?? 0),
                             IsVirtualFused: true));
                         i += 2;
                         continue;

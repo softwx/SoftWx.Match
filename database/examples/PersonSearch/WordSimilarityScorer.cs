@@ -15,7 +15,8 @@ namespace SoftWx.Match.PersonSearch {
     /// <see langword="null"/> if it has none.</param>
     /// <param name="Weight">How much the word counts in a name, more than 0 and at most 1; low for particles such as
     /// <c>"de"</c>.</param>
-    public readonly record struct NameWord(string Word, string Simplified, string? PhoneticCode, double Weight) {
+    /// <param name="Frequency">How many people in the database have the word in a name, or 0 if it isn't stored.</param>
+    public readonly record struct NameWord(string Word, string Simplified, string? PhoneticCode, double Weight, int Frequency = 0) {
         /// <summary>Creates a name word for a standardized word that is not in the database, computing its simplified
         /// key and phonetic code the same way the database does.</summary>
         /// <param name="word">The standardized word.</param>

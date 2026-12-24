@@ -312,7 +312,8 @@ set `NeedsUpdate = 1`.
   WHERE PersonNameId IN (SELECT PersonNameId FROM PersonNameToNameWord WHERE NameWordId = @NameWordId);
   ```
 
-- **Frequencies:** `NameWord.Frequency` tracks distinct people per word for analytics or frequency-informed weighting.
+- **Frequencies:** `NameWord.Frequency` tracks distinct people per word for analytics or frequency-informed weighting
+  (the example search uses it to adjust scores for rare and common names).
   Nothing in the schema requires it to be real-time; running `UpdateFrequencies()` periodically is enough.
 - **Upgrading transforms, digit handling, or phonetic rules:** When `Transform.OutputVersion`, `DigitHandling`, or the
   phonetic algorithm/version changes, `new PersonNameDatabase(...)` refuses to write until stored values are rebuilt.
@@ -500,7 +501,7 @@ dotnet publish examples/SearchVisualizer -p:PublishProfile=win-x64
 - **Using another kind of database:** The matching code doesn't depend on SQLite. Everything that does is in a `Sqlite`
   folder in each project, behind one interface: `ISearchDatabase` (`PersonSearch`), `IVisualizerDatabase`
   (`SearchVisualizer`), and `IBuilderDatabase` (`PersonBuilder`). To search another database, write a class like
-  `SqliteSearchDatabase` that implements the six methods of `ISearchDatabase`; the blocking and scoring code stays as it
+  `SqliteSearchDatabase` that implements the seven methods of `ISearchDatabase`; the blocking and scoring code stays as it
   is. Only SQLite is provided. The scripts can't be used unchanged elsewhere, and the two name-blocking scripts
   (`block_by_name.sql` and `block_by_name_single.sql`) are written around how SQLite plans queries, so allow time to
   rewrite and time them for another database.
@@ -546,6 +547,16 @@ dotnet publish examples/SearchVisualizer -p:PublishProfile=win-x64
     for each word that is only missing from the other name).
   - Never rates a match Solid when an initial stands in for a full given name (`J` for `John`) unless another full given
     name matches: `J Smith` / `John Smith` is Possible at best, but `Mary J Smith` / `Mary Jane Smith` can be Solid.
+  - Raises the combined score a little when the matched words are rare names and lowers it a little when they are common
+    ones (`NameRarity`). With 500,000 people, the default settings, and matching birthdates, `John Smith` /
+    `John Albert Smith` drops from Solid to Possible, and `Shanikwa Pinklewaite` / `Shanikqua Marie Pinklewaite` rises
+    from Possible to Solid.
+    - Each pair of full words adds `NameWeight × 0.0175 × log10(people / (500 × count)) × similarity`, where `count` is
+      `NameWord.Frequency` of the pair's more common word. A word that 1 person in 500 has changes nothing.
+    - The total is limited to ±0.05. It is 0 when any words of the names conflict, and a perfect match of everything
+      searched for always stays 1.
+    - It is used only when the database has at least `MinPeopleForRarity` people (100,000 by default), because almost
+      every name looks rare in a small one. It needs current frequencies (`UpdateFrequencies()`).
   - Combines birthdate and name scores via `BirthdateWeight` / `NameWeight` (`1 - BirthdateWeight`), sorts by rating and
     then score, and groups rows under **Solid**, **Possible**, and **No Match** dividers (hover any candidate row for the full word-by-word score breakdown).
 - **Random Search & Parameters dialog:** **Random Search** picks a random person with a birthdate from the database,

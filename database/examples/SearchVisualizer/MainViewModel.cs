@@ -95,6 +95,7 @@ namespace SoftWx.Match.SearchVisualizer {
 
         private string databasePath;
         private bool databaseReady;
+        private int peopleCount;
         private string databaseStatsText = "";
         private string givenNames = "";
         private string familyNames = "";
@@ -301,10 +302,11 @@ namespace SoftWx.Match.SearchVisualizer {
             SetStatus($"Opening {Path.GetFileName(pathToLoad)}...", StatusKind.Normal);
             try {
                 DatabaseSummary summary = await Task.Run(() => {
-                    using var database = OpenDatabase(pathToLoad);
+                    using var database = OpenDatabase(pathToLoad, null);
                     return database.GetSummary();
                 });
                 if (loadSeq != loadSequence) return;
+                peopleCount = summary.PersonCount;
                 DatabaseReady = true;
                 DatabaseStatsText = $"{summary.PersonCount:N0} people · {summary.PersonNameCount:N0} names · {summary.ReviewedGroupCount:N0} groups";
                 SetStatus(
@@ -364,7 +366,7 @@ namespace SoftWx.Match.SearchVisualizer {
             SetStatus("Picking random person...", StatusKind.Normal);
             try {
                 RandomSearchSample sample = await Task.Run(() => {
-                    using var database = OpenDatabase(dbPath);
+                    using var database = OpenDatabase(dbPath, null);
                     return RandomSearchGenerator.Generate(database, snapshot);
                 });
                 if (seq != searchSequence) return; // Discard if Clear or Reload occurred while generating.
@@ -401,6 +403,7 @@ namespace SoftWx.Match.SearchVisualizer {
 
             int seq = ++searchSequence;
             string dbPath = DatabasePath;
+            int people = peopleCount;
             var query = new SearchQuery(GivenNames, FamilyNames, parsedDob);
             SearchParameters snapshot = Parameters.Clone();
             int? highlightId = randomSourcePersonId;
@@ -410,7 +413,7 @@ namespace SoftWx.Match.SearchVisualizer {
 
             try {
                 (ScoredSearchResult scored, List<ResultListItem> items, int targetRank, ScoredCandidate? targetMatch) = await Task.Run(() => {
-                    using var database = OpenDatabase(dbPath);
+                    using var database = OpenDatabase(dbPath, people);
                     ScoredSearchResult res = PersonSearcher.Search(database, query, snapshot, SearchOutput.Everything);
                     (List<ResultListItem> builtItems, int rank, ScoredCandidate? match) = BuildTieredItems(res, snapshot, highlightId);
                     return (res, builtItems, rank, match);
@@ -432,8 +435,8 @@ namespace SoftWx.Match.SearchVisualizer {
         }
 
         // Opens the database read-only, which also checks its DatabaseInfo. This is the only place that says which kind of
-        // database the app uses.
-        private static SqliteVisualizerDatabase OpenDatabase(string path) => new(path);
+        // database the app uses. The people are counted when the database is loaded, and searches are given that count.
+        private static SqliteVisualizerDatabase OpenDatabase(string path, int? knownPeopleCount) => new(path, knownPeopleCount);
 
         private static (string Text, StatusKind Kind) FormatSearchStatus(
             ScoredSearchResult scored,

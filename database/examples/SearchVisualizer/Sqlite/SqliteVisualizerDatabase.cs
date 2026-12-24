@@ -10,10 +10,11 @@ using SoftWx.Match.PersonSearch.Sqlite;
 
 namespace SoftWx.Match.SearchVisualizer.Sqlite {
     // Adds the app's own queries to a SQLite search database.
-    internal sealed class SqliteVisualizerDatabase(string dbPath) : SqliteSearchDatabase(dbPath), IVisualizerDatabase {
+    internal sealed class SqliteVisualizerDatabase(string dbPath, int? peopleCount)
+        : SqliteSearchDatabase(dbPath, peopleCount), IVisualizerDatabase {
         public DatabaseSummary GetSummary() {
             return new DatabaseSummary(
-                Count("SELECT COUNT(*) FROM Person"),
+                CountPeople(),
                 Count("SELECT COUNT(*) FROM PersonName"),
                 Count("SELECT COUNT(*) FROM NameWord"),
                 Count("SELECT COUNT(*) FROM SimplifiedNameGroup WHERE Reviewed IS NOT NULL"));

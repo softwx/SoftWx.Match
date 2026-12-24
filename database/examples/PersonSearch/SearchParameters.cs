@@ -40,6 +40,11 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Weight of the name score when a birthdate is provided (<c>1 - BirthdateWeight</c>, rounded to <see cref="SearchConstants.ScoreRoundingDecimals"/> decimals to prevent IEEE-754 drift).</summary>
         public double NameWeight => Math.Round(1.0 - BirthdateWeight, SearchConstants.ScoreRoundingDecimals);
 
+        /// <summary>The fewest people the database must have for matches on rare names to score a little higher, and matches
+        /// on common names a little lower (see <see cref="NameRarity"/>). In a small database almost every name looks rare.
+        /// 0 means always; a very large number turns it off.</summary>
+        public int MinPeopleForRarity { get; set; } = 100_000;
+
         /// <summary>Score (0..1) when day and month are transposed (e.g., 1990-04-12 vs. 1990-12-04). Setting to 0 disables this variant.</summary>
         public double BirthdateTransposedDayMonthScore { get; set; } = 0.85;
 
@@ -172,6 +177,7 @@ namespace SoftWx.Match.PersonSearch {
                 errors.Add("Possible match threshold cannot exceed solid match threshold.");
             }
             CheckUnit(BirthdateWeight, nameof(BirthdateWeight), errors);
+            if (MinPeopleForRarity < 0) errors.Add("Min people for rarity must be 0 or more.");
             CheckUnit(BirthdateTransposedDayMonthScore, nameof(BirthdateTransposedDayMonthScore), errors);
             CheckUnit(BirthdateTransposedDayDigitsScore, nameof(BirthdateTransposedDayDigitsScore), errors);
             CheckUnit(BirthdateTransposedYearDigitsScore, nameof(BirthdateTransposedYearDigitsScore), errors);

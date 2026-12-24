@@ -15,9 +15,10 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Scores and sorts the candidates of a Stage 1 result.</summary>
         /// <remarks>Each candidate is scored by its best-matching name (see <see cref="NameScorer"/>), and its
         /// birthdate score comes from the birthdate variant that found it. A name matched only by an initial standing in
-        /// for a full given name is never Solid, whatever its score. Candidates are sorted by tier, then score; ties
-        /// are broken by name score, then
-        /// birthdate score, then lowest <c>PersonId</c>.</remarks>
+        /// for a full given name is never Solid, whatever its score. In a database with enough people, matches on rare
+        /// names score a little higher and matches on common ones a little lower (see <see cref="NameRarity"/>).
+        /// Candidates are sorted by tier, then score; ties are broken by name score, then birthdate score, then lowest
+        /// <c>PersonId</c>.</remarks>
         /// <param name="database">The database the candidates came from.</param>
         /// <param name="query">The search that produced <paramref name="blocked"/>.</param>
         /// <param name="blocked">The Stage 1 result to score.</param>
@@ -51,6 +52,7 @@ namespace SoftWx.Match.PersonSearch {
             Dictionary<string, NameWord> knownWords = new(StringComparer.Ordinal);
             Dictionary<int, (List<NameWord> Given, List<NameWord> Family)> candidateWordsByNameId = [];
             WordSimilarityScorer? wordScorer = null;
+            NameRarity? rarity = null;
 
             if (hasName) {
                 string[] givenWords = PersonNameDatabase.SplitWords(blocked.StandardizedGiven);
@@ -60,7 +62,7 @@ namespace SoftWx.Match.PersonSearch {
                 AddProbeWords(givenWords, parameters.UseSpacedFusedBlocking, probeWords);
                 AddProbeWords(familyWords, parameters.UseSpacedFusedBlocking, probeWords);
                 foreach (NameWordRow row in database.FindWords(probeWords).Values) {
-                    knownWords[row.Word] = new NameWord(row.Word, row.Simplified, row.PhoneticCode, row.Weight);
+                    knownWords[row.Word] = new NameWord(row.Word, row.Simplified, row.PhoneticCode, row.Weight, row.Frequency);
                 }
 
                 queryGiven = ToNameWords(givenWords, knownWords);
@@ -84,6 +86,7 @@ namespace SoftWx.Match.PersonSearch {
                     database.GetGroupLinks(querySimplifiedKeys, parameters.GetEnabledGroupReasons());
 
                 wordScorer = WordSimilarityScorer.CreateDefault(parameters, groupLinks.Count > 0 ? groupLinks : null);
+                rarity = NameRarity.Create(database.CountPeople(), parameters);
             }
 
             bool includeNonMatches = output.HasFlag(SearchOutput.NonMatches);
@@ -102,13 +105,15 @@ namespace SoftWx.Match.PersonSearch {
                         (List<NameWord> Given, List<NameWord> Family) candWords =
                             candidateWordsByNameId.TryGetValue(candName.PersonNameId, out var words) ? words : ([], []);
                         NameComparison current = NameScorer.Score(
-                            queryGiven, queryFamily, candWords.Given, candWords.Family, wordScorer!, parameters, knownWords);
-                        (double currentComposite, MatchTier currentTier) = CombineScores(dobScore, current.Score, parameters);
+                            queryGiven, queryFamily, candWords.Given, candWords.Family, wordScorer!, parameters, knownWords, rarity);
+                        (double currentComposite, MatchTier currentTier) = CombineScores(
+                            dobScore, current.Score, parameters, current.RarityAdjustment);
                         if (currentTier == MatchTier.Solid && current.GivenNameUnconfirmed) currentTier = MatchTier.Possible;
+                        // Within a tier the higher score wins, then the higher name score, then the lower PersonNameId.
                         if (bestComparison == null
                             || currentTier < tier
-                            || (currentTier == tier && current.Score > bestComparison.Score)
-                            || (currentTier == tier && current.Score == bestComparison.Score && candName.PersonNameId < bestName!.PersonNameId)) {
+                            || (currentTier == tier && (currentComposite, current.Score, -candName.PersonNameId)
+                                .CompareTo((composite, bestComparison.Score, -bestName!.PersonNameId)) > 0)) {
                             bestName = candName;
                             bestComparison = current;
                             composite = currentComposite;
@@ -117,6 +122,8 @@ namespace SoftWx.Match.PersonSearch {
                     }
                 }
                 double? nameScore = hasName ? bestComparison?.Score ?? 0.0 : null;
+                double rarityAdjustment = Math.Round(
+                    composite - CombineScores(dobScore, nameScore, parameters).Score, SearchConstants.ScoreRoundingDecimals);
 
                 switch (tier) {
                     case MatchTier.Solid: solidCount++; break;
@@ -131,10 +138,10 @@ namespace SoftWx.Match.PersonSearch {
                     (List<NameWord> Given, List<NameWord> Family) bestWords =
                         candidateWordsByNameId.TryGetValue(bestName.PersonNameId, out var w) ? w : ([], []);
                     bestComparison = NameScorer.Score(
-                        queryGiven, queryFamily, bestWords.Given, bestWords.Family, wordScorer!, parameters, knownWords,
+                        queryGiven, queryFamily, bestWords.Given, bestWords.Family, wordScorer!, parameters, knownWords, rarity,
                         includeWordDetails: true);
                 }
-                scored.Add(new ScoredCandidate(person, bestName, bestComparison, dobScore, nameScore, composite, tier));
+                scored.Add(new ScoredCandidate(person, bestName, bestComparison, dobScore, nameScore, composite, rarityAdjustment, tier));
             }
 
             scored.Sort(static (a, b) => {
@@ -154,15 +161,22 @@ namespace SoftWx.Match.PersonSearch {
 
         /// <summary>Combines a birthdate score and a name score into one score and its tier.</summary>
         /// <remarks>When both scores are given they are weighted by <see cref="SearchParameters.BirthdateWeight"/>
-        /// and <see cref="SearchParameters.NameWeight"/>; when only one is given it is used alone.
+        /// and <see cref="SearchParameters.NameWeight"/>; when only one is given it is used alone. If everything given
+        /// matched perfectly, the score stays 1 whatever <paramref name="rarityAdjustment"/> is.
         /// The tier comes from the score alone, without the check <see cref="Score"/> makes on given names.</remarks>
         /// <param name="birthdateScore">The birthdate score from 0 to 1, or <see langword="null"/> if the search had no
         /// birthdate.</param>
         /// <param name="nameScore">The name score from 0 to 1, or <see langword="null"/> if the search had no name.</param>
         /// <param name="parameters">The weights and tier thresholds.</param>
+        /// <param name="rarityAdjustment">The name's <see cref="NameComparison.RarityAdjustment"/>, added to the combined
+        /// score.</param>
         /// <returns>The combined score from 0 to 1 and its tier.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="parameters"/> is <see langword="null"/>.</exception>
-        public static (double Score, MatchTier Tier) CombineScores(double? birthdateScore, double? nameScore, SearchParameters parameters) {
+        public static (double Score, MatchTier Tier) CombineScores(
+            double? birthdateScore,
+            double? nameScore,
+            SearchParameters parameters,
+            double rarityAdjustment = 0.0) {
             ArgumentNullException.ThrowIfNull(parameters);
             double raw = (birthdateScore, nameScore) switch {
                 (double d, double n) => parameters.BirthdateWeight * d + parameters.NameWeight * n,
@@ -170,7 +184,9 @@ namespace SoftWx.Match.PersonSearch {
                 (null, double n) => n,
                 _ => 0.0
             };
-            double score = Math.Clamp(Math.Round(raw, SearchConstants.ScoreRoundingDecimals), 0.0, 1.0);
+            double score = Math.Round(raw, SearchConstants.ScoreRoundingDecimals);
+            if (score < 1.0) score = Math.Round(score + rarityAdjustment, SearchConstants.ScoreRoundingDecimals);
+            score = Math.Clamp(score, 0.0, 1.0);
             MatchTier tier = score >= parameters.SolidMatchThreshold ? MatchTier.Solid
                 : score >= parameters.PossibleMatchThreshold ? MatchTier.Possible
                 : MatchTier.NoMatch;

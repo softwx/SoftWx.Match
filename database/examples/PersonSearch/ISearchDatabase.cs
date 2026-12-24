@@ -18,6 +18,12 @@ namespace SoftWx.Match.PersonSearch {
     /// built with the same settings as this program (<see cref="PersonNameDatabase.ValidateDatabaseInfo"/>).</para>
     /// </remarks>
     public interface ISearchDatabase {
+        /// <summary>Gets the number of people in the database.</summary>
+        /// <remarks>Every search with a name asks for this, to tell how rare the name is, so an implementation should count
+        /// once and remember the result.</remarks>
+        /// <returns>The number of people.</returns>
+        int CountPeople();
+
         /// <summary>Finds stored words by their exact spelling.</summary>
         /// <param name="words">The standardized words to find.</param>
         /// <returns>The words that are stored, by <see cref="NameWordRow.Word"/>.</returns>

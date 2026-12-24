@@ -136,6 +136,8 @@ namespace SoftWx.Match.PersonSearch {
     /// <param name="IsSpacedFused">True when either side is a collapsed adjacent spaced/fused pair.</param>
     /// <param name="UsedFirstNamePenalty">True when <see cref="SearchParameters.MismatchedFirstNamePenalty"/> applied.</param>
     /// <param name="UsedPositionPenalty">True when <see cref="SearchParameters.MismatchedPositionPenalty"/> applied.</param>
+    /// <param name="RarityAdjustment">The pair's part of <see cref="NameComparison.RarityAdjustment"/>, before its limit.
+    /// It isn't used when other words of the names conflict.</param>
     public sealed record WordAlignmentDetail(
         string QueryWord,
         NameType QueryNameType,
@@ -150,7 +152,8 @@ namespace SoftWx.Match.PersonSearch {
         string? GroupReason,
         bool IsSpacedFused,
         bool UsedFirstNamePenalty = false,
-        bool UsedPositionPenalty = false);
+        bool UsedPositionPenalty = false,
+        double RarityAdjustment = 0.0);
 
     /// <summary>The result of comparing two full names with <see cref="NameScorer"/>.</summary>
     /// <param name="Score">The name score from 0 to 1, after the mismatched- and unmatched-word penalties.</param>
@@ -166,6 +169,9 @@ namespace SoftWx.Match.PersonSearch {
     /// <param name="GivenNameUnconfirmed">Whether an initial was matched to a full given name (such as J to John) and no
     /// full given name was matched to another. Such a match is never rated better than
     /// <see cref="MatchTier.Possible"/>.</param>
+    /// <param name="RarityAdjustment">An amount to add to the combined score, not to <paramref name="Score"/>: above 0 when
+    /// the matched words are rare names, below 0 when they are common ones, and 0 when any words conflict (see
+    /// <see cref="NameRarity"/>).</param>
     /// <param name="Details">The word-by-word breakdown, or <see langword="null"/> unless word details were
     /// requested.</param>
     public sealed record NameComparison(
@@ -176,6 +182,7 @@ namespace SoftWx.Match.PersonSearch {
         double MismatchedPenalty,
         double UnmatchedPenalty,
         bool GivenNameUnconfirmed,
+        double RarityAdjustment,
         NameMatchDetails? Details);
 
     /// <summary>The word-by-word breakdown of a <see cref="NameComparison"/>.</summary>
@@ -195,6 +202,8 @@ namespace SoftWx.Match.PersonSearch {
     /// <param name="BirthdateScore">The birthdate score, or <see langword="null"/> if the search had no birthdate.</param>
     /// <param name="NameScore">The best name score, or <see langword="null"/> if the search had no name.</param>
     /// <param name="CompositeScore">The combined score (see <see cref="CandidateScorer.CombineScores"/>).</param>
+    /// <param name="RarityAdjustment">How much <paramref name="CompositeScore"/> was raised, or lowered if below 0, because
+    /// the matched words are rare or common names.</param>
     /// <param name="Tier">The candidate's rating.</param>
     public sealed record ScoredCandidate(
         CandidatePerson Candidate,
@@ -203,6 +212,7 @@ namespace SoftWx.Match.PersonSearch {
         double? BirthdateScore,
         double? NameScore,
         double CompositeScore,
+        double RarityAdjustment,
         MatchTier Tier) {
         /// <summary>The name to show for the candidate: the best-matching name, or Stage 1's primary name when the
         /// search had no name.</summary>

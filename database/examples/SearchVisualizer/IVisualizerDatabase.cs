@@ -28,7 +28,7 @@ namespace SoftWx.Match.SearchVisualizer {
     }
 
     // Row counts shown in the status bar after a database opens.
-    internal sealed record DatabaseSummary(long PersonCount, long PersonNameCount, long NameWordCount, long ReviewedGroupCount);
+    internal sealed record DatabaseSummary(int PersonCount, long PersonNameCount, long NameWordCount, long ReviewedGroupCount);
 
     // A person picked for a random search.
     internal readonly record struct RandomPerson(int PersonId, DateOnly Birthdate, string GivenNames, string FamilyNames);

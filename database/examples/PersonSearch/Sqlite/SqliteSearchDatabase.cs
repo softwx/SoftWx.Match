@@ -24,16 +24,21 @@ namespace SoftWx.Match.PersonSearch.Sqlite {
         private const int GroupSource = 3;
         private const int PhoneticSource = 4;
 
+        private int? peopleCount;
+
         /// <summary>Opens a database read-only for searching.</summary>
         /// <remarks>The connection is not pooled, so the file is released as soon as this instance is disposed. If the
         /// database lacks the helper views in <c>Sqlite/views.sql</c>, they are added as temporary views for this
         /// connection.</remarks>
         /// <param name="dbPath">The path of the database file.</param>
+        /// <param name="peopleCount">The result of an earlier <see cref="CountPeople"/>, so that a program that opens the
+        /// database again for each search counts the people only once, or <see langword="null"/> to count them when a
+        /// search first needs it.</param>
         /// <exception cref="ArgumentException"><paramref name="dbPath"/> is empty.</exception>
         /// <exception cref="FileNotFoundException">The file does not exist.</exception>
         /// <exception cref="InvalidOperationException">The file can't be opened, or its <c>DatabaseInfo</c> was built
         /// with other settings (see <see cref="PersonNameDatabase.ValidateDatabaseInfo"/>).</exception>
-        public SqliteSearchDatabase(string dbPath) {
+        public SqliteSearchDatabase(string dbPath, int? peopleCount = null) {
             if (string.IsNullOrWhiteSpace(dbPath)) {
                 throw new ArgumentException("Database path must not be empty.", nameof(dbPath));
             }
@@ -62,6 +67,7 @@ namespace SoftWx.Match.PersonSearch.Sqlite {
                 throw;
             }
             Connection = conn;
+            this.peopleCount = peopleCount;
         }
 
         /// <summary>Gets the open connection, for classes that add queries of their own.</summary>
@@ -71,6 +77,15 @@ namespace SoftWx.Match.PersonSearch.Sqlite {
         public void Dispose() {
             Connection.Dispose();
             GC.SuppressFinalize(this);
+        }
+
+        /// <inheritdoc/>
+        public int CountPeople() {
+            if (peopleCount is int known) return known;
+            using SqliteCommand cmd = CreateCommand("SELECT COUNT(*) FROM Person");
+            int count = Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+            peopleCount = count;
+            return count;
         }
 
         /// <inheritdoc/>
@@ -210,7 +225,8 @@ namespace SoftWx.Match.PersonSearch.Sqlite {
                         reader.GetString(4),
                         reader.GetString(5),
                         reader.IsDBNull(6) ? null : reader.GetString(6),
-                        reader.GetDouble(7));
+                        reader.GetDouble(7),
+                        reader.GetInt32(8));
                     wordCache[nameWordId] = word;
                 }
                 if (!map.TryGetValue(personNameId, out var fields)) {
