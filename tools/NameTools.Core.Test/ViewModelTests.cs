@@ -91,7 +91,7 @@ namespace SoftWx.Match {
             Assert.AreEqual("Simplified Name Grouper — groups.csv", vm.Title);
             Assert.IsTrue(vm.Counts.IsLoaded);
             StringAssert.Matches(vm.StatusText, new System.Text.RegularExpressions.Regex(
-                @"^Loaded \d+ groupings and 195,209 words \(" + System.Text.RegularExpressions.Regex.Escape(vm.Counts.FilePath) + @"\)\.$"));
+                @"^Loaded \d+ groupings and 195,142 words \(" + System.Text.RegularExpressions.Regex.Escape(vm.Counts.FilePath) + @"\)\.$"));
         }
 
         [TestMethod]

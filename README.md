@@ -281,7 +281,7 @@ Unlike [Double Metaphone](#double-metaphone), each word has just one code, so co
 - **Vowels:** `A` at the start means the word starts with a vowel. The vowel at the end is `A` for a (and er or err before a vowel), `E` for e, i, or y, and `O` for o, u, au, aw, eu, or ew.
 - **Length:** codes are 5 characters long at most by default. A length of 4 matches a few more variants, such as Dolores and Delores, but also many more unrelated names, such as Christopher and Christine. Above 6, almost nothing changes.
 
-Words that share a code are candidates, not certain matches, so compare them further, for example with `DamerauOSA` or `SimplifiedWord`. On the 15,436 words that at least 100 people have in the North Carolina word counts, two words with the same Amphone code were about 2.5 times as likely to be variants of one name as two words with the same primary Double Metaphone code, and Amphone found slightly more of the variants (judged by `SimplifiedWord` and the [name groups](#name-groups)). Some variants still get different codes, such as Sean and Shawn or Mayer and Meyer; modifying rules to better match those typically breaks other matches. Simplified name groups are better able to handle those cases.
+Words that share a code are candidates, not certain matches, so compare them further, for example with `DamerauOSA` or `SimplifiedWord`. On the roughly 15,400 words that at least 100 people have in the North Carolina word counts, two words with the same Amphone code were about 2.5 times as likely to be variants of one name as two words with the same primary Double Metaphone code, and Amphone found slightly more of the variants (judged by `SimplifiedWord` and the [name groups](#name-groups)). Some variants still get different codes, such as Sean and Shawn or Mayer and Meyer; modifying rules to better match those typically breaks other matches. Simplified name groups are better able to handle those cases.
 
 Letters are compared without regard to case. Characters other than `A`–`Z`, `Ç`, and `Ñ` have no sound, but separate repeated sounds as a vowel does, so run `NormalizeString` first and encode one word at a time. Words without codes (with no letters to encode) match nothing. Encoding allocates nothing except the string returned, and the span overload allocates nothing. `Amphone` is about 1.3 to 2.5 times as fast as this library's `DoubleMetaphone`, depending on the names.
 
@@ -462,7 +462,7 @@ Windows and Linux; the desktop apps use Avalonia UI). They have their own soluti
 - **Name Transform** (`transform`) shows what the Transform functions make of a name: its normalized and
   standardized forms, and each word with its `SimplifiedWord` key.
 
-Their data is in the shared [`Data/`](https://github.com/softwx/SoftWx.Match/tree/master/Data) folder, also used by the library tests: name word counts from
+Their data is in the shared [`Data/`](https://github.com/softwx/SoftWx.Match/tree/master/Data) folder, also used by the library tests: name word counts based on
 US Census and North Carolina voter names (word, given-name and family-name counts), and the name groups.
 See [tools/README.md](https://github.com/softwx/SoftWx.Match/blob/master/tools/README.md) for details.
 

@@ -103,7 +103,7 @@ namespace SoftWx.Match {
                 Assert.AreEqual(StatusKind.Success, vm.StatusKind, vm.StatusText);
                 Assert.AreEqual(Path.Combine(data, "groups.csv"), vm.GroupingsPath);
                 Assert.AreEqual(Path.Combine(data, "adjust.csv"), vm.AdjustmentsPath);
-                StringAssert.StartsWith(vm.StatusText, "Loaded 1 groupings and 195,209 words");
+                StringAssert.StartsWith(vm.StatusText, "Loaded 1 groupings and 195,142 words");
             }
             var saved = AppSettings.Load(settingsPath);
             Assert.AreEqual("", saved.GroupingsPath, "The default groupings file is not remembered as a choice.");

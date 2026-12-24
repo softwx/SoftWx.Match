@@ -5,7 +5,7 @@ Companion apps for the [SoftWx.Match](https://github.com/softwx/SoftWx.Match) li
 
 | Folder | What it is |
 |---|---|
-| `../Data/` | The repository's `Data` folder, beside `tools/`: the one copy of the data both apps use, found from any build folder below it. The library's tests also read `namegroups.csv`, so keep its header row and column layout: `NCnamewordcounts.csv` (read only; word counts built from North Carolina voter names, the default for both apps), `namegroups.csv` (the groupings copy the apps work on) and `matchadjustments.csv` (the Visualizer's confidence penalties). Also `USCENSUSnamewordcounts.csv`, word counts from US Census names, which the apps open with **File > Open Word Counts** |
+| `../Data/` | The repository's `Data` folder, beside `tools/`: the one copy of the data both apps use, found from any build folder below it. The library's tests also read `namegroups.csv`, so keep its header row and column layout: `NCnamewordcounts.csv` (read only; word counts based on North Carolina voter names, the default for both apps), `namegroups.csv` (the groupings copy the apps work on) and `matchadjustments.csv` (the Visualizer's confidence penalties). Also `USCENSUSnamewordcounts.csv`, word counts based on US Census names, which the apps open with **File > Open Word Counts** |
 | `NameTools.defaults.json` | The default data files both apps open; edit it to change them without rebuilding |
 | `NameTools.Core/` | Shared code with no UI: word counts, groupings files, matching, settings, and the apps' view models |
 | `NameTools.Core.Test/` | MSTest unit tests for the core |
@@ -46,8 +46,8 @@ standardized with `Transform.StandardizeName`, then split on spaces. A word coun
 `USCENSUSnamewordcounts.csv`: `word,given,family`, UTF-8 without a BOM, LF line endings, most popular first
 and then by word.
 
-`../Data/NCnamewordcounts.csv` was built this way, with no minimum, from
-`NCgivenFamily.csv` (8,946,803 North Carolina voters; 785,474 words, about 13 s):
+`../Data/NCnamewordcounts.csv` is based on the output of this command, with no minimum, for
+`NCgivenFamily.csv` (8,946,803 North Carolina voters, about 13 s):
 
 ```
 dotnet run --project WordCountsBuilder -c Release -- <path to>/NCgivenFamily.csv ../Data/NCnamewordcounts.csv
@@ -57,10 +57,10 @@ dotnet run --project WordCountsBuilder -c Release -- <path to>/NCgivenFamily.csv
 
 Both word counts files hold only totals for each separate word, not anyone's full name or record.
 
-- `NCnamewordcounts.csv`: the names in the North Carolina State Board of Elections'
+- `NCnamewordcounts.csv`: based on the names in the North Carolina State Board of Elections'
   [voter registration data](https://www.ncsbe.gov/results-data/voter-registration-data), which it
   makes publicly available.
-- `USCENSUSnamewordcounts.csv`: the US Census Bureau's
+- `USCENSUSnamewordcounts.csv`: based on the US Census Bureau's
   [first and last names from the 2020 Census](https://www.census.gov/topics/population/genealogy/data/2020_names.html).
   Note that the Census surname source strips spaces before publication, so this file retains
   source-joined surnames such as `delacruz` and `vandyke`.

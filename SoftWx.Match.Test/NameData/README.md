@@ -23,8 +23,8 @@ The input is a frozen sample of about 5,600 names, taken from a much larger name
 
 ## Sources
 
-- **Census frequencies and group shares:** the U.S. Census Bureau's 2020 frequently occurring first and last names. This is a U.S. government work in the public domain.
-- **Other names:** Wikidata given-name and family-name items, available under CC0.
+- **Census frequencies and group shares:** based on the U.S. Census Bureau's 2020 frequently occurring first and last names. This is a U.S. government work in the public domain.
+- **Other names:** based on Wikidata given-name and family-name items, available under CC0.
 
 ## Updating the expected results
 

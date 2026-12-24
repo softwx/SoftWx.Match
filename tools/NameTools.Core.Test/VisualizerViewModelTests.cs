@@ -48,7 +48,7 @@ namespace SoftWx.Match {
         public async Task TypingSearchesAndRanksTheMatches() {
             using var vm = await CreateAsync(" Michael ");
             Assert.AreEqual(StatusKind.Success, vm.StatusKind, vm.StatusText);
-            Assert.AreEqual($"Loaded 2 groupings and 195,209 words ({TestData.CensusPath}).", vm.StatusText);
+            Assert.AreEqual($"Loaded 2 groupings and 195,142 words ({TestData.CensusPath}).", vm.StatusText);
             Assert.AreEqual("michel", vm.InputHeader.Key);
             StringAssert.StartsWith(vm.InputCounts, "michael: ");
             Assert.AreEqual(VisualizerViewModel.DefaultMaxResults, vm.Results.Count);

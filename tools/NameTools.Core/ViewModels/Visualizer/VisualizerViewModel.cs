@@ -154,7 +154,7 @@ namespace SoftWx.Match {
         /// It stays while the typed word is unchanged, even if new adjustments drop the word from the list.</summary>
         public MatchDetailView? Detail { get => _detail; private set => SetProperty(ref _detail, value); }
 
-        /// <summary>A summary of the last search, such as <c>100 matches from 195,209 words in 45 ms</c>.</summary>
+        /// <summary>A summary of the last search, such as <c>100 matches from 195,142 words in 45 ms</c>.</summary>
         public string SearchInfo { get => _searchInfo; private set => SetProperty(ref _searchInfo, value); }
 
         /// <summary>The confidence penalty for each method, editable.</summary>

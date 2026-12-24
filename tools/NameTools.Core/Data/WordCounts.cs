@@ -34,10 +34,10 @@ namespace SoftWx.Match {
     /// <summary>Read-only word counts (a file such as <c>NCnamewordcounts.csv</c>), grouped into buckets by
     /// simplified key. Instances are immutable, so a new one can be loaded on a background thread.</summary>
     public sealed class WordCounts {
-        /// <summary>The file name of the default word counts, built from North Carolina voter names.</summary>
+        /// <summary>The file name of the default word counts, based on North Carolina voter names.</summary>
         public const string DefaultFileName = "NCnamewordcounts.csv";
 
-        /// <summary>The file name of the word counts built from US Census names, which also ship with the apps.</summary>
+        /// <summary>The file name of the word counts based on US Census names, which also ship with the apps.</summary>
         public const string CensusFileName = "USCENSUSnamewordcounts.csv";
 
         // Room for this many lines is set aside when loading, about the size of the smaller file that ships.
