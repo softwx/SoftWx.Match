@@ -508,7 +508,7 @@ dotnet publish examples/SearchVisualizer -p:PublishProfile=win-x64
   by `PersonBuilder` into `people.db`), and blocking/scoring batch queries live in static `.sql` scripts under
   `examples/PersonSearch/Sqlite/` (using SQLite's `json_each` + CTEs so there is no dynamic SQL string building and no
   `CREATE TEMP TABLE`).
-- **Stage 1 — Blocking modes:**
+- **Stage 1 — Blocking modes (`CandidateBlocker`, with a class for each mode in `Blocking/`):**
   - **Birthdate provided:** blocks by birthdate across exact + valid fuzzy variants (transposed day/month,
     non-zero-padded day digits, transposed year last-2 digits, and non-boundary-crossing day/month/year ±1).
     When a name is also entered, people born on a fuzzy variant date must share ≥ 1 name word with it via
@@ -525,7 +525,7 @@ dotnet publish examples/SearchVisualizer -p:PublishProfile=win-x64
     only low-weight words uses two of them as the slots, and a one-word search that hits `MaxNameCandidates` reruns
     with its heaviest low-weight word as a required second slot. Name-only blocking still misses some near spellings;
     see [Extending Name-Only Blocking](#extending-name-only-blocking).
-- **Stage 2 — Candidate scoring & ranking (`CandidateScorer`, `WordSimilarityScorer`):**
+- **Stage 2 — Candidate scoring & ranking (`CandidateScorer`, `NameScorer`, `WordPairing`, `WordSimilarityScorer`):**
   - Batch-fetches candidate words (`fetch_candidate_words.sql`, deduplicating decoded `NameWord` strings by `NameWordId`)
     and reviewed group links (`fetch_group_links.sql`) in zero-N+1 queries, then scores every word pair. `WordSimilarityScorer`
     handles exact matches and initials (first-letter match only) itself. For two full words it keeps the best result of a

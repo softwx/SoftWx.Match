@@ -121,7 +121,6 @@ namespace SoftWx.Match.PersonSearch {
     /// <summary>A stored word that matches one slot (substantive word) of a name-only search.</summary>
     /// <param name="NameWordId">The stored word.</param>
     /// <param name="SlotId">The slot it matches, counting from 0.</param>
-    /// <param name="Channels">The ways it matches.</param>
     /// <param name="Weight">How well it matches, used to rank people.</param>
     /// <param name="QueryNameType">The field of the search the slot's word is in.</param>
     /// <param name="IsRareSlot">Whether the slot's word is rare enough that matching it alone is enough.</param>
@@ -130,7 +129,6 @@ namespace SoftWx.Match.PersonSearch {
     public readonly record struct NameWordMatch(
         int NameWordId,
         int SlotId,
-        NameBlockingChannels Channels,
         double Weight,
         NameType QueryNameType,
         bool IsRareSlot,
@@ -161,7 +159,6 @@ namespace SoftWx.Match.PersonSearch {
     /// <param name="Birthdate">Their birthdate, or <see langword="null"/> if it isn't known.</param>
     /// <param name="Names">All their names, at least one, with the best match first.</param>
     /// <param name="MatchedSlots">How many slots the best name matches.</param>
-    /// <param name="Channels">The ways the best name matches.</param>
     /// <param name="UsedRareWord">Whether the best name qualified only because of a rare word.</param>
     /// <param name="Priority">The best name's priority.</param>
     public sealed record NameMatchPerson(
@@ -169,7 +166,6 @@ namespace SoftWx.Match.PersonSearch {
         DateOnly? Birthdate,
         List<CandidateName> Names,
         int MatchedSlots,
-        NameBlockingChannels Channels,
         bool UsedRareWord,
         double Priority);
 }

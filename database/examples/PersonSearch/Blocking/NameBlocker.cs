@@ -92,16 +92,15 @@ namespace SoftWx.Match.PersonSearch {
             var matchByKey = new Dictionary<(int NameWordId, int SlotId), NameWordMatch>();
             int filteredPhoneticCount = 0;
 
-            void OfferMatch(int nameWordId, int slotId, NameBlockingChannels channel, double weight, NameType queryNameType, bool isRareSlot, bool isFullFused = false) {
+            void OfferMatch(int nameWordId, int slotId, double weight, NameType queryNameType, bool isRareSlot, bool isFullFused = false) {
                 var key = (nameWordId, slotId);
                 if (!matchByKey.TryGetValue(key, out NameWordMatch existing)) {
-                    matchByKey[key] = new NameWordMatch(nameWordId, slotId, channel, weight, queryNameType, isRareSlot, isFullFused);
+                    matchByKey[key] = new NameWordMatch(nameWordId, slotId, weight, queryNameType, isRareSlot, isFullFused);
                     return;
                 }
                 matchByKey[key] = new NameWordMatch(
                     nameWordId,
                     slotId,
-                    existing.Channels | channel,
                     Math.Max(existing.Weight, weight),
                     existing.QueryNameType,
                     existing.IsRareSlot || isRareSlot,
@@ -138,17 +137,17 @@ namespace SoftWx.Match.PersonSearch {
                     && slotTotalFreq > 0
                     && slotTotalFreq <= parameters.RareWordMaxFrequency;
 
-                // Channel scores count only as much as the slot word's weight (1.0 for substantive words).
+                // A match's score counts only as much as the slot word's weight (1.0 for substantive words).
                 double tokWeight = tok.Weight;
                 if (exactRow != null) {
-                    OfferMatch(exactRow.Id, slotId, NameBlockingChannels.Exact, tokWeight, tok.NameType, isRareSlot);
+                    OfferMatch(exactRow.Id, slotId, tokWeight, tok.NameType, isRareSlot);
                 }
 
                 if (simpList != null) {
                     double simpScore = tokWeight * SearchParameters.ApplyPenalty(1.0, parameters.SimplifiedNamePenalty + parameters.ShortKeyPenalty(tok.Simplified.Length));
                     foreach (NameWordRow row in simpList) {
                         if (exactRow != null && row.Id == exactRow.Id) continue;
-                        OfferMatch(row.Id, slotId, NameBlockingChannels.Simplified, simpScore, tok.NameType, isRareSlot);
+                        OfferMatch(row.Id, slotId, simpScore, tok.NameType, isRareSlot);
                     }
                 }
 
@@ -158,7 +157,7 @@ namespace SoftWx.Match.PersonSearch {
                         double grpScore = tokWeight * SearchParameters.ApplyPenalty(
                             groupSim,
                             parameters.NameGroupPenalty + qShortPen + parameters.ShortKeyPenalty(row.Simplified.Length));
-                        OfferMatch(row.Id, slotId, NameBlockingChannels.Group, grpScore, tok.NameType, isRareSlot);
+                        OfferMatch(row.Id, slotId, grpScore, tok.NameType, isRareSlot);
                     }
                 }
 
@@ -174,7 +173,7 @@ namespace SoftWx.Match.PersonSearch {
                             continue;
                         }
                         double phoneScore = SearchParameters.ApplyPenalty(damSim, parameters.AmphonePenalty);
-                        OfferMatch(row.Id, slotId, NameBlockingChannels.Phonetic, tokWeight * Math.Max(MinPhoneticScore, phoneScore), tok.NameType, isRareSlot: false);
+                        OfferMatch(row.Id, slotId, tokWeight * Math.Max(MinPhoneticScore, phoneScore), tok.NameType, isRareSlot: false);
                     }
                 }
             }
@@ -198,9 +197,8 @@ namespace SoftWx.Match.PersonSearch {
                 double simpScore = SearchParameters.ApplyPenalty(1.0, parameters.SimplifiedNamePenalty + parameters.ShortKeyPenalty(ft.Simplified.Length));
 
                 foreach ((NameWordRow row, bool isExact) in fusedRows.Values) {
-                    NameBlockingChannels ch = (isExact ? NameBlockingChannels.Exact : NameBlockingChannels.Simplified) | NameBlockingChannels.SpacedFused;
                     double score = isExact ? 1.0 : simpScore;
-                    OfferMatch(row.Id, ft.PrimarySlot, ch, score, ft.NameType, isRareFused, ft.IsFullFused);
+                    OfferMatch(row.Id, ft.PrimarySlot, score, ft.NameType, isRareFused, ft.IsFullFused);
                 }
             }
 
@@ -293,7 +291,6 @@ namespace SoftWx.Match.PersonSearch {
                     BlockingSources.Name,
                     BirthdateMatch: null,
                     person.MatchedSlots,
-                    person.Channels,
                     person.UsedRareWord,
                     person.Priority));
             }

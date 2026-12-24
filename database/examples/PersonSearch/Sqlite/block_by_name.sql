@@ -1,15 +1,14 @@
 -- Copyright © 2026 Steve Hatchett
 -- SPDX-License-Identifier: MIT
 --
--- Pass-2 pure-SQL name blocking with zero temp tables (uses json_each + CTEs).
--- Uses a narrow QualifyingNames pre-filter (single GROUP BY PersonNameId) to discard ~98% of
--- single-slot hits before running PerSlot / DistinctPos / PerName, then re-joins only qualifying
--- PersonNameIds via pnnw's PRIMARY KEY (PersonNameId=?) with unary + on NameWordId so SQLite
--- probes the small MatchWord / SplitPair tables via automatic covering indexes.
--- Tracks each hit's candidate word position (NameType * 256 + Position) so a single stored word
--- can never satisfy two query slots (e.g., "John | John" or "Bill | William" against "John Miller").
+-- Finds the people whose names match at least @MinSlots of the search's words, or one rare word, best first.
+-- QualifyingNames comes first because most names match only one word, and dropping those early keeps the rest
+-- fast. The names left are joined again through the primary key of PersonNameToNameWord. The unary + on
+-- NameWordId keeps SQLite from starting with its index on that column instead.
+-- CandidatePos is a stored word's place in the name, one number for both fields (Position is at most 255). It
+-- keeps one stored word from matching two slots, such as "John | John" or "Bill | William" against "John Miller".
 -- Parameters:
---   @MatchWordsJson : JSON array of {id, slot, mask, weight, type, rare, fullFused}
+--   @MatchWordsJson : JSON array of {id, slot, weight, type, rare, fullFused}
 --   @SplitPairsJson : JSON array of {left, right, slot, weight, type} (may be '[]')
 --   @Tie            : same-NameType priority tiebreaker (e.g. 1e-6)
 --   @MinSlots       : minimum distinct substantive slots & candidate positions required (2 for multi-word; single-slot queries use block_by_name_single.sql, though @MinSlots = 1 remains supported)
@@ -17,7 +16,6 @@
 WITH MatchWord AS MATERIALIZED (
     SELECT CAST(json_extract(value, '$.id') AS INTEGER) AS NameWordId,
            CAST(json_extract(value, '$.slot') AS INTEGER) AS SlotId,
-           CAST(json_extract(value, '$.mask') AS INTEGER) AS ChannelMask,
            CAST(json_extract(value, '$.weight') AS REAL) AS ChannelWeight,
            CAST(json_extract(value, '$.type') AS INTEGER) AS QueryNameType,
            CAST(json_extract(value, '$.rare') AS INTEGER) AS IsRareSlot,
@@ -68,7 +66,6 @@ RawHits AS MATERIALIZED (
     SELECT pnnw.PersonNameId,
            mw.SlotId,
            (pnnw.NameType * 256) + pnnw.Position AS CandidatePos,
-           mw.ChannelMask,
            mw.ChannelWeight + CASE WHEN pnnw.NameType = mw.QueryNameType THEN @Tie ELSE 0.0 END AS SlotScore,
            mw.IsRareSlot,
            mw.IsFullFused
@@ -79,7 +76,6 @@ RawHits AS MATERIALIZED (
     SELECT p1.PersonNameId,
            sp.SlotId,
            (p1.NameType * 256) + p1.Position AS CandidatePos,
-           17 AS ChannelMask, -- Exact (1) | SpacedFused (16)
            sp.ChannelWeight + CASE WHEN p1.NameType = sp.QueryNameType THEN @Tie ELSE 0.0 END AS SlotScore,
            0 AS IsRareSlot,
            0 AS IsFullFused
@@ -92,18 +88,13 @@ RawHits AS MATERIALIZED (
      AND p2.Position = p1.Position + 1
      AND p2.NameWordId = sp.RightWordId
 ),
--- Aggregate the best score and channels per (PersonNameId, SlotId) directly without a window sort.
+-- The best score for each slot of each name.
 PerSlot AS (
     SELECT PersonNameId,
            SlotId,
            MAX(SlotScore) AS BestSlotScore,
            MAX(IsRareSlot) AS IsRareSlot,
-           MAX(IsFullFused) AS IsFullFused,
-           MAX(CASE WHEN (ChannelMask & 1) <> 0 THEN 1 ELSE 0 END)
-         + MAX(CASE WHEN (ChannelMask & 2) <> 0 THEN 2 ELSE 0 END)
-         + MAX(CASE WHEN (ChannelMask & 4) <> 0 THEN 4 ELSE 0 END)
-         + MAX(CASE WHEN (ChannelMask & 8) <> 0 THEN 8 ELSE 0 END)
-         + MAX(CASE WHEN (ChannelMask & 16) <> 0 THEN 16 ELSE 0 END) AS SlotMask
+           MAX(IsFullFused) AS IsFullFused
     FROM RawHits
     GROUP BY PersonNameId, SlotId
 ),
@@ -127,12 +118,7 @@ PerName AS (
            CASE
                WHEN MIN(COUNT(*), dp.PosCount) < @MinSlots AND MAX(ps.IsFullFused) = 0 AND MAX(ps.IsRareSlot) = 1 THEN 1
                ELSE 0
-           END AS UsedRare,
-           MAX(CASE WHEN (ps.SlotMask & 1) <> 0 THEN 1 ELSE 0 END)
-         + MAX(CASE WHEN (ps.SlotMask & 2) <> 0 THEN 2 ELSE 0 END)
-         + MAX(CASE WHEN (ps.SlotMask & 4) <> 0 THEN 4 ELSE 0 END)
-         + MAX(CASE WHEN (ps.SlotMask & 8) <> 0 THEN 8 ELSE 0 END)
-         + MAX(CASE WHEN (ps.SlotMask & 16) <> 0 THEN 16 ELSE 0 END) AS ChannelMask
+           END AS UsedRare
     FROM PerSlot ps
     JOIN DistinctPos dp ON dp.PersonNameId = ps.PersonNameId
     GROUP BY ps.PersonNameId, dp.PosCount
@@ -142,7 +128,6 @@ RankedPeople AS (
     SELECT pn.PersonId,
            pn.PersonNameId AS BestPersonNameId,
            agg.MatchedSlots,
-           agg.ChannelMask,
            agg.UsedRare,
            agg.PriorityScore,
            ROW_NUMBER() OVER (
@@ -153,7 +138,7 @@ RankedPeople AS (
     JOIN PersonName pn ON pn.PersonNameId = agg.PersonNameId
 ),
 Winners AS MATERIALIZED (
-    SELECT PersonId, BestPersonNameId, MatchedSlots, ChannelMask, UsedRare, PriorityScore
+    SELECT PersonId, BestPersonNameId, MatchedSlots, UsedRare, PriorityScore
     FROM RankedPeople
     WHERE rn = 1
     ORDER BY PriorityScore DESC, PersonId ASC
@@ -163,7 +148,6 @@ SELECT w.PersonId,
        p.Birthdate,
        w.BestPersonNameId,
        w.MatchedSlots,
-       w.ChannelMask,
        w.UsedRare,
        w.PriorityScore,
        pn.PersonNameId,

@@ -34,22 +34,6 @@ namespace SoftWx.Match.PersonSearch {
         Both = Birthdate | Name
     }
 
-    /// <summary>Bitflags of name-blocking channels that matched a candidate.</summary>
-    [Flags]
-    public enum NameBlockingChannels {
-        None = 0,
-        /// <summary>Matched via exact <c>NameWord.Word</c>.</summary>
-        Exact = 1,
-        /// <summary>Matched via <c>NameWord.Simplified</c>.</summary>
-        Simplified = 2,
-        /// <summary>Matched via reviewed <c>SimplifiedNameGroup</c>.</summary>
-        Group = 4,
-        /// <summary>Matched via <c>NameWord.PhoneticCode</c> passing the Damerau filter.</summary>
-        Phonetic = 8,
-        /// <summary>Matched via a split-word adjacent pair or fused adjacent pair.</summary>
-        SpacedFused = 16
-    }
-
     /// <summary>Specifies what a search returns beyond its Solid and Possible candidates and their scores.</summary>
     [Flags]
     public enum SearchOutput {
@@ -80,7 +64,6 @@ namespace SoftWx.Match.PersonSearch {
     /// <summary>One candidate <c>Person</c> returned by Stage-1 blocking, carrying its best/primary name and any alternate names.</summary>
     /// <param name="PrimaryName">Highest-priority (or first) name row for display.</param>
     /// <param name="MatchedNameSlots">Number of distinct substantive query slots matched in Pass 2.</param>
-    /// <param name="MatchedChannels">Bitmask of name-blocking channels that hit this candidate.</param>
     /// <param name="UsedRareWordRescue">True when a multi-word query surfaced this candidate via rare-word rescue.</param>
     /// <param name="BlockingPriority">Stage-1 ranking priority used when capping candidates.</param>
     public sealed record CandidatePerson(
@@ -91,7 +74,6 @@ namespace SoftWx.Match.PersonSearch {
         BlockingSources Sources,
         BirthdateVariant? BirthdateMatch,
         int MatchedNameSlots,
-        NameBlockingChannels MatchedChannels,
         bool UsedRareWordRescue,
         double BlockingPriority);
 

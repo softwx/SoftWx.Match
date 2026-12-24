@@ -112,7 +112,6 @@ namespace SoftWx.Match.PersonSearch {
                     sources,
                     variant,
                     MatchedNameSlots: 0,
-                    NameBlockingChannels.None,
                     UsedRareWordRescue: false,
                     BlockingPriority: variant.Score));
             }

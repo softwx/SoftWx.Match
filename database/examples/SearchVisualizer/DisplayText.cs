@@ -31,21 +31,18 @@ namespace SoftWx.Match.SearchVisualizer {
             _ => variant.Kind.ToString()
         };
 
-        // How Stage 1 found the candidate, such as "Exact DOB + Name (2w: Exact, Group)".
+        // How Stage 1 found the candidate, such as "DOB Day ±1 + Name overlap" or "Name (2 words)".
         public static string BlockedBy(CandidatePerson person) {
             string? dobPart = person.BirthdateMatch is { } variant ? BirthdateMatch(variant) : null;
             string? namePart = null;
             if ((person.Sources & BlockingSources.Name) != 0) {
-                var channels = new List<string>(5);
-                if ((person.MatchedChannels & NameBlockingChannels.Exact) != 0) channels.Add("Exact");
-                if ((person.MatchedChannels & NameBlockingChannels.Simplified) != 0) channels.Add("Simplified");
-                if ((person.MatchedChannels & NameBlockingChannels.Group) != 0) channels.Add("Group");
-                if ((person.MatchedChannels & NameBlockingChannels.Phonetic) != 0) channels.Add("Phonetic");
-                if ((person.MatchedChannels & NameBlockingChannels.SpacedFused) != 0) channels.Add("Spaced/Fused");
-                string detail = channels.Count > 0 ? string.Join(", ", channels) : "Word";
                 namePart = person.UsedRareWordRescue
-                    ? $"Name (rare: {detail})"
-                    : person.MatchedNameSlots > 0 ? $"Name ({person.MatchedNameSlots}w: {detail})" : "Name overlap";
+                    ? "Name (rare word)"
+                    : person.MatchedNameSlots switch {
+                        0 => "Name overlap",
+                        1 => "Name (1 word)",
+                        int count => $"Name ({count} words)"
+                    };
             }
             return (dobPart, namePart) switch {
                 (not null, not null) => $"{dobPart} + {namePart}",

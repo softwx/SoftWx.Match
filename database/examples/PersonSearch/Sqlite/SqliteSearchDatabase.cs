@@ -177,11 +177,10 @@ namespace SoftWx.Match.PersonSearch.Sqlite {
                         reader.IsDBNull(1) ? null : ParseDate(reader.GetString(1)),
                         new List<CandidateName>(2),
                         reader.GetInt32(3),
-                        (NameBlockingChannels)reader.GetInt32(4),
-                        reader.GetInt32(5) != 0,
-                        reader.GetDouble(6)));
+                        reader.GetInt32(4) != 0,
+                        reader.GetDouble(5)));
                 }
-                people[^1].Names.Add(ReadName(reader, 7));
+                people[^1].Names.Add(ReadName(reader, 6));
             }
             return people;
         }
@@ -280,7 +279,6 @@ namespace SoftWx.Match.PersonSearch.Sqlite {
             writer.WriteStartObject();
             writer.WriteNumber("id", match.NameWordId);
             writer.WriteNumber("slot", match.SlotId);
-            writer.WriteNumber("mask", (int)match.Channels);
             writer.WriteNumber("weight", match.Weight);
             writer.WriteNumber("type", (int)match.QueryNameType);
             writer.WriteNumber("rare", match.IsRareSlot ? 1 : 0);
