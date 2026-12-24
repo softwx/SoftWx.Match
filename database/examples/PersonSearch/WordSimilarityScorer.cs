@@ -1,6 +1,6 @@
 // Copyright © 2026 Steve Hatchett
 // SPDX-License-Identifier: MIT
-// Released under the MIT License the text of which appears at the end of this file.
+// Released under the MIT License. See the LICENSE file in the repository root.
 // <authors> Steve Hatchett
 
 using System;
@@ -43,34 +43,34 @@ namespace SoftWx.Match.PersonSearch {
     }
 
     /// <summary>Computes how similar two standardized name words are. It handles exact matches and initials itself, and
-    /// for two full words keeps the best result of its <see cref="IWordComparison"/> list.</summary>
+    /// for two full words keeps the best result of its <see cref="IWordComparer"/> list.</summary>
     /// <remarks>
     /// <para>Results below <see cref="SearchParameters.MinWordMatchSimilarity"/> count as no match.</para>
     /// <para>An instance remembers the pairs it has scored, so use one per search (or per batch of comparisons with
     /// the same settings). It is not thread-safe.</para>
     /// </remarks>
     public sealed class WordSimilarityScorer {
-        private readonly IReadOnlyList<IWordComparison> comparisons;
+        private readonly IReadOnlyList<IWordComparer> comparers;
         private readonly double initialSimilarity;
         private readonly double minSimilarity;
         private readonly Dictionary<(string QueryWord, string CandidateWord), WordPairScore> pairCache = new();
 
-        /// <summary>Initializes a scorer that uses the given comparisons.</summary>
+        /// <summary>Initializes a scorer that uses the given comparers.</summary>
         /// <param name="parameters">The settings that give the similarity of an initial and the minimum similarity.</param>
-        /// <param name="comparisons">The ways to compare two full words. The best result wins, and the earlier comparison
+        /// <param name="comparers">The ways to compare two full words. The best result wins, and the earlier comparer
         /// wins a tie. Put the fastest first, so that slower ones can stop early.</param>
         /// <exception cref="ArgumentNullException">Any argument is <see langword="null"/>.</exception>
-        public WordSimilarityScorer(SearchParameters parameters, IReadOnlyList<IWordComparison> comparisons) {
+        public WordSimilarityScorer(SearchParameters parameters, IReadOnlyList<IWordComparer> comparers) {
             ArgumentNullException.ThrowIfNull(parameters);
-            ArgumentNullException.ThrowIfNull(comparisons);
-            this.comparisons = comparisons;
+            ArgumentNullException.ThrowIfNull(comparers);
+            this.comparers = comparers;
             initialSimilarity = SearchParameters.ApplyPenalty(1.0, parameters.ShortKey1Penalty);
             minSimilarity = parameters.MinWordMatchSimilarity;
         }
 
-        /// <summary>Creates a scorer with the comparisons this example uses. To add, replace, or drop one, change the list
+        /// <summary>Creates a scorer with the comparers this example uses. To add, replace, or drop one, change the list
         /// here.</summary>
-        /// <param name="parameters">The settings that give each comparison's penalty.</param>
+        /// <param name="parameters">The settings that give each comparer's penalty.</param>
         /// <param name="groupLinks">Reviewed name-group links keyed by the query word's and candidate word's simplified
         /// keys (see <see cref="ISearchDatabase.GetGroupLinks"/>), or <see langword="null"/> to skip name groups.</param>
         /// <returns>The scorer.</returns>
@@ -80,10 +80,10 @@ namespace SoftWx.Match.PersonSearch {
             IReadOnlyDictionary<(string QuerySimplified, string CandidateSimplified), GroupLink>? groupLinks) {
             ArgumentNullException.ThrowIfNull(parameters);
             return new WordSimilarityScorer(parameters, [
-                new SimplifiedNameComparison(parameters.SimplifiedNamePenalty, parameters.ShortKeyPenalty),
-                new NameGroupComparison(groupLinks, parameters.NameGroupPenalty, parameters.ShortKeyPenalty),
-                new AmphoneComparison(parameters.AmphonePenalty),
-                new SpellingComparison(WordMatchMethod.Damerau, Similarity.DamerauOSA, parameters.DamerauPenalty)
+                new SimplifiedNameComparer(parameters.SimplifiedNamePenalty, parameters.ShortKeyPenalty),
+                new NameGroupComparer(groupLinks, parameters.NameGroupPenalty, parameters.ShortKeyPenalty),
+                new AmphoneComparer(parameters.AmphonePenalty),
+                new SimilarityComparer(WordMatchMethod.Damerau, Similarity.DamerauOSA, parameters.DamerauPenalty)
             ]);
         }
 
@@ -115,31 +115,11 @@ namespace SoftWx.Match.PersonSearch {
 
         private WordPairScore CompareFullWords(NameWord query, NameWord candidate) {
             WordPairScore best = WordPairScore.None;
-            foreach (IWordComparison comparison in comparisons) {
-                WordPairScore score = comparison.Compare(query, candidate, best.Similarity);
+            foreach (IWordComparer comparer in comparers) {
+                WordPairScore score = comparer.Compare(query, candidate, best.Similarity);
                 if (score.Similarity > best.Similarity) best = score;
             }
             return best;
         }
     }
 }
-/*
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-*/
-

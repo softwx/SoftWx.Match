@@ -531,9 +531,9 @@ dotnet publish examples/SearchVisualizer -p:PublishProfile=win-x64
     handles exact matches and initials (first-letter match only) itself. For two full words it keeps the best result of a
     short list of comparisons, after each one's penalty: simplified names, reviewed name groups, `Amphone`, and
     `DamerauOSA` for typos. Results below `MinWordMatchSimilarity` count as no match.
-  - Each comparison is a class in `WordComparisons/` that implements `IWordComparison` and is given only its own settings.
+  - Each comparison is a comparer class in `WordComparers/` that implements `IWordComparer` and is given only its own settings.
     The list is in `WordSimilarityScorer.CreateDefault`, so trying another one means adding a line there, such as a
-    `SpellingComparison` that calls `JaroWinkler`, `Editex`, or `BigramDice`, plus a `WordMatchMethod` value to report it.
+    `SimilarityComparer` that calls `JaroWinkler`, `Editex`, or `BigramDice`, plus a `WordMatchMethod` value to report it.
     `DoubleMetaphone` isn't used because it matches too many unrelated names, such as Ann and John.
   - Performs optimal 1-to-1 word alignment across each candidate's `PersonName` rows using reusable per-search scratch
     buffers and a 1-row fast path (with optional spaced/fused collapsing penalized by `SpacedFusedPenalty`,
