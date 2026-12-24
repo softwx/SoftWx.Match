@@ -1,0 +1,121 @@
+// Copyright © 2026 Steve Hatchett
+// SPDX-License-Identifier: MIT
+// Released under the MIT License. See the LICENSE file in the repository root.
+// <authors> Steve Hatchett
+
+using System;
+using System.Collections.Generic;
+using SoftWx.Match.NameDatabase;
+
+namespace SoftWx.Match.PersonSearch {
+    // Turns the words of a search into the forms that BirthdateBlocker and NameBlocker look up: the words themselves,
+    // neighboring words joined ("mary ann" as "maryann"), and long words split in two ("maryann" as "mary" and "ann").
+    internal static class SearchWords {
+        // Shorter words get no phonetic lookup, because their codes match too many other words.
+        private const int MinAmphoneWordLength = 3;
+
+        // Only words at least this long are split, into parts at least this long.
+        public const int MinSplitWordLength = 6;
+        private const int MinLeftPartLength = 2;
+        private const int MinRightPartLength = 3;
+
+        // Collects raw query words, within-field adjacent fused pairs, and candidate split halves for a single exact lookup.
+        public static HashSet<string> CollectExactProbeWords(string[] rawGiven, string[] rawFamily, bool includeSpacedFused) {
+            var probe = new HashSet<string>(StringComparer.Ordinal);
+            void CollectField(string[] field) {
+                for (int i = 0; i < field.Length; i++) {
+                    string w = field[i];
+                    probe.Add(w);
+                    if (!includeSpacedFused) continue;
+                    if (i + 1 < field.Length && w.Length > 1 && field[i + 1].Length > 1) {
+                        string fused = w + field[i + 1];
+                        if (fused.Length <= PersonNameDatabase.MaxWordLength) probe.Add(fused);
+                    }
+                    if (w.Length >= MinSplitWordLength) {
+                        foreach ((string left, string right) in EnumerateCandidateSplits(w)) {
+                            probe.Add(left);
+                            probe.Add(right);
+                        }
+                    }
+                }
+            }
+            CollectField(rawGiven);
+            CollectField(rawFamily);
+            return probe;
+        }
+
+        // Generates every way to split a word in two.
+        public static IEnumerable<(string Left, string Right)> EnumerateCandidateSplits(string word) {
+            for (int splitAt = MinLeftPartLength; splitAt <= word.Length - MinRightPartLength; splitAt++) {
+                yield return (word[..splitAt], word[splitAt..]);
+            }
+        }
+
+        // Removes duplicate tokens within a single name field while keeping first-occurrence order.
+        public static string[] DeduplicateFieldWords(string[] words) {
+            if (words.Length <= 1) return words;
+            var seen = new HashSet<string>(words.Length, StringComparer.Ordinal);
+            var unique = new List<string>(words.Length);
+            foreach (string w in words) {
+                if (seen.Add(w)) unique.Add(w);
+            }
+            return unique.ToArray();
+        }
+
+        public static List<QueryToken> BuildTokens(string[] rawGiven, string[] rawFamily, Dictionary<string, NameWordRow> exactRows) {
+            var tokens = new List<QueryToken>(rawGiven.Length + rawFamily.Length);
+            AddFieldTokens(rawGiven, NameType.Given, exactRows, tokens);
+            AddFieldTokens(rawFamily, NameType.Family, exactRows, tokens);
+            return tokens;
+        }
+
+        // Appends classified tokens for one name field (unseen words default to substantive Weight = 1.0). PhoneticCode is
+        // null for words too short to look up by sound.
+        private static void AddFieldTokens(string[] fieldWords, NameType nameType, Dictionary<string, NameWordRow> exactRows, List<QueryToken> target) {
+            for (int i = 0; i < fieldWords.Length; i++) {
+                string word = fieldWords[i];
+                double weight = exactRows.TryGetValue(word, out NameWordRow? row) ? row.Weight : 1.0;
+                bool isSubstantive = word.Length > 1 && weight >= 1.0;
+                string simplified = PersonNameDatabase.SimplifiedKey(word);
+                string? phonetic = word.Length >= MinAmphoneWordLength ? PersonNameDatabase.PhoneticCode(word) : null;
+                target.Add(new QueryToken(target.Count, word, simplified, phonetic, nameType, i + 1, weight, isSubstantive));
+            }
+        }
+
+        // Generates adjacent 2-word fused tokens strictly within one NameType (never crossing Given/Family), where at least
+        // one of the two words is an anchor (a substantive word, or a word filling a slot).
+        public static List<FusedQueryToken> CollectAdjacentFusedTokens(List<QueryToken> allTokens, Func<QueryToken, bool> isAnchor) {
+            var result = new List<FusedQueryToken>();
+            for (int i = 0; i < allTokens.Count - 1; i++) {
+                QueryToken left = allTokens[i];
+                QueryToken right = allTokens[i + 1];
+                if (left.NameType != right.NameType) continue;
+                if (left.Word.Length == 1 || right.Word.Length == 1) continue;
+                if (!isAnchor(left) && !isAnchor(right)) continue;
+                string fused = left.Word + right.Word;
+                if (fused.Length > PersonNameDatabase.MaxWordLength) continue;
+                result.Add(new FusedQueryToken(fused, PersonNameDatabase.SimplifiedKey(fused), left.NameType, left.TokenIndex, right.TokenIndex));
+            }
+            return result;
+        }
+    }
+
+    // One word of the search. IsSubstantive is false for initials and low-weight words such as "de".
+    internal sealed record QueryToken(
+        int TokenIndex,
+        string Word,
+        string Simplified,
+        string? PhoneticCode,
+        NameType NameType,
+        int Position,
+        double Weight,
+        bool IsSubstantive);
+
+    // Two neighboring words of the search joined into one.
+    internal sealed record FusedQueryToken(
+        string Word,
+        string Simplified,
+        NameType NameType,
+        int LeftTokenIndex,
+        int RightTokenIndex);
+}
