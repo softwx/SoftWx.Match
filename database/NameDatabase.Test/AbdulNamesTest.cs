@@ -82,6 +82,8 @@ namespace SoftWx.Match.NameDatabase.Test {
         [DataRow("Abdulmichael", "Smith", false)]
         [DataRow("Abdul-Michael", "Smith", false)]
         [DataRow("Abdel", "Smith", false)]
+        [DataRow("Michael", "Abd Rabbo", true)]
+        [DataRow("Michael", "Abd Johnson", false)]
         public void AbdulIsOnlyAloneAsAPlainGivenName(string given, string family, bool expected) {
             Assert.AreEqual(expected, AbdulNames.IsAcceptable(given, family));
         }

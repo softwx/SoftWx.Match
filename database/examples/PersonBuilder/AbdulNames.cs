@@ -17,6 +17,7 @@ namespace SoftWx.Match.PersonBuilder {
 
         private const string AloneName = "Abdul";
         private const string AbdulPrefix = AloneWord + " ";
+        private const string RootWithoutArticle = "rabbo"; // "Abd Rabbo", servant of his Lord
 
         /// <summary>The names of God that complete an "abdul" name, each with its common spellings.</summary>
         internal static readonly string[][] TheophoricRoots = [
@@ -113,7 +114,9 @@ namespace SoftWx.Match.PersonBuilder {
 
         private static bool HasAbdulAlone(string[] words) {
             for (int i = 0; i < words.Length; i++) {
-                if (words[i] == AloneWord && (i + 1 == words.Length || !IsTheophoricRoot(words[i + 1]))) return true;
+                string next = i + 1 < words.Length ? words[i + 1] : "";
+                if (words[i] == AloneWord && !IsTheophoricRoot(next)) return true;
+                if (words[i] == "abd" && next != RootWithoutArticle) return true;
             }
             return false;
         }
