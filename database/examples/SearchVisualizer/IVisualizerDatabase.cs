@@ -22,7 +22,7 @@ namespace SoftWx.Match.SearchVisualizer {
         List<string> GetSpellingVariants(string simplified, string word, int limit);
 
         // Gets the most common words linked to the given simplified key by a reviewed name group with one of the given
-        // reasons, other than the word itself.
+        // reasons, other than the word itself. Each word is listed once, with the reason of its best link (see GetGroupLinks).
         List<(string Word, string Reason)> GetGroupVariants(
             string simplified, string word, IReadOnlyCollection<string> groupReasons, int limit);
     }

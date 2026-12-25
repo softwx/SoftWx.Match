@@ -5,7 +5,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Data.Sqlite;
+using SoftWx.Match.PersonSearch;
 using SoftWx.Match.PersonSearch.Sqlite;
 
 namespace SoftWx.Match.SearchVisualizer.Sqlite {
@@ -85,24 +87,23 @@ namespace SoftWx.Match.SearchVisualizer.Sqlite {
         public List<(string Word, string Reason)> GetGroupVariants(
             string simplified, string word, IReadOnlyCollection<string> groupReasons, int limit) {
             var hits = new List<(string Word, string Reason)>();
+            Dictionary<(string QuerySimplified, string CandidateSimplified), GroupLink> links = GetGroupLinks([simplified], groupReasons);
+            if (links.Count == 0) return hits;
+
             using SqliteCommand cmd = CreateCommand("""
-                SELECT DISTINCT nw.Word, l.Reason1
-                FROM ReviewedSimplifiedNameGroupLink l
-                JOIN NameWord nw ON nw.Simplified = l.TargetSimplified
-                WHERE l.QuerySimplified = @Simp
-                  AND l.Reason1 IN (SELECT value FROM json_each(@ReasonsJson))
-                  AND (l.Reason2 IS NULL OR l.Reason2 IN (SELECT value FROM json_each(@ReasonsJson)))
-                  AND nw.Word <> @Std
-                  AND LENGTH(nw.Word) >= 2
-                ORDER BY nw.Frequency DESC, nw.NameWordId ASC
+                SELECT Word, Simplified
+                FROM NameWord
+                WHERE Simplified IN (SELECT value FROM json_each(@LinkedJson))
+                  AND Word <> @Std
+                  AND LENGTH(Word) >= 2
+                ORDER BY Frequency DESC, NameWordId ASC
                 LIMIT @Limit
                 """,
-                ("@Simp", simplified),
+                ("@LinkedJson", ToJson(links.Keys.Select(link => link.CandidateSimplified))),
                 ("@Std", word),
-                ("@ReasonsJson", ToJson(groupReasons)),
                 ("@Limit", limit));
             using SqliteDataReader r = cmd.ExecuteReader();
-            while (r.Read()) hits.Add((r.GetString(0), r.GetString(1)));
+            while (r.Read()) hits.Add((r.GetString(0), links[(simplified, r.GetString(1))].Reason));
             return hits;
         }
     }

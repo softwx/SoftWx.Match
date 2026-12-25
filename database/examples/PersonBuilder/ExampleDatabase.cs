@@ -150,7 +150,7 @@ namespace SoftWx.Match.PersonBuilder {
                     throw new InvalidDataException($"Line {lineNumber} in '{csvPath}' has {fields.Count} columns; expected {ExpectedNameGroupsHeader.Length}.");
                 }
                 if (!double.TryParse(fields[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double similarity)
-                    || similarity <= 0.0 || similarity > 1.0) {
+                    || !(similarity is > 0.0 and <= 1.0)) { // written this way to reject NaN too
                     throw new InvalidDataException($"Line {lineNumber} in '{csvPath}' has invalid similarity '{fields[2]}' (expected 0 < similarity <= 1).");
                 }
                 string reason = fields[3];

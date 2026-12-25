@@ -360,15 +360,20 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
-        public void MalformedNameGroupsCsvPreservesExistingDatabase() {
+        [DataRow("notanumber")]
+        [DataRow("NaN")]
+        [DataRow("0")]
+        [DataRow("1.01")]
+        public void MalformedNameGroupsCsvPreservesExistingDatabase(string similarity) {
             string dbPath = Path.Combine(Path.GetTempPath(), $"SoftWxPreserveDb{Guid.NewGuid():N}.db");
             string badCsv = Path.Combine(Path.GetTempPath(), $"SoftWxBadGroups{Guid.NewGuid():N}.csv");
             try {
                 File.WriteAllText(dbPath, "original-db-sentinel");
-                File.WriteAllText(badCsv, "main,simplified,similarity,reason,main_example,example,note,reviewed\nfoo,bar,notanumber,Spelling,,,,\n");
+                File.WriteAllText(badCsv, $"main,simplified,similarity,reason,main_example,example,note,reviewed\nfoo,bar,{similarity},Spelling,,,,\n");
 
-                Assert.ThrowsException<InvalidDataException>(() =>
+                InvalidDataException error = Assert.ThrowsException<InvalidDataException>(() =>
                     ExampleDatabase.CreateFreshDatabase(dbPath, badCsv, force: true));
+                StringAssert.Contains(error.Message, $"Line 2 in '{badCsv}' has invalid similarity '{similarity}'");
                 Assert.IsTrue(File.Exists(dbPath), "Existing database file must not be deleted when CSV validation fails.");
                 Assert.AreEqual("original-db-sentinel", File.ReadAllText(dbPath));
             } finally {
