@@ -24,9 +24,6 @@ namespace SoftWx.Match.PersonSearch {
         // The least a sound-alike word can count when ranking people, however high the Amphone penalty is set.
         private const double MinPhoneticScore = 0.05;
 
-        // The first part of a split word must be at least this long, unless it is a low-weight word such as "de".
-        private const int MinOrdinaryLeftPartLength = 3;
-
         // Name-only blocking: Query 1 here, then BlockBySlots for the slot words.
         public static NameBlockOutput FindPeople(ISearchDatabase database, string stdGiven, string stdFamily, SearchParameters parameters) {
             string[] rawGiven = SearchWords.DeduplicateFieldWords(PersonNameDatabase.SplitWords(stdGiven));
@@ -284,14 +281,10 @@ namespace SoftWx.Match.PersonSearch {
             var pairs = new List<SplitWordMatch>();
             var dedupe = new HashSet<(int LeftId, int RightId, int SlotId)>();
             foreach (QueryToken tok in slotTokens) {
-                if (tok.Word.Length < SearchWords.MinSplitWordLength) continue;
                 int slotId = slotByTokenIndex[tok.TokenIndex];
-                foreach ((string left, string right) in SearchWords.EnumerateCandidateSplits(tok.Word)) {
-                    if (!exactRows.TryGetValue(left, out NameWordRow? leftRow)) continue;
-                    if (!exactRows.TryGetValue(right, out NameWordRow? rightRow)) continue;
-                    if (left.Length < MinOrdinaryLeftPartLength && leftRow.Weight >= SearchConstants.FullWordWeight) continue;
-                    if (dedupe.Add((leftRow.Id, rightRow.Id, slotId))) {
-                        pairs.Add(new SplitWordMatch(leftRow.Id, rightRow.Id, slotId, SplitWordScore * tok.Weight, tok.NameType));
+                foreach ((NameWordRow left, NameWordRow right) in SearchWords.FindStoredSplits(tok.Word, exactRows)) {
+                    if (dedupe.Add((left.Id, right.Id, slotId))) {
+                        pairs.Add(new SplitWordMatch(left.Id, right.Id, slotId, SplitWordScore * tok.Weight, tok.NameType));
                     }
                 }
             }

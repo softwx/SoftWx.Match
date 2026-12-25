@@ -515,7 +515,8 @@ dotnet publish examples/SearchVisualizer -p:PublishProfile=win-x64
     non-zero-padded day digits, transposed year last-2 digits, and non-boundary-crossing day/month/year ±1).
     When a name is also entered, people born on a fuzzy variant date must share ≥ 1 name word with it via
     `Exact | Simplified | Reviewed Group | Amphone` (seeking `PersonNameToNameWord` by primary key per DOB-matching
-    person rather than scanning all expanded word IDs). This drops most people cheaply before they are scored.
+    person rather than scanning all expanded word IDs). This drops most people cheaply before they are scored. If a search
+    word splits into two stored words, as `Kathleenjoseph` does, sharing the rarer of the two is enough.
     Everyone born on the exact date is scored: with an exact birthdate, the name needs a score of only 0.50 to be a
     possible match at the default settings, which a name misspelled in every word can still reach without sharing one.
   - **Name-only search (no birthdate):** runs 2-pass pure-SQL name blocking — Pass 1 looks up Exact, Simplified,

@@ -12,8 +12,9 @@ namespace SoftWx.Match.PersonSearch {
     // Finds the people to score in a search with a birthdate: everyone born on that date, and people born on a near-miss
     // date who share a name word with the search.
     internal static class BirthdateBlocker {
-        // Finds the stored words that count as shared with the search: the same word, or one related to it by simplified
-        // key, name group, or sound. People born on a near-miss date need at least one of them.
+        // Finds the stored words that count as shared with the search: the same word, one related to it by simplified key,
+        // name group, or sound, or part of it when it may be two words joined. People born on a near-miss date need at least
+        // one of them.
         public static HashSet<int> FindSharedNameWords(
             ISearchDatabase database,
             string stdGiven,
@@ -54,13 +55,12 @@ namespace SoftWx.Match.PersonSearch {
                     if (exactRows.TryGetValue(ft.Word, out NameWordRow? row)) matchedIds.Add(row.Id);
                     simplifiedKeys.Add(ft.Simplified);
                 }
-                // For particle-prefixed fused words (e.g. "Vanderberg"), include only the non-particle stem (never the particle alone).
+                // For a word that may be two joined, such as "kathleenjoseph", include only the rarer of the two. Everyone with
+                // both has it, and it brings in the fewest others. After a particle, as in "vanderberg", include the other part.
                 foreach (QueryToken tok in activeTokens) {
-                    if (tok.Word.Length < SearchWords.MinSplitWordLength) continue;
-                    foreach ((string left, string right) in SearchWords.EnumerateCandidateSplits(tok.Word)) {
-                        if (!exactRows.TryGetValue(left, out NameWordRow? leftRow)) continue;
-                        if (!exactRows.TryGetValue(right, out NameWordRow? rightRow)) continue;
-                        if (leftRow.Weight < SearchConstants.FullWordWeight) matchedIds.Add(rightRow.Id);
+                    foreach ((NameWordRow left, NameWordRow right) in SearchWords.FindStoredSplits(tok.Word, exactRows)) {
+                        bool useRight = left.Weight < SearchConstants.FullWordWeight || right.Frequency < left.Frequency;
+                        matchedIds.Add(useRight ? right.Id : left.Id);
                     }
                 }
             }

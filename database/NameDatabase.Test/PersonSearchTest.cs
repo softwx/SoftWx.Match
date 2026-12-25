@@ -383,6 +383,42 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        public void NearMissBirthdatesCountTheRarerHalfOfAJoinedWordAsShared() {
+            string dbPath = CreateTempSqliteDb(out SqliteConnection setupConn);
+            try {
+                var dob = new DateOnly(1990, 4, 12);
+                int idJoined, idSon;
+                using (setupConn) {
+                    var db = new PersonNameDatabase(setupConn, DatabaseKind.Sqlite);
+                    idJoined = db.AddPerson(dob, "Kathleen Joseph", "Winstead").PersonId;
+                    db.AddPerson(dob, "John", "Vargas");
+                    idSon = db.AddPerson(dob, "Son", "Lopez").PersonId;
+                    db.AddPerson(new DateOnly(1950, 1, 1), "John", "Parker"); // makes "john" more common than "son"
+                    db.UpdateFrequencies();
+                }
+
+                SearchParameters p = SearchParameters.CreateDefault();
+                var nearDob = new DateOnly(1990, 4, 13);
+                int[] Found(string given, string family) =>
+                    [.. Block(dbPath, new SearchQuery(given, family, nearDob), p).Candidates.Select(c => c.PersonId)];
+
+                // The family name is misspelled too, so only half of the joined name is shared.
+                CollectionAssert.AreEqual(new[] { idJoined }, Found("Kathleenjoseph", "Wisntead"));
+                ScoredCandidate match = Search(dbPath, new SearchQuery("Kathleenjoseph", "Wisntead", nearDob), p).Candidates.Single();
+                Assert.AreEqual(MatchTier.Possible, match.Tier);
+
+                // "johnson" could be "john son", but John alone isn't enough.
+                CollectionAssert.AreEqual(new[] { idSon }, Found("Other", "Johnson"));
+
+                p.UseSpacedFusedBlocking = false;
+                Assert.AreEqual(0, Found("Kathleenjoseph", "Wisntead").Length);
+                Assert.AreEqual(0, Found("Other", "Johnson").Length);
+            } finally {
+                if (File.Exists(dbPath)) File.Delete(dbPath);
+            }
+        }
+
+        [TestMethod]
         public void NameBlockingCoversGroupsAmphoneSpacedFusedRareRescueParticlesAndTruncation() {
             string dbPath = CreateTempSqliteDb(out SqliteConnection setupConn);
             int pNick, pCulture, pSpell, pAbbr, pUnrev, pPhoneGood, pPhoneNoise, pFused, pFusedOther, pSplit, pSplitHalfOnly;

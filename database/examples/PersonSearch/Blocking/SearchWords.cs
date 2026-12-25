@@ -15,9 +15,12 @@ namespace SoftWx.Match.PersonSearch {
         private const int MinAmphoneWordLength = 3;
 
         // Only words at least this long are split, into parts at least this long.
-        public const int MinSplitWordLength = 6;
+        private const int MinSplitWordLength = 6;
         private const int MinLeftPartLength = 2;
         private const int MinRightPartLength = 3;
+
+        // The first part must be at least this long, unless it is a low-weight word such as "de".
+        private const int MinOrdinaryLeftPartLength = 3;
 
         // Collects raw query words, within-field adjacent fused pairs, and candidate split halves for a single exact lookup.
         public static HashSet<string> CollectExactProbeWords(string[] rawGiven, string[] rawFamily, bool includeSpacedFused) {
@@ -44,8 +47,19 @@ namespace SoftWx.Match.PersonSearch {
             return probe;
         }
 
+        // Finds the ways to split a word into two stored words, such as "maryann" into "mary" and "ann".
+        public static IEnumerable<(NameWordRow Left, NameWordRow Right)> FindStoredSplits(string word, Dictionary<string, NameWordRow> storedWords) {
+            if (word.Length < MinSplitWordLength) yield break;
+            foreach ((string left, string right) in EnumerateCandidateSplits(word)) {
+                if (!storedWords.TryGetValue(left, out NameWordRow? leftRow)) continue;
+                if (!storedWords.TryGetValue(right, out NameWordRow? rightRow)) continue;
+                if (left.Length < MinOrdinaryLeftPartLength && leftRow.Weight >= SearchConstants.FullWordWeight) continue;
+                yield return (leftRow, rightRow);
+            }
+        }
+
         // Generates every way to split a word in two.
-        public static IEnumerable<(string Left, string Right)> EnumerateCandidateSplits(string word) {
+        private static IEnumerable<(string Left, string Right)> EnumerateCandidateSplits(string word) {
             for (int splitAt = MinLeftPartLength; splitAt <= word.Length - MinRightPartLength; splitAt++) {
                 yield return (word[..splitAt], word[splitAt..]);
             }
