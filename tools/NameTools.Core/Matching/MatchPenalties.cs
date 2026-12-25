@@ -21,8 +21,9 @@ namespace SoftWx.Match {
     /// their default.</para>
     /// <para>An older file with an <c>adjustment</c> column holds multipliers instead; it is read as penalties of
     /// 1 − the multiplier.</para></remarks>
-    public sealed class MatchAdjustments {
-        /// <summary>The file name of the adjustments the apps use.</summary>
+    public sealed class MatchPenalties {
+        /// <summary>The name of the penalties file the apps use. It dates from when the file held multipliers
+        /// called adjustments.</summary>
         public const string DefaultFileName = "matchadjustments.csv";
 
         /// <summary>The longest simplified key with a short-key penalty.</summary>
@@ -43,7 +44,7 @@ namespace SoftWx.Match {
         /// bigram and sorted bigram, 0.15 for Damerau and Editex, 0.22 for Jaro-Winkler and Amphone, and 0.25 for
         /// Double Metaphone;
         /// short-key penalties of 0.20, 0.10 and 0.05 for keys of 1, 2 and 3 letters.</summary>
-        public MatchAdjustments() {
+        public MatchPenalties() {
             _values = Methods.ToDictionary(m => m, Default);
         }
 
@@ -138,8 +139,8 @@ namespace SoftWx.Match {
         /// <returns>The penalties.</returns>
         /// <exception cref="FileNotFoundException">The file does not exist.</exception>
         /// <exception cref="InvalidDataException">A row names an unknown method or has an invalid value.</exception>
-        public static MatchAdjustments Load(string path) {
-            var result = new MatchAdjustments();
+        public static MatchPenalties Load(string path) {
+            var result = new MatchPenalties();
             var records = CsvCodec.ReadFile(path);
             if (records.Count == 0) return result;
             int methodCol = CsvCodec.FindColumn(records[0].Fields, "method");
@@ -220,9 +221,9 @@ namespace SoftWx.Match {
         private static IEnumerable<string> Names =>
             Methods.Select(m => m.ToString()).Concat(Enumerable.Range(1, MaxShortKeyLength).Select(ShortKeyName));
 
-        /// <summary>Finds the adjustments file the apps use: <c>Data/matchadjustments.csv</c> in the
+        /// <summary>Finds the penalties file the apps use: <c>Data/matchadjustments.csv</c> in the
         /// nearest folder at or above the app's folder that has a <c>Data</c> folder with a groupings or
-        /// adjustments file.</summary>
+        /// penalties file.</summary>
         /// <returns>The path (which may not exist yet), or <see langword="null"/> if there is no such folder.</returns>
         public static string? FindDefaultPath() =>
             DataFolder.FindFolder(null, DefaultFileName, GroupingsFile.DefaultFileName) is { } folder

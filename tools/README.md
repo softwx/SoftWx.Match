@@ -182,7 +182,7 @@ groupings path opens another groupings file, like **File > Open Groupings**.
 ### Files
 
 - **Default files**: `NameTools.defaults.json` in this folder names the word counts, groupings and
-  adjustments files both apps open unless you have chosen others. It is plain text (JSON with `//`
+  penalties files both apps open unless you have chosen others. It is plain text (JSON with `//`
   comments), read at startup and on **File > Reload**, so it can be edited without rebuilding. Paths
   are relative to that file's folder, or absolute. The apps find it in their own folder or the
   nearest folder above it. A path left out or empty, or a missing or unreadable file (reported in
@@ -338,7 +338,7 @@ The logic is in `NameTools.Core` (`NameTransform`, `TransformCommand`).
 Each window's behavior is in a view model in `NameTools.Core` (`GrouperViewModel`,
 `VisualizerViewModel`) that uses no UI types. What both windows share (the title, status message, theme,
 settings and word counts) is in their base class, `ToolViewModel`. The matching itself (`WordMatcher`,
-`MatchExplainer`, `NameGroupIndex`, `MatchAdjustments`) is plain code with no view model either, as are the
+`MatchExplainer`, `NameGroupIndex`, `MatchPenalties`) is plain code with no view model either, as are the
 Grouper's list lines (`GroupingLines`), warnings (`GroupingAdvisor`) and ingesting (`NewMappingsIngester`).
 Each view model exposes properties (`INotifyPropertyChanged`),
 `ICommand`s, and UI-neutral list lines (`ListLine`, with a `TextEmphasis` for the bold or italic part).

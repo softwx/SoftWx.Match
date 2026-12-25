@@ -35,12 +35,12 @@ namespace SoftWx.Match {
                 double penalty = matcher.Penalty(m);
                 var parts = shortKeys.Where(k => matcher.ShortKey(k) > 0).ToList();
                 if (parts.Count > 0) {
-                    penalty = Math.Round(penalty + parts.Sum(matcher.ShortKey), MatchAdjustments.SimilarityDecimals);
+                    penalty = Math.Round(penalty + parts.Sum(matcher.ShortKey), MatchPenalties.SimilarityDecimals);
                     // A link's description has no closing full stop.
                     if (!explanation.EndsWith('.')) explanation += ".";
-                    explanation += $" Penalty {MatchAdjustments.Format(matcher.Penalty(m))} + "
-                        + string.Join(" + ", parts.Select(k => $"{MatchAdjustments.Format(matcher.ShortKey(k))} for the {k.Length}-letter key {k}"))
-                        + $" = {MatchAdjustments.Format(penalty)}.";
+                    explanation += $" Penalty {MatchPenalties.Format(matcher.Penalty(m))} + "
+                        + string.Join(" + ", parts.Select(k => $"{MatchPenalties.Format(matcher.ShortKey(k))} for the {k.Length}-letter key {k}"))
+                        + $" = {MatchPenalties.Format(penalty)}.";
                 }
                 methods.Add(new MethodSimilarity(m, raw, penalty, explanation, matcher.IsIncluded(m)));
             }

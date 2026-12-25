@@ -6,10 +6,11 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace SoftWx.Match {
     /// <summary>The files the apps open when the user has not chosen others: the word counts, the
-    /// groupings and the Visualizer's adjustments.</summary>
+    /// groupings and the Visualizer's penalties.</summary>
     /// <remarks>
     /// <para>They are read from <see cref="FileName"/>, a JSON text file found in the app's folder or
     /// the nearest folder above it (in this repository, the tools folder), so they can be changed
@@ -29,11 +30,11 @@ namespace SoftWx.Match {
             AllowTrailingCommas = true,
         };
 
-        private DefaultFiles(string? configPath, string? wordCounts, string? groupings, string? adjustments, string? problem) {
+        private DefaultFiles(string? configPath, string? wordCounts, string? groupings, string? penalties, string? problem) {
             ConfigPath = configPath;
             WordCounts = wordCounts;
             Groupings = groupings;
-            Adjustments = adjustments;
+            Penalties = penalties;
             Problem = problem;
         }
 
@@ -46,8 +47,8 @@ namespace SoftWx.Match {
         /// <summary>The default groupings file, or <see langword="null"/> if there is none.</summary>
         public string? Groupings { get; }
 
-        /// <summary>The default adjustments file (it may not exist yet), or <see langword="null"/>.</summary>
-        public string? Adjustments { get; }
+        /// <summary>The default penalties file (it may not exist yet), or <see langword="null"/>.</summary>
+        public string? Penalties { get; }
 
         /// <summary>Why the defaults file could not be used, or <see langword="null"/> if it was fine
         /// (or there was none).</summary>
@@ -74,7 +75,7 @@ namespace SoftWx.Match {
             return new DefaultFiles(configPath,
                 Resolve(entries?.WordCounts, global::SoftWx.Match.WordCounts.FindDefaultPath),
                 Resolve(entries?.Groupings, AppSettings.FindDefaultGroupingsPath),
-                Resolve(entries?.Adjustments, MatchAdjustments.FindDefaultPath),
+                Resolve(entries?.Penalties, MatchPenalties.FindDefaultPath),
                 problem);
         }
 
@@ -106,7 +107,9 @@ namespace SoftWx.Match {
         private sealed class Entries {
             public string? WordCounts { get; set; }
             public string? Groupings { get; set; }
-            public string? Adjustments { get; set; }
+            // Keeps its older name, so that existing defaults files still work.
+            [JsonPropertyName("Adjustments")]
+            public string? Penalties { get; set; }
         }
     }
 }

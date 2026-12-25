@@ -43,7 +43,7 @@ namespace SoftWx.Match {
             Assert.IsNull(d.Problem);
             Assert.AreEqual(Path.Combine(_root, "Data", "counts.csv"), d.WordCounts);
             Assert.AreEqual(absolute, d.Groupings);
-            Assert.AreEqual(Path.GetFullPath(Path.Combine(_root, "..", "adjust.csv")), d.Adjustments);
+            Assert.AreEqual(Path.GetFullPath(Path.Combine(_root, "..", "adjust.csv")), d.Penalties);
         }
 
         [TestMethod]
@@ -52,7 +52,7 @@ namespace SoftWx.Match {
             var d = DefaultFiles.Load(_start);
             Assert.AreEqual(WordCounts.FindDefaultPath(), d.WordCounts);
             Assert.AreEqual(Path.Combine(_root, "g.csv"), d.Groupings);
-            Assert.AreEqual(MatchAdjustments.FindDefaultPath(), d.Adjustments);
+            Assert.AreEqual(MatchPenalties.FindDefaultPath(), d.Penalties);
         }
 
         [TestMethod]
@@ -71,7 +71,7 @@ namespace SoftWx.Match {
             string data = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(d.ConfigPath)!, "..", "Data"));
             Assert.AreEqual(Path.Combine(data, "NCnamewordcounts.csv"), d.WordCounts);
             Assert.AreEqual(Path.Combine(data, "namegroups.csv"), d.Groupings);
-            Assert.AreEqual(Path.Combine(data, "matchadjustments.csv"), d.Adjustments);
+            Assert.AreEqual(Path.Combine(data, "matchadjustments.csv"), d.Penalties);
             Assert.IsTrue(File.Exists(d.WordCounts) && File.Exists(d.Groupings));
         }
 
@@ -102,7 +102,7 @@ namespace SoftWx.Match {
                 await vm.InitializeAsync();
                 Assert.AreEqual(StatusKind.Success, vm.StatusKind, vm.StatusText);
                 Assert.AreEqual(Path.Combine(data, "groups.csv"), vm.GroupingsPath);
-                Assert.AreEqual(Path.Combine(data, "adjust.csv"), vm.AdjustmentsPath);
+                Assert.AreEqual(Path.Combine(data, "adjust.csv"), vm.PenaltiesPath);
                 StringAssert.StartsWith(vm.StatusText, "Loaded 1 groupings and 195,142 words");
             }
             var saved = AppSettings.Load(settingsPath);

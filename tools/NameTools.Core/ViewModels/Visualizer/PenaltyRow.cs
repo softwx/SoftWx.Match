@@ -8,7 +8,7 @@ using System.Globalization;
 
 namespace SoftWx.Match {
     /// <summary>An editable confidence penalty.</summary>
-    public sealed class AdjustmentRow : ObservableObject {
+    public sealed class PenaltyRow : ObservableObject {
         private readonly Action _edited;
         private readonly Action? _includedChanged;
         private string _text = "";
@@ -21,20 +21,20 @@ namespace SoftWx.Match {
         /// <param name="edited">Called after the user edits the value.</param>
         /// <param name="includedChanged">Called after the user checks or unchecks the method.</param>
         /// <param name="isIncluded">Whether the method starts checked.</param>
-        public AdjustmentRow(MatchMethod method, Action edited, Action? includedChanged = null, bool isIncluded = true) {
+        public PenaltyRow(MatchMethod method, Action edited, Action? includedChanged = null, bool isIncluded = true) {
             Method = method;
             _edited = edited;
             _includedChanged = includedChanged;
             _isIncluded = isIncluded;
         }
 
-        /// <summary>Creates a short-key penalty's row (see <see cref="MatchAdjustments.ShortKey(int)"/>). It has no
+        /// <summary>Creates a short-key penalty's row (see <see cref="MatchPenalties.ShortKey(int)"/>). It has no
         /// checkbox and is always included.</summary>
-        /// <param name="shortKeyLength">The key length, from 1 to <see cref="MatchAdjustments.MaxShortKeyLength"/>.</param>
+        /// <param name="shortKeyLength">The key length, from 1 to <see cref="MatchPenalties.MaxShortKeyLength"/>.</param>
         /// <param name="edited">Called after the user edits the value.</param>
-        public AdjustmentRow(int shortKeyLength, Action edited) {
+        public PenaltyRow(int shortKeyLength, Action edited) {
             ArgumentOutOfRangeException.ThrowIfLessThan(shortKeyLength, 1);
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(shortKeyLength, MatchAdjustments.MaxShortKeyLength);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(shortKeyLength, MatchPenalties.MaxShortKeyLength);
             ShortKeyLength = shortKeyLength;
             _edited = edited;
             _isIncluded = true;
@@ -54,13 +54,13 @@ namespace SoftWx.Match {
         private string Letters => ShortKeyLength == 1 ? "1 letter" : $"{ShortKeyLength} letters";
 
         // The row's value in a set of penalties.
-        internal double ValueIn(MatchAdjustments adjustments) =>
-            ShortKeyLength > 0 ? adjustments.ShortKey(ShortKeyLength) : adjustments[Method];
+        internal double ValueIn(MatchPenalties penalties) =>
+            ShortKeyLength > 0 ? penalties.ShortKey(ShortKeyLength) : penalties[Method];
 
         // Puts the row's value into a set of penalties.
-        internal void SetIn(MatchAdjustments adjustments, double value) {
-            if (ShortKeyLength > 0) adjustments.SetShortKey(ShortKeyLength, value);
-            else adjustments[Method] = value;
+        internal void SetIn(MatchPenalties penalties, double value) {
+            if (ShortKeyLength > 0) penalties.SetShortKey(ShortKeyLength, value);
+            else penalties[Method] = value;
         }
 
         /// <summary>Whether the method is included in the match list (its checkbox). Unchecking it keeps the
@@ -87,7 +87,7 @@ namespace SoftWx.Match {
             set {
                 if (!SetProperty(ref _text, value ?? "")) return;
                 _value = double.TryParse(_text.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double v)
-                    && MatchAdjustments.IsValid(v) ? v : null;
+                    && MatchPenalties.IsValid(v) ? v : null;
                 OnPropertyChanged(nameof(IsValid));
                 OnPropertyChanged(nameof(IsChanged));
                 if (!_suppress) _edited();
@@ -117,7 +117,7 @@ namespace SoftWx.Match {
             SavedValue = saved;
             _suppress = true;
             try {
-                Text = MatchAdjustments.Format(value);
+                Text = MatchPenalties.Format(value);
             } finally {
                 _suppress = false;
             }

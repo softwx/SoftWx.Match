@@ -74,36 +74,36 @@ namespace SoftWx.Match {
     }
 
     [TestClass]
-    public sealed class MatchAdjustmentsTests {
+    public sealed class MatchPenaltiesTests {
         [TestMethod]
         public void DefaultsMatchTheSpec() {
-            var adjustments = new MatchAdjustments();
-            Assert.AreEqual(0.04, adjustments[MatchMethod.SimplifiedName]);
-            Assert.AreEqual(0.05, adjustments[MatchMethod.NameGroup]);
-            Assert.AreEqual(0.12, adjustments[MatchMethod.Bigram]);
-            Assert.AreEqual(0.15, adjustments[MatchMethod.Damerau]);
-            Assert.AreEqual(0.22, adjustments[MatchMethod.Amphone]);
-            Assert.AreEqual(0.25, adjustments[MatchMethod.DoubleMetaphone]);
-            Assert.AreEqual(0.12, adjustments[MatchMethod.SortedBigram]);
-            Assert.AreEqual(0.15, adjustments[MatchMethod.Editex]);
-            Assert.AreEqual(0.22, adjustments[MatchMethod.JaroWinkler]);
+            var penalties = new MatchPenalties();
+            Assert.AreEqual(0.04, penalties[MatchMethod.SimplifiedName]);
+            Assert.AreEqual(0.05, penalties[MatchMethod.NameGroup]);
+            Assert.AreEqual(0.12, penalties[MatchMethod.Bigram]);
+            Assert.AreEqual(0.15, penalties[MatchMethod.Damerau]);
+            Assert.AreEqual(0.22, penalties[MatchMethod.Amphone]);
+            Assert.AreEqual(0.25, penalties[MatchMethod.DoubleMetaphone]);
+            Assert.AreEqual(0.12, penalties[MatchMethod.SortedBigram]);
+            Assert.AreEqual(0.15, penalties[MatchMethod.Editex]);
+            Assert.AreEqual(0.22, penalties[MatchMethod.JaroWinkler]);
             CollectionAssert.AreEqual(new[] { MatchMethod.SimplifiedName, MatchMethod.NameGroup, MatchMethod.Bigram,
                 MatchMethod.SortedBigram, MatchMethod.Editex, MatchMethod.Damerau, MatchMethod.JaroWinkler,
                 MatchMethod.Amphone, MatchMethod.DoubleMetaphone },
-                MatchAdjustments.Methods.ToArray());
+                MatchPenalties.Methods.ToArray());
         }
 
         [TestMethod]
         public void ShippedPenaltiesFileMatchesTheDefaults() {
-            string? path = DataFolder.Find(MatchAdjustments.DefaultFileName);
+            string? path = DataFolder.Find(MatchPenalties.DefaultFileName);
             Assert.IsNotNull(path, "Data/matchadjustments.csv was not found.");
-            const string Fix = "differs between Data/matchadjustments.csv and the defaults. Update MatchAdjustments and the table in tools/README.md to match the file, or restore the file.";
-            var shipped = MatchAdjustments.Load(path);
-            foreach (var method in MatchAdjustments.Methods) {
-                Assert.AreEqual(MatchAdjustments.Default(method), shipped[method], $"{method} {Fix}");
+            const string Fix = "differs between Data/matchadjustments.csv and the defaults. Update MatchPenalties and the table in tools/README.md to match the file, or restore the file.";
+            var shipped = MatchPenalties.Load(path);
+            foreach (var method in MatchPenalties.Methods) {
+                Assert.AreEqual(MatchPenalties.Default(method), shipped[method], $"{method} {Fix}");
             }
-            for (int length = 1; length <= MatchAdjustments.MaxShortKeyLength; length++) {
-                Assert.AreEqual(MatchAdjustments.DefaultShortKey(length), shipped.ShortKey(length), $"ShortKey{length} {Fix}");
+            for (int length = 1; length <= MatchPenalties.MaxShortKeyLength; length++) {
+                Assert.AreEqual(MatchPenalties.DefaultShortKey(length), shipped.ShortKey(length), $"ShortKey{length} {Fix}");
             }
         }
 
@@ -111,19 +111,19 @@ namespace SoftWx.Match {
         public void SaveThenLoadRoundTrips() {
             string path = Path.GetTempFileName();
             try {
-                var adjustments = new MatchAdjustments { [MatchMethod.Bigram] = 0.7 };
-                adjustments.Save(path);
+                var penalties = new MatchPenalties { [MatchMethod.Bigram] = 0.7 };
+                penalties.Save(path);
                 Assert.AreEqual("method,penalty", File.ReadLines(path).First());
-                var loaded = MatchAdjustments.Load(path);
+                var loaded = MatchPenalties.Load(path);
                 Assert.AreEqual(0.7, loaded[MatchMethod.Bigram]);
                 Assert.AreEqual(0.15, loaded[MatchMethod.Damerau]);
                 Assert.IsFalse(loaded.ConvertedFromMultipliers);
 
-                adjustments[MatchMethod.Bigram] = 0.25;
-                adjustments.Save(path);
+                penalties[MatchMethod.Bigram] = 0.25;
+                penalties.Save(path);
                 Assert.IsTrue(File.Exists(path + ".bak"));
-                Assert.AreEqual(0.7, MatchAdjustments.Load(path + ".bak")[MatchMethod.Bigram]);
-                Assert.AreEqual(0.25, MatchAdjustments.Load(path)[MatchMethod.Bigram]);
+                Assert.AreEqual(0.7, MatchPenalties.Load(path + ".bak")[MatchMethod.Bigram]);
+                Assert.AreEqual(0.25, MatchPenalties.Load(path)[MatchMethod.Bigram]);
             } finally {
                 File.Delete(path);
                 File.Delete(path + ".bak");
@@ -132,27 +132,27 @@ namespace SoftWx.Match {
 
         [TestMethod]
         public void ShortKeyPenaltiesHaveDefaultsAndRoundTrip() {
-            var adjustments = new MatchAdjustments();
-            Assert.AreEqual(0.20, adjustments.ShortKey(1));
-            Assert.AreEqual(0.10, adjustments.ShortKey(2));
-            Assert.AreEqual(0.05, adjustments.ShortKey(3));
-            Assert.AreEqual(0, adjustments.ShortKey(4));
-            Assert.AreEqual(0, adjustments.ShortKey(0));
-            Assert.AreEqual(0.10, adjustments.ShortKey("al"));
-            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => adjustments.SetShortKey(4, 0.1));
-            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => adjustments.SetShortKey(2, 1.5));
+            var penalties = new MatchPenalties();
+            Assert.AreEqual(0.20, penalties.ShortKey(1));
+            Assert.AreEqual(0.10, penalties.ShortKey(2));
+            Assert.AreEqual(0.05, penalties.ShortKey(3));
+            Assert.AreEqual(0, penalties.ShortKey(4));
+            Assert.AreEqual(0, penalties.ShortKey(0));
+            Assert.AreEqual(0.10, penalties.ShortKey("al"));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => penalties.SetShortKey(4, 0.1));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => penalties.SetShortKey(2, 1.5));
             string path = Path.GetTempFileName();
             try {
-                adjustments.SetShortKey(2, 0.12);
-                adjustments.Save(path);
+                penalties.SetShortKey(2, 0.12);
+                penalties.Save(path);
                 CollectionAssert.IsSubsetOf(new[] { "ShortKey1,0.20", "ShortKey2,0.12", "ShortKey3,0.05" }, File.ReadAllLines(path));
-                Assert.AreEqual(0.12, MatchAdjustments.Load(path).ShortKey(2));
+                Assert.AreEqual(0.12, MatchPenalties.Load(path).ShortKey(2));
                 File.WriteAllText(path, "method,penalty\r\nshortkey1,0.3\r\n");
-                var loaded = MatchAdjustments.Load(path);
+                var loaded = MatchPenalties.Load(path);
                 Assert.AreEqual(0.3, loaded.ShortKey(1));
                 Assert.AreEqual(0.10, loaded.ShortKey(2), "a missing row gets the default");
                 File.WriteAllText(path, "method,penalty\r\nShortKey4,0.3\r\n");
-                StringAssert.Contains(Assert.ThrowsExactly<InvalidDataException>(() => MatchAdjustments.Load(path)).Message, "ShortKey3");
+                StringAssert.Contains(Assert.ThrowsExactly<InvalidDataException>(() => MatchPenalties.Load(path)).Message, "ShortKey3");
             } finally {
                 File.Delete(path);
             }
@@ -163,7 +163,7 @@ namespace SoftWx.Match {
             string path = Path.GetTempFileName();
             try {
                 File.WriteAllText(path, "method,adjustment\r\nNameGroup,1.00\r\nBigram,0.88\r\nDoubleMetaphone,0.75\r\n");
-                var loaded = MatchAdjustments.Load(path);
+                var loaded = MatchPenalties.Load(path);
                 Assert.IsTrue(loaded.ConvertedFromMultipliers);
                 Assert.AreEqual(0, loaded[MatchMethod.NameGroup]);
                 Assert.AreEqual(0.12, loaded[MatchMethod.Bigram]);
@@ -176,10 +176,10 @@ namespace SoftWx.Match {
 
         [TestMethod]
         public void APenaltyIsSubtractedAndNeverGoesBelowZero() {
-            Assert.AreEqual(0.75, MatchAdjustments.Apply(0.9, 0.15), 1e-12);
-            Assert.AreEqual(0.55, MatchAdjustments.Apply(0.7, 0.15), 1e-12);
-            Assert.AreEqual(0, MatchAdjustments.Apply(0.1, 0.15));
-            Assert.AreEqual(MatchAdjustments.Apply(1.0, 0.10), MatchAdjustments.Apply(0.95, 0.05), "no floating-point near-miss");
+            Assert.AreEqual(0.75, MatchPenalties.Apply(0.9, 0.15), 1e-12);
+            Assert.AreEqual(0.55, MatchPenalties.Apply(0.7, 0.15), 1e-12);
+            Assert.AreEqual(0, MatchPenalties.Apply(0.1, 0.15));
+            Assert.AreEqual(MatchPenalties.Apply(1.0, 0.10), MatchPenalties.Apply(0.95, 0.05), "no floating-point near-miss");
             Assert.AreEqual(0.85, new MethodSimilarity(MatchMethod.Bigram, 1.0, 0.15, "").Similarity, 1e-12);
         }
 
@@ -188,13 +188,13 @@ namespace SoftWx.Match {
             string path = Path.GetTempFileName();
             try {
                 File.WriteAllText(path, "method,adjustment\r\nBigram,0.8\r\nDamerau,1.5\r\n");
-                var ex = Assert.ThrowsExactly<InvalidDataException>(() => MatchAdjustments.Load(path));
+                var ex = Assert.ThrowsExactly<InvalidDataException>(() => MatchPenalties.Load(path));
                 StringAssert.StartsWith(ex.Message, "Line 3:");
                 File.WriteAllText(path, "method,adjustment\r\nSoundex,0.8\r\n");
-                StringAssert.StartsWith(Assert.ThrowsExactly<InvalidDataException>(() => MatchAdjustments.Load(path)).Message, "Line 2:");
+                StringAssert.StartsWith(Assert.ThrowsExactly<InvalidDataException>(() => MatchPenalties.Load(path)).Message, "Line 2:");
                 foreach (string bad in new[] { "+0", "-0", "Bigram,Bigram", "Spelling,Spelling" }) {
                     File.WriteAllText(path, $"method,penalty\r\n\"{bad}\",0.2\r\n");
-                    var badEx = Assert.ThrowsExactly<InvalidDataException>(() => MatchAdjustments.Load(path), bad);
+                    var badEx = Assert.ThrowsExactly<InvalidDataException>(() => MatchPenalties.Load(path), bad);
                     StringAssert.Contains(badEx.Message, "is not one of");
                 }
             } finally {
@@ -204,7 +204,7 @@ namespace SoftWx.Match {
 
         [TestMethod]
         public void OutOfRangeValuesAreRejected() {
-            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MatchAdjustments()[MatchMethod.Bigram] = 1.01);
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MatchPenalties()[MatchMethod.Bigram] = 1.01);
         }
     }
 
@@ -214,12 +214,12 @@ namespace SoftWx.Match {
 
         private static string Key(string word) => Transform.SimplifiedWord(word)!;
 
-        private static WordMatcher Matcher(MatchAdjustments? adjustments = null) => new(Counts.Value,
+        private static WordMatcher Matcher(MatchPenalties? penalties = null) => new(Counts.Value,
             new NameGroupIndex([
                 new GroupingRow(Key("william"), Key("bill"), 0.90m, GroupingReason.Nickname, "william", "bill", ""),
                 new GroupingRow(Key("william"), Key("wm"), 0.75m, GroupingReason.Abbreviation, "william", "wm", ""),
             ]),
-            adjustments ?? new MatchAdjustments());
+            penalties ?? new MatchPenalties());
 
         [TestMethod]
         public void ResultsAreRankedBySimilarityThenPopularityAndExcludeTheInput() {
@@ -250,21 +250,21 @@ namespace SoftWx.Match {
             Assert.AreEqual(2, Key("ann").Length);
             Assert.AreEqual(Key("ann"), Key("an"));
             // Only the simplified name method, so nothing else (Double Metaphone's 0.90) beats it.
-            var matcher = new WordMatcher(Counts.Value, NameGroupIndex.Empty, new MatchAdjustments(),
-                excluded: MatchAdjustments.Methods.Where(m => m != MatchMethod.SimplifiedName));
+            var matcher = new WordMatcher(Counts.Value, NameGroupIndex.Empty, new MatchPenalties(),
+                excluded: MatchPenalties.Methods.Where(m => m != MatchMethod.SimplifiedName));
             var ana = matcher.Search("ann", 1000).Matches.Single(m => m.Word.Word == "an");
             Assert.AreEqual(MatchMethod.SimplifiedName, ana.Method);
             Assert.AreEqual(1.0 - 0.04 - 0.10, ana.Similarity, 1e-9);
             var detail = matcher.Explain("ann", ana.Word).Methods[(int)MatchMethod.SimplifiedName];
             Assert.AreEqual(ana.Similarity, detail.Similarity, 1e-12);
-            StringAssert.Contains(detail.Explanation, $"Penalty 0.04 + {MatchAdjustments.Format(MatchAdjustments.DefaultShortKey(Key("ann").Length))} for the {Key("ann").Length}-letter key {Key("ann")}");
+            StringAssert.Contains(detail.Explanation, $"Penalty 0.04 + {MatchPenalties.Format(MatchPenalties.DefaultShortKey(Key("ann").Length))} for the {Key("ann").Length}-letter key {Key("ann")}");
         }
 
         [TestMethod]
         public void ANameGroupLinkAddsThePenaltyOfEachShortKey() {
             var matcher = new WordMatcher(Counts.Value,
                 new NameGroupIndex([new GroupingRow(Key("al"), Key("ed"), 0.80m, GroupingReason.Nickname, "al", "ed", "")]),
-                new MatchAdjustments(), excluded: [MatchMethod.Bigram, MatchMethod.SortedBigram, MatchMethod.JaroWinkler,
+                new MatchPenalties(), excluded: [MatchMethod.Bigram, MatchMethod.SortedBigram, MatchMethod.JaroWinkler,
                     MatchMethod.Damerau, MatchMethod.Editex, MatchMethod.DoubleMetaphone]);
             var ed = matcher.Search("al", 10_000).Matches.Single(m => m.Word.Word == "ed");
             Assert.AreEqual(MatchMethod.NameGroup, ed.Method);
@@ -292,8 +292,8 @@ namespace SoftWx.Match {
 
         [TestMethod]
         public void SearchMatchesABruteForceSimilarityOfEveryWord() {
-            var adjustments = new MatchAdjustments { [MatchMethod.SimplifiedName] = 0.5, [MatchMethod.Bigram] = 0.95 };
-            var matcher = Matcher(adjustments);
+            var penalties = new MatchPenalties { [MatchMethod.SimplifiedName] = 0.5, [MatchMethod.Bigram] = 0.95 };
+            var matcher = Matcher(penalties);
             var result = matcher.Search("katherine", 40);
             var expected = Counts.Value.Words.Where(w => w.Word != "katherine")
                 .Select(w => (Word: w, Similarity: matcher.Explain("katherine", w).Best!.Similarity))
@@ -334,9 +334,9 @@ namespace SoftWx.Match {
             Assert.AreEqual(0, other.RawSimilarity);
             Assert.AreEqual("jane: JNA; smyth: SMTE. The codes are not equal. Codes are up to 5 long.", other.Explanation);
             // With every other method off, a search lists exactly the words the library matches.
-            var adjustments = new MatchAdjustments();
-            foreach (var m in MatchAdjustments.Methods) adjustments[m] = m == MatchMethod.Amphone ? 0.3 : 1;
-            var matches = Matcher(adjustments).Search("smith", 5000).Matches;
+            var penalties = new MatchPenalties();
+            foreach (var m in MatchPenalties.Methods) penalties[m] = m == MatchMethod.Amphone ? 0.3 : 1;
+            var matches = Matcher(penalties).Search("smith", 5000).Matches;
             Assert.IsTrue(matches.All(m => m.Method == MatchMethod.Amphone && m.Similarity == 0.7));
             CollectionAssert.AreEquivalent(
                 Counts.Value.Words.Where(w => w.Word != "smith" && Amphone.Match("smith", w.Word)).Select(w => w.Word).ToArray(),
@@ -377,9 +377,9 @@ namespace SoftWx.Match {
             Assert.AreEqual(1 - cost / 8.0, allen.RawSimilarity, 1e-12);
             StringAssert.Contains(allen.Explanation, $"over 4 letters (a repeated letter counted once): 1 − {cost}/(2 × 4) = ");
             // Ranked by Editex alone, words differing only in doubled letters get 1 − the penalty.
-            var adjustments = new MatchAdjustments();
-            foreach (var m in MatchAdjustments.Methods) adjustments[m] = m == MatchMethod.Editex ? 0.15 : 1;
-            var matches = Matcher(adjustments).Search("allan", 50).Matches;
+            var penalties = new MatchPenalties();
+            foreach (var m in MatchPenalties.Methods) penalties[m] = m == MatchMethod.Editex ? 0.15 : 1;
+            var matches = Matcher(penalties).Search("allan", 50).Matches;
             Assert.IsTrue(matches.All(m => m.Method == MatchMethod.Editex));
             Assert.AreEqual(0.85, matches.Single(m => m.Word.Word == "alan").Similarity, 1e-12);
         }
@@ -457,8 +457,8 @@ namespace SoftWx.Match {
             CollectionAssert.AreEqual(full.Take(10).Select(m => (m.Word.Word, m.Similarity, m.Method)).ToList(),
                 small.Select(m => (m.Word.Word, m.Similarity, m.Method)).ToList());
 
-            var phoneticOnly = new MatchAdjustments();
-            foreach (var m in MatchAdjustments.Methods) {
+            var phoneticOnly = new MatchPenalties();
+            foreach (var m in MatchPenalties.Methods) {
                 phoneticOnly[m] = m is MatchMethod.Amphone or MatchMethod.DoubleMetaphone ? 0.1 : 1;
             }
             Assert.AreEqual(0, Matcher(phoneticOnly).Search("123", 50).Matches.Count,
@@ -477,9 +477,9 @@ namespace SoftWx.Match {
                     new GroupingRow(Key("target"), Key("charlie"), 0.85m, GroupingReason.Spelling, "target", "charlie", ""),
                     new GroupingRow(Key("target"), Key("delta"), 0.95m, GroupingReason.Spelling, "target", "delta", ""),
                 ]);
-                var adjustments = new MatchAdjustments();
-                foreach (var m in MatchAdjustments.Methods) adjustments[m] = m == MatchMethod.NameGroup ? 0.05 : 1;
-                var matcher = new WordMatcher(counts, groups, adjustments);
+                var penalties = new MatchPenalties();
+                foreach (var m in MatchPenalties.Methods) penalties[m] = m == MatchMethod.NameGroup ? 0.05 : 1;
+                var matcher = new WordMatcher(counts, groups, penalties);
 
                 var matches = matcher.Search("target", 3).Matches;
                 CollectionAssert.AreEqual(new[] { "delta", "alpha", "bravo" }, matches.Select(m => m.Word.Word).ToArray(),
@@ -488,7 +488,7 @@ namespace SoftWx.Match {
                 // Equal similarity AND equal popularity: eviction must follow Counts.Words order so a smaller
                 // maxResults is always an exact prefix of a larger one.
                 File.WriteAllText(path, "word,given,family\r\nalpha,100,0\r\nbravo,100,0\r\ncharlie,100,0\r\ndelta,50,0\r\n");
-                var equalMatcher = new WordMatcher(WordCounts.Load(path), groups, adjustments);
+                var equalMatcher = new WordMatcher(WordCounts.Load(path), groups, penalties);
                 var top3 = equalMatcher.Search("target", 3).Matches;
                 var top10 = equalMatcher.Search("target", 10).Matches;
                 CollectionAssert.AreEqual(new[] { "delta", "alpha", "bravo" }, top3.Select(m => m.Word.Word).ToArray(),
@@ -503,38 +503,38 @@ namespace SoftWx.Match {
         [TestMethod]
         public void DoubleMetaphoneRanksSoundAlikesAndLosesTies() {
             // With every other method off, only sound-alikes are listed, strong first.
-            var adjustments = new MatchAdjustments();
-            foreach (var m in MatchAdjustments.Methods) adjustments[m] = m == MatchMethod.DoubleMetaphone ? 0.3 : 1;
-            var result = Matcher(adjustments).Search("smith", 5000);
+            var penalties = new MatchPenalties();
+            foreach (var m in MatchPenalties.Methods) penalties[m] = m == MatchMethod.DoubleMetaphone ? 0.3 : 1;
+            var result = Matcher(penalties).Search("smith", 5000);
             Assert.IsTrue(result.Matches.Count > 0);
             Assert.IsTrue(result.Matches.All(m => m.Method == MatchMethod.DoubleMetaphone));
             Assert.AreEqual(0.7, result.Matches.Single(m => m.Word.Word == "smyth").Similarity, 1e-9);
             Assert.AreEqual(0.6, result.Matches.Single(m => m.Word.Word == "schmidt").Similarity, 1e-9);
             // An earlier method with the same similarity keeps the match (0.96 − 0.26 is exactly 1.0 − 0.3).
-            adjustments[MatchMethod.SimplifiedName] = 0.26;
-            var smyth = Matcher(adjustments).Search("smith", 5000).Matches.Single(m => m.Word.Word == "smyth");
+            penalties[MatchMethod.SimplifiedName] = 0.26;
+            var smyth = Matcher(penalties).Search("smith", 5000).Matches.Single(m => m.Word.Word == "smyth");
             Assert.AreEqual(MatchMethod.SimplifiedName, smyth.Method);
         }
 
         [TestMethod]
         public void AMethodWithAFullPenaltyIsNotUsed() {
-            foreach (var only in MatchAdjustments.Methods) {
-                var adjustments = new MatchAdjustments();
-                foreach (var m in MatchAdjustments.Methods) adjustments[m] = m == only ? 0.1 : 1;
-                var matches = Matcher(adjustments).Search("william", 200).Matches;
+            foreach (var only in MatchPenalties.Methods) {
+                var penalties = new MatchPenalties();
+                foreach (var m in MatchPenalties.Methods) penalties[m] = m == only ? 0.1 : 1;
+                var matches = Matcher(penalties).Search("william", 200).Matches;
                 Assert.IsTrue(matches.Count > 0, only.ToString());
                 Assert.IsTrue(matches.All(m => m.Method == only), only.ToString());
             }
-            var none = new MatchAdjustments();
-            foreach (var m in MatchAdjustments.Methods) none[m] = 1;
+            var none = new MatchPenalties();
+            foreach (var m in MatchPenalties.Methods) none[m] = 1;
             Assert.AreEqual(0, Matcher(none).Search("william", 200).Matches.Count);
         }
 
         [TestMethod]
         public void AnExcludedMethodIsLeftOutOfSearchesButStillExplained() {
-            var adjustments = new MatchAdjustments();
+            var penalties = new MatchPenalties();
             var excluded = new[] { MatchMethod.SimplifiedName, MatchMethod.DoubleMetaphone };
-            var matcher = new WordMatcher(Counts.Value, NameGroupIndex.Empty, adjustments, null, excluded);
+            var matcher = new WordMatcher(Counts.Value, NameGroupIndex.Empty, penalties, null, excluded);
             Assert.IsFalse(matcher.IsIncluded(MatchMethod.DoubleMetaphone));
             Assert.IsTrue(matcher.IsIncluded(MatchMethod.Bigram));
             var matches = matcher.Search("smith", 500).Matches;
@@ -550,7 +550,7 @@ namespace SoftWx.Match {
             Assert.AreNotEqual(MatchMethod.SimplifiedName, detail.Best.Method);
             Assert.AreEqual(matches.Single(m => m.Word.Word == "smyth").Similarity, detail.Best.Similarity, 1e-12);
 
-            var none = new WordMatcher(Counts.Value, NameGroupIndex.Empty, adjustments, null, MatchAdjustments.Methods);
+            var none = new WordMatcher(Counts.Value, NameGroupIndex.Empty, penalties, null, MatchPenalties.Methods);
             Assert.AreEqual(0, none.Search("smith", 100).Matches.Count);
             Assert.IsNull(none.Explain("smith", smyth).Best);
         }
@@ -559,7 +559,7 @@ namespace SoftWx.Match {
         public void CodesMustBeForTheSameWords() {
             var other = PhoneticCodes.Create(WordCounts.Empty);
             Assert.ThrowsExactly<ArgumentException>(() =>
-                _ = new WordMatcher(Counts.Value, NameGroupIndex.Empty, new MatchAdjustments(), other));
+                _ = new WordMatcher(Counts.Value, NameGroupIndex.Empty, new MatchPenalties(), other));
         }
 
         [TestMethod]
@@ -571,10 +571,10 @@ namespace SoftWx.Match {
 
         [TestMethod]
         public void SortedBigramsForgiveSwappedLettersAndHaveTheirOwnPenalty() {
-            var adjustments = new MatchAdjustments { [MatchMethod.Bigram] = 0.05, [MatchMethod.SortedBigram] = 0.1 };
-            Assert.AreEqual(0.05, adjustments[MatchMethod.Bigram]);
+            var penalties = new MatchPenalties { [MatchMethod.Bigram] = 0.05, [MatchMethod.SortedBigram] = 0.1 };
+            Assert.AreEqual(0.05, penalties[MatchMethod.Bigram]);
             var john = Counts.Value.Words.First(w => w.Word == "john");
-            var detail = Matcher(adjustments).Explain("jhon", john);
+            var detail = Matcher(penalties).Explain("jhon", john);
             var sorted = detail.Methods.Single(m => m.Method == MatchMethod.SortedBigram);
             Assert.AreEqual(new BigramDice(sortPairs: true).Similarity("jhon", "john"), sorted.RawSimilarity, 1e-9);
             Assert.IsTrue(sorted.RawSimilarity > detail.Methods.Single(m => m.Method == MatchMethod.Bigram).RawSimilarity);
@@ -606,10 +606,10 @@ namespace SoftWx.Match {
             string path = Path.GetTempFileName();
             try {
                 File.WriteAllText(path, "method,penalty\r\nBigram,0.1\r\n");
-                Assert.AreEqual(0.12, MatchAdjustments.Load(path)[MatchMethod.SortedBigram]);
+                Assert.AreEqual(0.12, MatchPenalties.Load(path)[MatchMethod.SortedBigram]);
                 File.WriteAllText(path, "method,penalty\r\nSortedBigram,0.2\r\n");
-                Assert.AreEqual(0.2, MatchAdjustments.Load(path)[MatchMethod.SortedBigram]);
-                Assert.AreEqual(0.12, MatchAdjustments.Load(path)[MatchMethod.Bigram]);
+                Assert.AreEqual(0.2, MatchPenalties.Load(path)[MatchMethod.SortedBigram]);
+                Assert.AreEqual(0.12, MatchPenalties.Load(path)[MatchMethod.Bigram]);
             } finally {
                 File.Delete(path);
             }

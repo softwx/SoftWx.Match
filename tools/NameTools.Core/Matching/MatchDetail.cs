@@ -15,7 +15,7 @@ namespace SoftWx.Match {
     /// here, to show what it would give, but cannot be <see cref="MatchDetail.Best"/>.</param>
     public sealed record MethodSimilarity(MatchMethod Method, double RawSimilarity, double Penalty, string Explanation, bool Included = true) {
         /// <summary>The similarity after the penalty: <see cref="RawSimilarity"/> − <see cref="Penalty"/>, or 0 if that is below 0.</summary>
-        public double Similarity => MatchAdjustments.Apply(RawSimilarity, Penalty);
+        public double Similarity => MatchPenalties.Apply(RawSimilarity, Penalty);
     }
 
     /// <summary>How similar every method finds a pair of words.</summary>

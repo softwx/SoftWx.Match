@@ -37,10 +37,12 @@ namespace SoftWx.Match {
         /// (<see cref="DefaultFiles.WordCounts"/>).</summary>
         public string WordCountsPath { get; set; } = "";
 
-        /// <summary>The match adjustments file the user opened (Word Match Visualizer). Empty means use
-        /// the default (<see cref="DefaultFiles.Adjustments"/>).</summary>
+        /// <summary>The confidence penalties file the user opened (Word Match Visualizer). Empty means use
+        /// the default (<see cref="DefaultFiles.Penalties"/>). It keeps its older name in the settings file, so
+        /// that existing settings still work.</summary>
+        [JsonPropertyName("AdjustmentsPath")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-        public string? AdjustmentsPath { get; set; }
+        public string? PenaltiesPath { get; set; }
 
         /// <summary>The most matches the Word Match Visualizer lists. Empty means its default.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

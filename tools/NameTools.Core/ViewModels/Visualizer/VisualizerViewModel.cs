@@ -34,12 +34,12 @@ namespace SoftWx.Match {
         public static IReadOnlyList<int> CodeLengthChoices { get; } = [4, 5, 6, 7, 8, 10, 12];
 
         private NameGroupIndex _groups = NameGroupIndex.Empty;
-        private MatchAdjustments _savedAdjustments = new();
+        private MatchPenalties _savedPenalties = new();
         private PhoneticCodes _codes;
         private WordMatcher _matcher;
         private CancellationTokenSource? _searchCts;
 
-        private string _adjustmentsPath = "";
+        private string _penaltiesPath = "";
         private string _input = "";
         private NameHeader _inputHeader = NameHeader.None;
         private string _inputCounts = "";
@@ -49,8 +49,8 @@ namespace SoftWx.Match {
         private NameWord? _detailWord;
         private string _detailInput = "";
         private string _searchInfo = "";
-        private readonly AdjustmentRow[] _allAdjustments;
-        private bool _adjustmentsLoadFailed;
+        private readonly PenaltyRow[] _allPenalties;
+        private bool _penaltiesLoadFailed;
         private int _groupedRowCount;
 
         /// <summary>Creates the view model. Call <see cref="ToolViewModel.InitializeAsync"/> once the window is shown.</summary>
@@ -78,22 +78,22 @@ namespace SoftWx.Match {
             });
             _codes = PhoneticCodes.Create(Counts, CodeLength.Value, AmphoneLength.Value);
             var excluded = Settings.ExcludedMethods ?? [];
-            Adjustments = [.. MatchAdjustments.Methods.Select(m => new AdjustmentRow(m, OnAdjustmentEdited, OnIncludedChanged,
+            Penalties = [.. MatchPenalties.Methods.Select(m => new PenaltyRow(m, OnPenaltyEdited, OnIncludedChanged,
                 isIncluded: !excluded.Contains(m.ToString(), StringComparer.OrdinalIgnoreCase)))];
-            ShortKeyAdjustments = [.. Enumerable.Range(1, MatchAdjustments.MaxShortKeyLength).Select(n => new AdjustmentRow(n, OnAdjustmentEdited))];
-            _allAdjustments = [.. Adjustments, .. ShortKeyAdjustments];
-            _matcher = new WordMatcher(Counts, _groups, _savedAdjustments, _codes,
-                Adjustments.Where(a => !a.IsIncluded).Select(a => a.Method));
-            OpenAdjustmentsCommand = new RelayCommand(OpenAdjustmentsAsync, () => !IsBusy);
-            SaveAdjustmentsCommand = new RelayCommand(SaveAdjustmentsAsync, () => HasUnsavedChanges && AdjustmentsValid);
-            RevertAdjustmentsCommand = new RelayCommand(RevertAdjustments, () => HasUnsavedChanges);
-            DefaultAdjustmentsCommand = new RelayCommand(DefaultAdjustments);
-            BusyCommands = [.. BusyCommands, OpenAdjustmentsCommand];
-            ShowAdjustments(_savedAdjustments);
+            ShortKeyPenalties = [.. Enumerable.Range(1, MatchPenalties.MaxShortKeyLength).Select(n => new PenaltyRow(n, OnPenaltyEdited))];
+            _allPenalties = [.. Penalties, .. ShortKeyPenalties];
+            _matcher = new WordMatcher(Counts, _groups, _savedPenalties, _codes,
+                Penalties.Where(p => !p.IsIncluded).Select(p => p.Method));
+            OpenPenaltiesCommand = new RelayCommand(OpenPenaltiesAsync, () => !IsBusy);
+            SavePenaltiesCommand = new RelayCommand(SavePenaltiesAsync, () => HasUnsavedChanges && PenaltiesValid);
+            RevertPenaltiesCommand = new RelayCommand(RevertPenalties, () => HasUnsavedChanges);
+            DefaultPenaltiesCommand = new RelayCommand(DefaultPenalties);
+            BusyCommands = [.. BusyCommands, OpenPenaltiesCommand];
+            ShowPenalties(_savedPenalties);
         }
 
-        /// <summary>The adjustments file in use.</summary>
-        public string AdjustmentsPath { get => _adjustmentsPath; private set => SetProperty(ref _adjustmentsPath, value); }
+        /// <summary>The penalties file in use.</summary>
+        public string PenaltiesPath { get => _penaltiesPath; private set => SetProperty(ref _penaltiesPath, value); }
 
         /// <summary>The name word typed. Each change starts a new search.</summary>
         public string Input {
@@ -151,38 +151,38 @@ namespace SoftWx.Match {
         }
 
         /// <summary>How similar every method finds the selected match, or <see langword="null"/> if none is selected.
-        /// It stays while the typed word is unchanged, even if new adjustments drop the word from the list.</summary>
+        /// It stays while the typed word is unchanged, even if new penalties drop the word from the list.</summary>
         public MatchDetailView? Detail { get => _detail; private set => SetProperty(ref _detail, value); }
 
         /// <summary>A summary of the last search, such as <c>100 matches from 195,142 words in 45 ms</c>.</summary>
         public string SearchInfo { get => _searchInfo; private set => SetProperty(ref _searchInfo, value); }
 
         /// <summary>The confidence penalty for each method, editable.</summary>
-        public IReadOnlyList<AdjustmentRow> Adjustments { get; }
+        public IReadOnlyList<PenaltyRow> Penalties { get; }
 
         /// <summary>The short-key penalties (for simplified keys of 1, 2 and 3 letters), editable. They have no
         /// checkbox.</summary>
-        public IReadOnlyList<AdjustmentRow> ShortKeyAdjustments { get; }
+        public IReadOnlyList<PenaltyRow> ShortKeyPenalties { get; }
 
         /// <summary>Whether the penalties differ from the saved file, or the file held old-style multipliers that
         /// were converted to penalties and not yet saved.</summary>
-        public override bool HasUnsavedChanges => _savedAdjustments.ConvertedFromMultipliers
-            || _allAdjustments.Any(a => a.Value is not { } v || v != a.ValueIn(_savedAdjustments));
+        public override bool HasUnsavedChanges => _savedPenalties.ConvertedFromMultipliers
+            || _allPenalties.Any(p => p.Value is not { } v || v != p.ValueIn(_savedPenalties));
 
         /// <summary>Whether every penalty is a number from 0 up to 1.</summary>
-        public bool AdjustmentsValid => _allAdjustments.All(a => a.IsValid);
+        public bool PenaltiesValid => _allPenalties.All(p => p.IsValid);
 
-        /// <summary>File &gt; Open Adjustments.</summary>
-        public RelayCommand OpenAdjustmentsCommand { get; }
+        /// <summary>File &gt; Open Penalties.</summary>
+        public RelayCommand OpenPenaltiesCommand { get; }
 
-        /// <summary>Saves the adjustments to their file.</summary>
-        public RelayCommand SaveAdjustmentsCommand { get; }
+        /// <summary>Saves the penalties to their file.</summary>
+        public RelayCommand SavePenaltiesCommand { get; }
 
-        /// <summary>Puts back the saved adjustments.</summary>
-        public RelayCommand RevertAdjustmentsCommand { get; }
+        /// <summary>Puts back the saved penalties.</summary>
+        public RelayCommand RevertPenaltiesCommand { get; }
 
-        /// <summary>Puts in the default adjustments (not saved until Save).</summary>
-        public RelayCommand DefaultAdjustmentsCommand { get; }
+        /// <summary>Puts in the default penalties (not saved until Save).</summary>
+        public RelayCommand DefaultPenaltiesCommand { get; }
 
         /// <summary>The search in progress or last finished, for tests.</summary>
         internal Task SearchCompletion { get; private set; } = Task.CompletedTask;
@@ -215,8 +215,8 @@ namespace SoftWx.Match {
             string groupingsPath = AppSettings.Choose(Settings.GroupingsPath, Defaults.Groupings);
             Note(groupingsPath.Length == 0 ? "No groupings file: name groups will not match. Use File > Open Groupings."
                 : await LoadGroupingsAsync(groupingsPath), StatusKind.Warning);
-            string adjustmentsPath = AppSettings.Choose(Settings.AdjustmentsPath, Defaults.Adjustments);
-            Note(await LoadAdjustmentsAsync(adjustmentsPath), StatusKind.Warning);
+            string penaltiesPath = AppSettings.Choose(Settings.PenaltiesPath, Defaults.Penalties);
+            Note(await LoadPenaltiesAsync(penaltiesPath), StatusKind.Warning);
             notes.Insert(0, DataNotes.Loaded(GroupCountText(), Counts));
             SetStatus(string.Join(Environment.NewLine, notes), kind);
             RebuildMatcher();
@@ -264,32 +264,32 @@ namespace SoftWx.Match {
 
         private string GroupCountText() => GroupingsPath.Length == 0 ? "no groupings" : $"{_groupedRowCount:N0} groupings";
 
-        // Loads the adjustments (defaults if the file does not exist yet); returns a note if it was invalid.
-        private async Task<string?> LoadAdjustmentsAsync(string path) {
-            AdjustmentsPath = path;
+        // Loads the penalties (defaults if the file does not exist yet); returns a note if it was invalid.
+        private async Task<string?> LoadPenaltiesAsync(string path) {
+            PenaltiesPath = path;
             string? note = null;
             if (path.Length == 0) {
-                _adjustmentsLoadFailed = false;
-                _savedAdjustments = new MatchAdjustments();
+                _penaltiesLoadFailed = false;
+                _savedPenalties = new MatchPenalties();
                 note = "No penalties file: using the defaults.";
             } else if (!File.Exists(path)) {
-                _adjustmentsLoadFailed = false;
-                _savedAdjustments = new MatchAdjustments();
+                _penaltiesLoadFailed = false;
+                _savedPenalties = new MatchPenalties();
             } else {
                 try {
-                    _savedAdjustments = MatchAdjustments.Load(path);
-                    _adjustmentsLoadFailed = false;
-                    if (_savedAdjustments.ConvertedFromMultipliers) {
+                    _savedPenalties = MatchPenalties.Load(path);
+                    _penaltiesLoadFailed = false;
+                    if (_savedPenalties.ConvertedFromMultipliers) {
                         note = $"{Path.GetFileName(path)} held multipliers, converted to penalties of 1 − the multiplier. Save to write them as penalties.";
                     }
                 } catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) {
-                    _adjustmentsLoadFailed = true;
-                    _savedAdjustments = new MatchAdjustments();
+                    _penaltiesLoadFailed = true;
+                    _savedPenalties = new MatchPenalties();
                     note = $"Could not load {Path.GetFileName(path)}, so the defaults are in use: {ex.Message}";
                     await Dialogs.ShowErrorAsync("Error Loading Penalties", note);
                 }
             }
-            ShowAdjustments(_savedAdjustments);
+            ShowPenalties(_savedPenalties);
             return note;
         }
 
@@ -302,14 +302,14 @@ namespace SoftWx.Match {
             RebuildMatcher();
         }
 
-        private async Task OpenAdjustmentsAsync() {
+        private async Task OpenPenaltiesAsync() {
             if (!await ConfirmDiscardAsync()) return;
-            string? path = await Dialogs.PickFileToOpenAsync("Open Penalties", AdjustmentsPath);
+            string? path = await Dialogs.PickFileToOpenAsync("Open Penalties", PenaltiesPath);
             if (path == null) return;
-            string? note = await LoadAdjustmentsAsync(path);
-            bool converted = _savedAdjustments.ConvertedFromMultipliers;
+            string? note = await LoadPenaltiesAsync(path);
+            bool converted = _savedPenalties.ConvertedFromMultipliers;
             if (note == null || converted) {
-                Settings.AdjustmentsPath = DefaultFiles.Remembered(path, Defaults.Adjustments);
+                Settings.PenaltiesPath = DefaultFiles.Remembered(path, Defaults.Penalties);
                 SaveSettings();
             }
             SetStatus(note ?? $"Loaded the penalties from {Path.GetFileName(path)}.",
@@ -317,86 +317,86 @@ namespace SoftWx.Match {
             RebuildMatcher();
         }
 
-        // Saves the current penalties to AdjustmentsPath (asking first if the file failed to load or picking a path if none).
-        private async Task SaveAdjustmentsAsync() {
-            var adjustments = CurrentAdjustments();
-            if (adjustments == null) return;
-            string path = AdjustmentsPath;
+        // Saves the current penalties to PenaltiesPath (asking first if the file failed to load or picking a path if none).
+        private async Task SavePenaltiesAsync() {
+            var penalties = CurrentPenalties();
+            if (penalties == null) return;
+            string path = PenaltiesPath;
             if (path.Length == 0) {
-                string? picked = await Dialogs.PickFileToSaveAsync("Save Penalties", GroupingsPath, MatchAdjustments.DefaultFileName);
+                string? picked = await Dialogs.PickFileToSaveAsync("Save Penalties", GroupingsPath, MatchPenalties.DefaultFileName);
                 if (picked == null) return;
                 path = picked;
-            } else if (_adjustmentsLoadFailed && !await Dialogs.ConfirmAsync(
+            } else if (_penaltiesLoadFailed && !await Dialogs.ConfirmAsync(
                     "Replace Penalties File?",
                     $"{Path.GetFileName(path)} could not be loaded. Replace it with the current penalties?",
                     "Replace", "Cancel")) {
                 return;
             }
             try {
-                adjustments.Save(path);
+                penalties.Save(path);
             } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
                 SetStatus($"Could not save the penalties: {ex.Message}", StatusKind.Error);
                 await Dialogs.ShowErrorAsync("Error Saving Penalties", ex.Message);
                 return;
             }
-            _adjustmentsLoadFailed = false;
-            _savedAdjustments = adjustments;
-            if (path != AdjustmentsPath) {
-                AdjustmentsPath = path;
-                Settings.AdjustmentsPath = DefaultFiles.Remembered(path, Defaults.Adjustments);
+            _penaltiesLoadFailed = false;
+            _savedPenalties = penalties;
+            if (path != PenaltiesPath) {
+                PenaltiesPath = path;
+                Settings.PenaltiesPath = DefaultFiles.Remembered(path, Defaults.Penalties);
                 SaveSettings();
             }
-            ShowAdjustments(adjustments);
+            ShowPenalties(penalties);
             SetStatus($"Saved the penalties to {Path.GetFileName(path)}.", StatusKind.Success);
         }
 
-        private void RevertAdjustments() {
-            ShowAdjustments(_savedAdjustments);
+        private void RevertPenalties() {
+            ShowPenalties(_savedPenalties);
             RebuildMatcher();
         }
 
-        private void DefaultAdjustments() {
-            ShowAdjustments(new MatchAdjustments());
+        private void DefaultPenalties() {
+            ShowPenalties(new MatchPenalties());
             RebuildMatcher();
         }
 
-        // Shows adjustments in the editable rows without searching once per row.
-        private void ShowAdjustments(MatchAdjustments adjustments) {
-            foreach (var row in _allAdjustments) row.SetValue(row.ValueIn(adjustments), row.ValueIn(_savedAdjustments));
-            OnAdjustmentsChanged();
+        // Shows penalties in the editable rows without searching once per row.
+        private void ShowPenalties(MatchPenalties penalties) {
+            foreach (var row in _allPenalties) row.SetValue(row.ValueIn(penalties), row.ValueIn(_savedPenalties));
+            OnPenaltiesChanged();
         }
 
-        private void OnAdjustmentEdited() {
-            OnAdjustmentsChanged();
-            if (AdjustmentsValid) RebuildMatcher();
+        private void OnPenaltyEdited() {
+            OnPenaltiesChanged();
+            if (PenaltiesValid) RebuildMatcher();
         }
 
-        private void OnAdjustmentsChanged() {
+        private void OnPenaltiesChanged() {
             OnPropertyChanged(nameof(HasUnsavedChanges));
-            OnPropertyChanged(nameof(AdjustmentsValid));
-            SaveAdjustmentsCommand.RaiseCanExecuteChanged();
-            RevertAdjustmentsCommand.RaiseCanExecuteChanged();
+            OnPropertyChanged(nameof(PenaltiesValid));
+            SavePenaltiesCommand.RaiseCanExecuteChanged();
+            RevertPenaltiesCommand.RaiseCanExecuteChanged();
         }
 
-        private MatchAdjustments? CurrentAdjustments() {
-            var adjustments = new MatchAdjustments();
-            foreach (var row in _allAdjustments) {
+        private MatchPenalties? CurrentPenalties() {
+            var penalties = new MatchPenalties();
+            foreach (var row in _allPenalties) {
                 if (row.Value is not { } value) return null;
-                row.SetIn(adjustments, value);
+                row.SetIn(penalties, value);
             }
-            return adjustments;
+            return penalties;
         }
 
-        // Makes a matcher from the current files, adjustments and included methods, then searches again.
+        // Makes a matcher from the current files, penalties and included methods, then searches again.
         private void RebuildMatcher() {
-            _matcher = new WordMatcher(Counts, _groups, CurrentAdjustments() ?? _savedAdjustments, _codes,
-                Adjustments.Where(a => !a.IsIncluded).Select(a => a.Method));
+            _matcher = new WordMatcher(Counts, _groups, CurrentPenalties() ?? _savedPenalties, _codes,
+                Penalties.Where(p => !p.IsIncluded).Select(p => p.Method));
             StartSearch();
         }
 
         // A method was checked or unchecked: remember it per user (not in the penalties file) and search again.
         private void OnIncludedChanged() {
-            var excluded = Adjustments.Where(a => !a.IsIncluded).Select(a => a.Method.ToString()).ToList();
+            var excluded = Penalties.Where(p => !p.IsIncluded).Select(p => p.Method.ToString()).ToList();
             Settings.ExcludedMethods = excluded.Count > 0 ? excluded : null;
             SaveSettings();
             RebuildMatcher();

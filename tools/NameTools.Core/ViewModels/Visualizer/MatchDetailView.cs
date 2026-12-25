@@ -50,7 +50,7 @@ namespace SoftWx.Match {
 
         /// <summary>The calculation, such as <c>0.9000 − 0.15 = 0.7500</c>, marked <c>(not in list)</c> if the
         /// method is unchecked.</summary>
-        public string Calculation => $"{MatchRow.FormatSimilarity(Result.RawSimilarity)} − {MatchAdjustments.Format(Result.Penalty)} = {MatchRow.FormatSimilarity(Result.Similarity)}"
+        public string Calculation => $"{MatchRow.FormatSimilarity(Result.RawSimilarity)} − {MatchPenalties.Format(Result.Penalty)} = {MatchRow.FormatSimilarity(Result.Similarity)}"
             + (Result.Included ? "" : " (not in list)");
 
         /// <summary>Whether the method is included in the list.</summary>

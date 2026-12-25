@@ -8,7 +8,7 @@ using System.IO;
 
 namespace SoftWx.Match {
     /// <summary>Finds the tools' shared <c>Data</c> folder (at the root of the repository), which
-    /// holds the word counts, the groupings and the adjustments. The apps copy none of these files
+    /// holds the word counts, the groupings and the penalties. The apps copy none of these files
     /// into their build folders: they search upward from the app's folder instead, so every build of
     /// both apps (bin folders and publish folders alike) uses the same files.</summary>
     public static class DataFolder {

@@ -15,7 +15,7 @@ namespace SoftWx.Match {
     [TestClass]
     public sealed class VisualizerViewModelTests {
         private string _dir = "";
-        private string _adjustmentsPath = "";
+        private string _penaltiesPath = "";
         private FakeDialogs _dialogs = new();
 
         [TestInitialize]
@@ -27,9 +27,9 @@ namespace SoftWx.Match {
                 "main,simplified,similarity,reason,main_example,example,note\r\n"
                 + "michel,mike,0.90,Nickname,michael,mike,\r\n"
                 + "michel,mikel,0.95,Spelling,michael,mikel,\r\n");
-            _adjustmentsPath = Path.Combine(_dir, "adjust.csv");
+            _penaltiesPath = Path.Combine(_dir, "adjust.csv");
             File.WriteAllText(Path.Combine(_dir, "settings.json"),
-                JsonSerializer.Serialize(new { GroupingsPath = groupings, AdjustmentsPath = _adjustmentsPath, WordCountsPath = TestData.CensusPath }));
+                JsonSerializer.Serialize(new { GroupingsPath = groupings, AdjustmentsPath = _penaltiesPath, WordCountsPath = TestData.CensusPath }));
             _dialogs = new FakeDialogs();
         }
 
@@ -73,10 +73,10 @@ namespace SoftWx.Match {
             Assert.AreEqual("michael → michael", vm.Detail!.Heading);
             Assert.AreEqual("Best: Simplified name 0.9600", vm.Detail.Best, "the details still show the methods and their penalties");
 
-            foreach (var row in vm.Adjustments) row.IsIncluded = false;
+            foreach (var row in vm.Penalties) row.IsIncluded = false;
             await vm.SearchCompletion;
             Assert.AreEqual("michael", vm.Results.Single().Word, "listed even with every method unchecked");
-            foreach (var row in vm.Adjustments) row.IsIncluded = true;
+            foreach (var row in vm.Penalties) row.IsIncluded = true;
 
             vm.MaxResults.Text = "1";
             await vm.SearchCompletion;
@@ -196,7 +196,7 @@ namespace SoftWx.Match {
         public async Task AMissingWordCountsFileLeavesNothingToSearchAndSaysHowToFixIt() {
             string missing = Path.Combine(_dir, "nowhere", "counts.csv");
             File.WriteAllText(Path.Combine(_dir, "settings.json"),
-                JsonSerializer.Serialize(new { WordCountsPath = missing, AdjustmentsPath = _adjustmentsPath }));
+                JsonSerializer.Serialize(new { WordCountsPath = missing, AdjustmentsPath = _penaltiesPath }));
             using var vm = await CreateAsync();
             Assert.AreEqual(StatusKind.Warning, vm.StatusKind, vm.StatusText);
             StringAssert.Contains(vm.StatusText, $"The word counts file {missing} does not exist.");
@@ -277,79 +277,94 @@ namespace SoftWx.Match {
         }
 
         [TestMethod]
-        public async Task EditingAnAdjustmentSearchesAgainAndCanBeSaved() {
+        public async Task EditingAPenaltySearchesAgainAndCanBeSaved() {
             using var vm = await CreateAsync();
             vm.MaxResults.Text = "1000";
             await vm.SearchCompletion;
             vm.SelectedResult = vm.Results.First(r => r.Word == "mike");
             Assert.IsFalse(vm.HasUnsavedChanges);
-            Assert.IsFalse(vm.SaveAdjustmentsCommand.CanExecute(null));
+            Assert.IsFalse(vm.SavePenaltiesCommand.CanExecute(null));
 
-            vm.Adjustments.Single(a => a.Method == MatchMethod.NameGroup).Text = "0.5";
+            vm.Penalties.Single(p => p.Method == MatchMethod.NameGroup).Text = "0.5";
             await vm.SearchCompletion;
             Assert.IsTrue(vm.HasUnsavedChanges);
             Assert.AreEqual("michael → mike", vm.Detail!.Heading, "the detail survives the new search");
             Assert.AreEqual(vm.Results.Any(r => r.Word == "mike") ? "mike" : null, vm.SelectedResult?.Word);
             Assert.AreEqual("0.9000 − 0.50 = 0.4000", vm.Detail!.Methods.Single(m => m.Name == "Name group").Calculation);
 
-            await vm.SaveAdjustmentsCommand.ExecuteAsync();
+            await vm.SavePenaltiesCommand.ExecuteAsync();
             Assert.IsFalse(vm.HasUnsavedChanges);
-            Assert.AreEqual(0.5, MatchAdjustments.Load(_adjustmentsPath)[MatchMethod.NameGroup]);
+            Assert.AreEqual(0.5, MatchPenalties.Load(_penaltiesPath)[MatchMethod.NameGroup]);
         }
 
         [TestMethod]
         public async Task ShortKeyPenaltiesAreEditedSavedAndRevertedWithTheOthers() {
             using var vm = await CreateAsync();
-            CollectionAssert.AreEqual(new[] { "1 letter", "2 letters", "3 letters" }, vm.ShortKeyAdjustments.Select(a => a.Name).ToArray());
-            CollectionAssert.AreEqual(new[] { "0.20", "0.10", "0.05" }, vm.ShortKeyAdjustments.Select(a => a.Text).ToArray());
-            Assert.IsFalse(vm.ShortKeyAdjustments.Any(a => a.HasCheckBox));
-            Assert.IsTrue(vm.Adjustments.All(a => a.HasCheckBox));
-            var two = vm.ShortKeyAdjustments[1];
+            CollectionAssert.AreEqual(new[] { "1 letter", "2 letters", "3 letters" }, vm.ShortKeyPenalties.Select(p => p.Name).ToArray());
+            CollectionAssert.AreEqual(new[] { "0.20", "0.10", "0.05" }, vm.ShortKeyPenalties.Select(p => p.Text).ToArray());
+            Assert.IsFalse(vm.ShortKeyPenalties.Any(p => p.HasCheckBox));
+            Assert.IsTrue(vm.Penalties.All(p => p.HasCheckBox));
+            var two = vm.ShortKeyPenalties[1];
             two.Text = "1.5";
-            Assert.IsFalse(vm.AdjustmentsValid);
+            Assert.IsFalse(vm.PenaltiesValid);
             two.Text = "0.3";
             await vm.SearchCompletion;
             Assert.IsTrue(two.IsChanged);
             Assert.IsTrue(vm.HasUnsavedChanges);
-            await vm.SaveAdjustmentsCommand.ExecuteAsync();
+            await vm.SavePenaltiesCommand.ExecuteAsync();
             Assert.IsFalse(vm.HasUnsavedChanges);
-            Assert.AreEqual(0.3, MatchAdjustments.Load(_adjustmentsPath).ShortKey(2));
-            await vm.DefaultAdjustmentsCommand.ExecuteAsync();
+            Assert.AreEqual(0.3, MatchPenalties.Load(_penaltiesPath).ShortKey(2));
+            await vm.DefaultPenaltiesCommand.ExecuteAsync();
             Assert.AreEqual("0.10", two.Text);
-            await vm.RevertAdjustmentsCommand.ExecuteAsync();
+            await vm.RevertPenaltiesCommand.ExecuteAsync();
             Assert.AreEqual("0.30", two.Text);
         }
 
         [TestMethod]
-        public async Task InvalidAdjustmentsCannotBeSavedAndRevertRestoresTheFile() {
+        public async Task InvalidPenaltiesCannotBeSavedAndRevertRestoresTheFile() {
             using var vm = await CreateAsync();
-            var bigram = vm.Adjustments.Single(a => a.Method == MatchMethod.Bigram);
+            var bigram = vm.Penalties.Single(p => p.Method == MatchMethod.Bigram);
             bigram.Text = "1.5";
             Assert.IsFalse(bigram.IsValid);
-            Assert.IsFalse(vm.SaveAdjustmentsCommand.CanExecute(null));
-            await vm.RevertAdjustmentsCommand.ExecuteAsync();
+            Assert.IsFalse(vm.SavePenaltiesCommand.CanExecute(null));
+            await vm.RevertPenaltiesCommand.ExecuteAsync();
             Assert.AreEqual("0.12", bigram.Text);
             Assert.IsFalse(vm.HasUnsavedChanges);
         }
 
         [TestMethod]
-        public async Task ReloadAsksBeforeDiscardingAdjustments() {
+        public async Task ThePenaltiesFileIsRememberedUnderItsOlderSettingName() {
+            string other = Path.Combine(_dir, "other.csv");
+            new MatchPenalties { [MatchMethod.Bigram] = 0.33 }.Save(other);
+            using (var vm = await CreateAsync()) {
+                Assert.AreEqual(_penaltiesPath, vm.PenaltiesPath, "read from AdjustmentsPath");
+                _dialogs.FileToPick = other;
+                await vm.OpenPenaltiesCommand.ExecuteAsync();
+                Assert.AreEqual("0.33", vm.Penalties.Single(p => p.Method == MatchMethod.Bigram).Text);
+            }
+            using var saved = JsonDocument.Parse(File.ReadAllText(Path.Combine(_dir, "settings.json")));
+            Assert.AreEqual(other, saved.RootElement.GetProperty("AdjustmentsPath").GetString());
+            Assert.IsFalse(saved.RootElement.TryGetProperty("PenaltiesPath", out _));
+        }
+
+        [TestMethod]
+        public async Task ReloadAsksBeforeDiscardingPenalties() {
             using var vm = await CreateAsync();
-            vm.Adjustments[0].Text = "0.9";
+            vm.Penalties[0].Text = "0.9";
             _dialogs.ConfirmResult = false;
             await vm.ReloadCommand.ExecuteAsync();
             Assert.AreEqual(1, _dialogs.ConfirmCount);
-            Assert.AreEqual("0.9", vm.Adjustments[0].Text);
+            Assert.AreEqual("0.9", vm.Penalties[0].Text);
             _dialogs.ConfirmResult = true;
             await vm.ReloadCommand.ExecuteAsync();
-            Assert.AreEqual("0.04", vm.Adjustments[0].Text);
+            Assert.AreEqual("0.04", vm.Penalties[0].Text);
         }
 
         [TestMethod]
         public async Task UncheckingAMethodLeavesItOutKeepsItsPenaltyAndIsRemembered() {
             using (var vm = await CreateAsync()) {
                 vm.SelectedResult = vm.Results.First(r => r.Method == "Simplified name");
-                var row = vm.Adjustments.Single(a => a.Method == MatchMethod.SimplifiedName);
+                var row = vm.Penalties.Single(p => p.Method == MatchMethod.SimplifiedName);
                 Assert.IsTrue(row.IsIncluded);
                 Assert.AreEqual("Include Simplified name in the match list", row.IncludeTip);
                 row.IsIncluded = false;
@@ -363,10 +378,10 @@ namespace SoftWx.Match {
                 Assert.AreEqual("1.0000 − 0.04 = 0.9600 (not in list)", line.Calculation);
             }
             using (var vm = await CreateAsync()) {
-                Assert.IsFalse(vm.Adjustments.Single(a => a.Method == MatchMethod.SimplifiedName).IsIncluded);
-                Assert.IsTrue(vm.Adjustments.Where(a => a.Method != MatchMethod.SimplifiedName).All(a => a.IsIncluded));
+                Assert.IsFalse(vm.Penalties.Single(p => p.Method == MatchMethod.SimplifiedName).IsIncluded);
+                Assert.IsTrue(vm.Penalties.Where(p => p.Method != MatchMethod.SimplifiedName).All(p => p.IsIncluded));
                 Assert.IsFalse(vm.Results.Any(r => r.Method == "Simplified name"));
-                vm.Adjustments.Single(a => a.Method == MatchMethod.SimplifiedName).IsIncluded = true;
+                vm.Penalties.Single(p => p.Method == MatchMethod.SimplifiedName).IsIncluded = true;
                 await vm.SearchCompletion;
                 Assert.AreEqual("Simplified name", vm.Results[1].Method);
             }
@@ -376,21 +391,21 @@ namespace SoftWx.Match {
 
         [TestMethod]
         public async Task AnOldMultiplierFileIsConvertedAndCanBeSaved() {
-            File.WriteAllText(_adjustmentsPath, "method,adjustment\r\nNameGroup,0.80\r\nBigram,0.88\r\n");
+            File.WriteAllText(_penaltiesPath, "method,adjustment\r\nNameGroup,0.80\r\nBigram,0.88\r\n");
             using var vm = await CreateAsync();
             Assert.AreEqual(StatusKind.Warning, vm.StatusKind);
             StringAssert.Contains(vm.StatusText, "converted to penalties");
-            Assert.AreEqual("0.20", vm.Adjustments.Single(a => a.Method == MatchMethod.NameGroup).Text);
-            Assert.AreEqual("0.12", vm.Adjustments.Single(a => a.Method == MatchMethod.Bigram).Text);
+            Assert.AreEqual("0.20", vm.Penalties.Single(p => p.Method == MatchMethod.NameGroup).Text);
+            Assert.AreEqual("0.12", vm.Penalties.Single(p => p.Method == MatchMethod.Bigram).Text);
             vm.MaxResults.Text = "1000";
             await vm.SearchCompletion;
             vm.SelectedResult = vm.Results.First(r => r.Key == "mikel");
             Assert.AreEqual("0.9500 − 0.20 = 0.7500", vm.Detail!.Methods.Single(m => m.Name == "Name group").Calculation);
             Assert.IsTrue(vm.HasUnsavedChanges);
-            Assert.IsTrue(vm.SaveAdjustmentsCommand.CanExecute(null));
-            await vm.SaveAdjustmentsCommand.ExecuteAsync();
+            Assert.IsTrue(vm.SavePenaltiesCommand.CanExecute(null));
+            await vm.SavePenaltiesCommand.ExecuteAsync();
             Assert.IsFalse(vm.HasUnsavedChanges);
-            var saved = MatchAdjustments.Load(_adjustmentsPath);
+            var saved = MatchPenalties.Load(_penaltiesPath);
             Assert.IsFalse(saved.ConvertedFromMultipliers);
             Assert.AreEqual(0.2, saved[MatchMethod.NameGroup]);
             Assert.AreEqual(0.12, saved[MatchMethod.Bigram]);
@@ -409,32 +424,32 @@ namespace SoftWx.Match {
         [TestMethod]
         public async Task FailedPenaltiesLoadKeepsPathAndConfirmsBeforeOverwriting() {
             const string broken = "not,a,valid,penalties,file\r\n";
-            File.WriteAllText(_adjustmentsPath, broken);
+            File.WriteAllText(_penaltiesPath, broken);
             using var vm = await CreateAsync();
-            Assert.AreEqual(_adjustmentsPath, vm.AdjustmentsPath);
+            Assert.AreEqual(_penaltiesPath, vm.PenaltiesPath);
             Assert.AreEqual(1, _dialogs.Errors.Count);
 
-            vm.Adjustments.Single(a => a.Method == MatchMethod.Bigram).Text = "0.25";
+            vm.Penalties.Single(p => p.Method == MatchMethod.Bigram).Text = "0.25";
             _dialogs.ConfirmResult = false;
-            await vm.SaveAdjustmentsCommand.ExecuteAsync();
+            await vm.SavePenaltiesCommand.ExecuteAsync();
             Assert.AreEqual(1, _dialogs.ConfirmCount);
             Assert.AreEqual("Replace Penalties File?", _dialogs.Questions[0].Title);
-            Assert.AreEqual(broken, File.ReadAllText(_adjustmentsPath), "canceling preserves the broken file");
-            Assert.IsFalse(File.Exists(_adjustmentsPath + ".bak"));
+            Assert.AreEqual(broken, File.ReadAllText(_penaltiesPath), "canceling preserves the broken file");
+            Assert.IsFalse(File.Exists(_penaltiesPath + ".bak"));
             Assert.IsTrue(vm.HasUnsavedChanges);
 
             _dialogs.ConfirmResult = true;
-            await vm.SaveAdjustmentsCommand.ExecuteAsync();
+            await vm.SavePenaltiesCommand.ExecuteAsync();
             Assert.AreEqual(2, _dialogs.ConfirmCount);
             Assert.IsFalse(vm.HasUnsavedChanges);
-            Assert.AreEqual(0.25, MatchAdjustments.Load(_adjustmentsPath)[MatchMethod.Bigram]);
-            Assert.AreEqual(broken, File.ReadAllText(_adjustmentsPath + ".bak"));
+            Assert.AreEqual(0.25, MatchPenalties.Load(_penaltiesPath)[MatchMethod.Bigram]);
+            Assert.AreEqual(broken, File.ReadAllText(_penaltiesPath + ".bak"));
 
             // Once saved cleanly, a subsequent save does not re-prompt.
-            vm.Adjustments.Single(a => a.Method == MatchMethod.Bigram).Text = "0.30";
-            await vm.SaveAdjustmentsCommand.ExecuteAsync();
+            vm.Penalties.Single(p => p.Method == MatchMethod.Bigram).Text = "0.30";
+            await vm.SavePenaltiesCommand.ExecuteAsync();
             Assert.AreEqual(2, _dialogs.ConfirmCount);
-            Assert.AreEqual(0.30, MatchAdjustments.Load(_adjustmentsPath)[MatchMethod.Bigram]);
+            Assert.AreEqual(0.30, MatchPenalties.Load(_penaltiesPath)[MatchMethod.Bigram]);
         }
 
         [TestMethod]
