@@ -8,4 +8,3 @@
 SELECT NameWordId, Word, Simplified, Weight, Frequency, PhoneticCode
 FROM NameWord
 WHERE Word IN (SELECT value FROM json_each(@WordsJson));
-

@@ -33,4 +33,3 @@ SELECT QuerySimplified,
        ReasonLabel
 FROM Ranked
 WHERE rn = 1;
-

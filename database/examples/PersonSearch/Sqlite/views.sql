@@ -59,4 +59,3 @@ FROM Person p
 JOIN PersonName pn ON pn.PersonId = p.PersonId
 JOIN PersonNameToNameWord pnnw ON pnnw.PersonNameId = pn.PersonNameId
 JOIN NameWord nw ON nw.NameWordId = pnnw.NameWordId;
-

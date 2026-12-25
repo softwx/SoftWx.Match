@@ -304,6 +304,29 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        public void NameWordsComeInTheOrderTheyAppearInEachName() {
+            string dbPath = CreateTempSqliteDb(out SqliteConnection setupConn);
+            try {
+                int first, second;
+                using (setupConn) {
+                    var namesDb = new PersonNameDatabase(setupConn, DatabaseKind.Sqlite);
+                    first = namesDb.AddPerson(null, "Zoe Marie Ann", "Young Adams").PersonNameId;
+                    second = namesDb.AddPerson(null, "Ann Zoe", "").PersonNameId;
+                }
+                using var database = new SqliteSearchDatabase(dbPath);
+                var words = database.GetNameWords([second, first]);
+                Assert.AreEqual(2, words.Count);
+                Assert.AreEqual("zoe marie ann|young adams", Text(first));
+                Assert.AreEqual("ann zoe|", Text(second));
+
+                string Text(int personNameId) =>
+                    $"{string.Join(' ', words[personNameId].Given.Select(w => w.Word))}|{string.Join(' ', words[personNameId].Family.Select(w => w.Word))}";
+            } finally {
+                if (File.Exists(dbPath)) File.Delete(dbPath);
+            }
+        }
+
+        [TestMethod]
         public void ReadOnlyFallbackCreatesTempViewsWhenDatabaseHasNoPersistentViews() {
             string dbPath = Path.Combine(Path.GetTempPath(), $"SoftWxNoViews{Guid.NewGuid():N}.db");
             try {

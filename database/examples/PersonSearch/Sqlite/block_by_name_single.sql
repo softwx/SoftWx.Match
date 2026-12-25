@@ -79,4 +79,3 @@ JOIN PersonName pn ON pn.PersonId = w.PersonId
 ORDER BY w.PriorityScore DESC, w.PersonId ASC,
          CASE WHEN pn.PersonNameId = w.BestPersonNameId THEN 0 ELSE 1 END,
          pn.PersonNameId ASC;
-

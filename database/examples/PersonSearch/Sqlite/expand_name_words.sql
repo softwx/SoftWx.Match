@@ -5,7 +5,7 @@
 -- reviewed SimplifiedNameGroup target words (SourceKind = 3), and Amphone phonetic matches (SourceKind = 4).
 -- QueryKey is the query word's simplified key for every SourceKind; QueryCode is its Amphone code (SourceKind = 4 only).
 -- The phonetic part leaves out words with the query word's own simplified key: the Simplified part returns those, so
--- it relies on that part (taking out the phonetic part needs no change elsewhere in this query).
+-- it relies on that part.
 -- Parameters:
 --   @SimplifiedKeysJson  : JSON array of query SimplifiedWord keys
 --   @GroupQueryKeysJson  : JSON array of query SimplifiedWord keys to expand through groups ('[]' to skip)

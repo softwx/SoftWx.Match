@@ -227,14 +227,14 @@ namespace SoftWx.Match.PersonSearch.Sqlite {
             while (reader.Read()) {
                 int personNameId = reader.GetInt32(0);
                 var nameType = (NameType)reader.GetInt32(1);
-                int nameWordId = reader.GetInt32(3);
+                int nameWordId = reader.GetInt32(2);
                 if (!wordCache.TryGetValue(nameWordId, out NameWord word)) {
                     word = new NameWord(
+                        reader.GetString(3),
                         reader.GetString(4),
-                        reader.GetString(5),
-                        reader.IsDBNull(6) ? null : reader.GetString(6),
-                        reader.GetDouble(7),
-                        reader.GetInt32(8));
+                        reader.IsDBNull(5) ? null : reader.GetString(5),
+                        reader.GetDouble(6),
+                        reader.GetInt32(7));
                     wordCache[nameWordId] = word;
                 }
                 if (!map.TryGetValue(personNameId, out var fields)) {
