@@ -571,6 +571,17 @@ Name grouping is supported by a data file and the [companion tools](#companion-t
 
 ## Release Notes
 
+**v5.1.0**
+- The NuGet package has no changes in this release and stays at 5.0.0
+- Added two apps to the database example, with [their own download](#database-example) for Windows and Linux:
+  - **Search Visualizer** searches a database of people by name, birthdate, or both, allowing for mistakes in either one. It rates each match Solid, Possible, or No Match, shows how each word was scored, and lets you change the settings
+  - **Person Builder** makes sample databases of up to 1,000,000 made-up people. The download includes one with 10,000
+- Added the [code behind Search Visualizer](https://github.com/softwx/SoftWx.Match/tree/master/database/examples/PersonSearch) as an example of a complete person search: SQL that finds likely people, and C# that scores them with this library
+- Added [LESSONS.md](https://github.com/softwx/SoftWx.Match/blob/master/LESSONS.md), about what I learned from using name matching to make decisions about real people
+- `PersonNameDatabase` loads names in about 40% less time on SQLite. Its methods for preparing names the way the database does (`Standardize`, `SplitWords`, `SimplifiedKey`, and `PhoneticCode`) are now public, and `ValidateDatabaseInfo` was added
+- `lowweightwords.sql` has 86 more words: initials, suffixes, and particles from more languages. They are in a separate v5.1.0 block that you can load or leave out. Also, `von` now has a weight of `0.5` instead of `0.3`. The script is for new databases; if yours already has names, use `SetWordWeight` for the words you want
+- Simplified Name Grouper and Word Match Visualizer: if a word counts file can't be opened, the one already in use stays
+
 **v5.0.1**
 - Word Match Visualizer: lists the typed word first as an *Exact* match when in the word counts, shows the group reason (such as *Group-Nickname*) in the match list, keeps more popular words on ties at the bottom of the list, and raises the default Amphone penalty from 0.20 to 0.22
 
