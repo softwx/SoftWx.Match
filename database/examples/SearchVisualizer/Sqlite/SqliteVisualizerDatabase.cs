@@ -28,7 +28,9 @@ namespace SoftWx.Match.SearchVisualizer.Sqlite {
         // O(log N) random Person lookup using MIN(PersonId)..MAX(PersonId) without ORDER BY RANDOM() table scans.
         // Note: rows immediately following deleted-ID gaps have slightly higher pick probability, acceptable for example use.
         public RandomPerson PickRandomPerson(Random random) {
-            using SqliteCommand bounds = CreateCommand("SELECT MIN(PersonId), MAX(PersonId) FROM Person");
+            // Separate subqueries, because SQLite reads the whole table to get both in one.
+            using SqliteCommand bounds = CreateCommand(
+                "SELECT (SELECT MIN(PersonId) FROM Person), (SELECT MAX(PersonId) FROM Person)");
             int minId, maxId;
             using (SqliteDataReader r = bounds.ExecuteReader()) {
                 if (!r.Read() || r.IsDBNull(0) || r.IsDBNull(1)) {
@@ -44,13 +46,14 @@ namespace SoftWx.Match.SearchVisualizer.Sqlite {
                 ?? throw new InvalidOperationException("The database contains no named people with a birthdate.");
         }
 
+        // Sorts by pn.PersonId, not p.PersonId, so that SQLite can stop at the first row instead of sorting everyone after it.
         private RandomPerson? FirstPersonFrom(int personId) {
             using SqliteCommand cmd = CreateCommand("""
                 SELECT p.PersonId, p.Birthdate, pn.GivenNames, pn.FamilyNames
                 FROM Person p
                 JOIN PersonName pn ON pn.PersonId = p.PersonId
                 WHERE p.PersonId >= @PersonId AND p.Birthdate IS NOT NULL
-                ORDER BY p.PersonId ASC, pn.PersonNameId ASC
+                ORDER BY pn.PersonId ASC, pn.PersonNameId ASC
                 LIMIT 1
                 """,
                 ("@PersonId", personId));
