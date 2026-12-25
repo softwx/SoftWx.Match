@@ -11,7 +11,25 @@ namespace SoftWx.Match.PersonSearch {
     /// <remarks>Give an instance to <see cref="NameScorer"/> to get <see cref="NameComparison.RarityAdjustment"/>, which
     /// <see cref="CandidateScorer.CombineScores"/> adds to the combined score, not to the name score.</remarks>
     public sealed class NameRarity {
-        // A word that one person in this many has neither raises nor lowers the score.
+        // The formula, for one matched pair of words, when 1 person in N has the word (the more common one, if they differ):
+        //
+        //     adjustment = SharePerTenfold × name weight × similarity × log10(N / NeutralPeoplePerUse)
+        //
+        // With the default name weight of 0.4 and two words that are the same (similarity 1), that comes to:
+        //
+        //     1 person in 50 has the word:       -0.007
+        //     1 person in 500 has the word:       0
+        //     1 person in 5,000 has the word:    +0.007
+        //     1 person in 50,000 has the word:   +0.014
+        //
+        // The adjustments of a name's pairs are added together and kept within ±MaxAdjustment. The total is added to the
+        // combined score, but a boost closes at most MaxShareOfGap of the gap to 1, and a perfect match stays 1.
+        //
+        // The log10(N) part is a standard formula called inverse document frequency (IDF), which search engines use to make
+        // rare words count for more. The rest is not standard. Dividing N by NeutralPeoplePerUse is what makes common words
+        // lower the score, because plain IDF is never below 0.
+
+        // A word that one person in this many has, will neither raise nor lower the score.
         private const double NeutralPeoplePerUse = 500.0;
 
         // How much of the name's part of the score one matched word is worth each time it is ten times rarer or more common.
@@ -51,6 +69,7 @@ namespace SoftWx.Match.PersonSearch {
         internal double ForPair(ScoredToken query, ScoredToken candidate, double similarity) {
             if (!query.IsFullName || !candidate.IsFullName) return 0.0;
             int frequency = Math.Max(1, Math.Max(query.Info.Frequency, candidate.Info.Frequency));
+            // neutralFrequency / frequency is the same as N / NeutralPeoplePerUse in the formula above.
             return adjustmentPerTenfold * Math.Log10(neutralFrequency / frequency) * similarity;
         }
 
