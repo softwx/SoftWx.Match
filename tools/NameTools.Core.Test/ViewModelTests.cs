@@ -95,6 +95,55 @@ namespace SoftWx.Match {
         }
 
         [TestMethod]
+        public async Task AFailedOpenOfWordCountsKeepsTheOnesInUse() {
+            string settings = Path.Combine(_dir, "settings.json");
+            string broken = Path.Combine(_dir, "broken.csv");
+            File.WriteAllText(broken, "not,word,counts\r\n1,2,3\r\n");
+            var vm = await CreateAsync();
+            vm.PrimaryInput = "Michael";
+            var counts = vm.Counts;
+            var lines = vm.PrimaryLines;
+            string saved = File.ReadAllText(settings);
+
+            foreach (string path in new[] { broken, Path.Combine(_dir, "nowhere.csv") }) {
+                _dialogs.Errors.Clear();
+                _dialogs.FileToPick = path;
+                await vm.OpenWordCountsCommand.ExecuteAsync();
+                Assert.AreSame(counts, vm.Counts, path);
+                CollectionAssert.AreEqual(lines.ToArray(), vm.PrimaryLines.ToArray(), path);
+                Assert.AreEqual(StatusKind.Error, vm.StatusKind, path);
+                StringAssert.Contains(vm.StatusText, Path.GetFileName(path));
+                StringAssert.EndsWith(vm.StatusText, $" The word counts from {Path.GetFileName(TestData.CensusPath)} are still in use.");
+                CollectionAssert.AreEqual(new[] { vm.StatusText }, _dialogs.Errors, path);
+                Assert.AreEqual(saved, File.ReadAllText(settings), "the good file is still the one remembered");
+                Assert.IsFalse(vm.IsBusy, path);
+            }
+        }
+
+        [TestMethod]
+        public async Task AnUnreadableWordCountsFileAtStartupLeavesNoCountsAndSaysHowToFixIt() {
+            string broken = Path.Combine(_dir, "broken.csv");
+            File.WriteAllText(broken, "not,word,counts\r\n1,2,3\r\n");
+            File.WriteAllText(Path.Combine(_dir, "settings.json"), JsonSerializer.Serialize(new { WordCountsPath = broken }));
+            var vm = await CreateAsync();
+            Assert.IsFalse(vm.Counts.IsLoaded);
+            Assert.AreEqual(StatusKind.Warning, vm.StatusKind, vm.StatusText);
+            StringAssert.Contains(vm.StatusText, "Could not load word counts from broken.csv: ");
+            StringAssert.Contains(vm.StatusText, "Working without counts; choose a file with File > Open Word Counts.");
+            Assert.AreEqual(0, _dialogs.Errors.Count, "Starting without word counts should not pop up an error.");
+
+            // With none in use, a failed open has nothing to keep.
+            _dialogs.FileToPick = broken;
+            await vm.OpenWordCountsCommand.ExecuteAsync();
+            StringAssert.EndsWith(vm.StatusText, "Working without counts; choose a file with File > Open Word Counts.");
+
+            _dialogs.FileToPick = TestData.CensusPath;
+            await vm.OpenWordCountsCommand.ExecuteAsync();
+            Assert.IsTrue(vm.Counts.IsLoaded);
+            Assert.AreEqual(StatusKind.Success, vm.StatusKind, vm.StatusText);
+        }
+
+        [TestMethod]
         public async Task PrimaryListShowsBucketThenHeadedGroups() {
             var vm = await CreateAsync();
             vm.PrimaryInput = "Michael";

@@ -339,9 +339,6 @@ namespace SoftWx.Match {
         protected override string MissingCountsAdvice => "Working without counts; choose a file with File > Open Word Counts.";
 
         /// <inheritdoc/>
-        protected override string CountsErrorText => "Could not load word counts (working without counts)";
-
-        /// <inheritdoc/>
         protected override void RefreshForCounts() => RefreshAll();
 
         /// <inheritdoc/>

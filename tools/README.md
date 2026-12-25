@@ -201,7 +201,7 @@ groupings path opens another groupings file, like **File > Open Groupings**.
 - A file with invalid rows is not opened. A dialog lists each problem with the row's line number and
   raw text, and the previously open file stays open.
 - **Word counts**: by default `../Data/NCnamewordcounts.csv`. **File > Open Word Counts** chooses
-  another. If none is found, the status bar says so and the app works without counts. Keys are computed with `Transform.SimplifiedWord` at
+  another. If it cannot be loaded, a dialog says why and the word counts already in use stay. If none is found at startup, the status bar says so and the app works without counts. Keys are computed with `Transform.SimplifiedWord` at
   startup, so they always match the library's current rules.
 - **Settings**: `%LOCALAPPDATA%\SoftWx\SimplifiedNameGrouper\settings.json` on Windows,
   `~/.local/share/SoftWx/SimplifiedNameGrouper/settings.json` on Linux.

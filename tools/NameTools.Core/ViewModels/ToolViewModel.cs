@@ -133,11 +133,8 @@ namespace SoftWx.Match {
         /// <returns>A task that completes when loading is done.</returns>
         protected abstract Task ReloadAsync();
 
-        /// <summary>What to say after explaining that the word counts file is missing.</summary>
+        /// <summary>What to say when there are no word counts, after explaining why they could not be loaded.</summary>
         protected abstract string MissingCountsAdvice { get; }
-
-        /// <summary>What to say before the reason that a word counts file could not be loaded.</summary>
-        protected virtual string CountsErrorText => "Could not load word counts";
 
         /// <summary>Puts newly loaded word counts in use, by setting <see cref="Counts"/>.</summary>
         /// <param name="counts">The word counts, <see cref="WordCounts.Empty"/> if they could not be loaded.</param>
@@ -155,47 +152,56 @@ namespace SoftWx.Match {
 
         /// <summary>Loads word counts off the UI thread.</summary>
         /// <param name="path">The word counts file, or empty if there is none.</param>
+        /// <param name="keepOnFailure">Whether the word counts in use stay in use if these cannot be loaded. If
+        /// not, there are none.</param>
         /// <returns>A note for the status if they could not be loaded, otherwise <see langword="null"/>.</returns>
-        protected async Task<string?> LoadCountsAsync(string path) {
+        protected async Task<string?> LoadCountsAsync(string path, bool keepOnFailure = false) {
             ArgumentNullException.ThrowIfNull(path);
             IsBusy = true;
             try {
-                if (path.Length == 0 || !File.Exists(path)) {
-                    await UseCountsAsync(WordCounts.Empty);
-                    return $"{DataNotes.MissingCounts(path)} {MissingCountsAdvice}";
+                string? problem = await TryLoadCountsAsync(path);
+                if (problem == null) return null;
+                if (keepOnFailure && Counts.IsLoaded) {
+                    return $"{problem} The word counts from {Path.GetFileName(Counts.FilePath)} are still in use.";
                 }
-                SetStatus($"Loading word counts from {Path.GetFileName(path)}…", StatusKind.None);
-                await UseCountsAsync(await Task.Run(() => WordCounts.Load(path)));
-                return null;
-            } catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) {
                 await UseCountsAsync(WordCounts.Empty);
-                return $"{CountsErrorText}: {ex.Message}";
+                return $"{problem} {MissingCountsAdvice}";
             } finally {
                 IsBusy = false;
             }
         }
 
+        // Puts the word counts from a file in use. If that fails, says why and leaves the ones in use alone.
+        private async Task<string?> TryLoadCountsAsync(string path) {
+            if (path.Length == 0 || !File.Exists(path)) return DataNotes.MissingCounts(path);
+            SetStatus($"Loading word counts from {Path.GetFileName(path)}…", StatusKind.None);
+            try {
+                await UseCountsAsync(await Task.Run(() => WordCounts.Load(path)));
+                return null;
+            } catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) {
+                return $"Could not load word counts from {Path.GetFileName(path)}: {ex.Message}";
+            }
+        }
+
         private async Task OpenWordCountsAsync() {
             string? path = await Dialogs.PickFileToOpenAsync("Open Word Counts", AppSettings.Choose(Settings.WordCountsPath, Defaults.WordCounts));
-            if (path == null) return;
-            string? note = await LoadCountsAsync(path);
+            if (path != null) await ChangeCountsAsync(path, Path.GetFileName(path));
+        }
+
+        private Task UseDefaultWordCountsAsync() => ChangeCountsAsync(Defaults.WordCounts ?? "", "the default word counts");
+
+        // Changes to the word counts the user chose and remembers the choice. If they cannot be loaded, nothing
+        // changes: the word counts in use and the remembered file stay as they were.
+        private async Task ChangeCountsAsync(string path, string name) {
+            string? note = await LoadCountsAsync(path, keepOnFailure: true);
             if (note != null) {
                 SetStatus(note, StatusKind.Error);
                 await Dialogs.ShowErrorAsync("Error Loading Word Counts", note);
-            } else {
-                Settings.WordCountsPath = DefaultFiles.Remembered(path, Defaults.WordCounts);
-                SaveSettings();
-                SetStatus($"Loaded {Counts.WordCount:N0} words from {Path.GetFileName(path)}.", StatusKind.Success);
+                return;
             }
-            RefreshForCounts();
-        }
-
-        private async Task UseDefaultWordCountsAsync() {
-            Settings.WordCountsPath = "";
+            Settings.WordCountsPath = DefaultFiles.Remembered(path, Defaults.WordCounts);
             SaveSettings();
-            string? note = await LoadCountsAsync(Defaults.WordCounts ?? "");
-            SetStatus(note ?? $"Loaded {Counts.WordCount:N0} words from the default word counts.",
-                note == null ? StatusKind.Success : StatusKind.Warning);
+            SetStatus($"Loaded {Counts.WordCount:N0} words from {name}.", StatusKind.Success);
             RefreshForCounts();
         }
 

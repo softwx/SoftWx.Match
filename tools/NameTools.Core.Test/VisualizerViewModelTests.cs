@@ -206,6 +206,49 @@ namespace SoftWx.Match {
         }
 
         [TestMethod]
+        public async Task AFailedOpenOfWordCountsKeepsTheOnesInUse() {
+            string settings = Path.Combine(_dir, "settings.json");
+            string broken = Path.Combine(_dir, "broken.csv");
+            File.WriteAllText(broken, "not,word,counts\r\n1,2,3\r\n");
+            using var vm = await CreateAsync();
+            var counts = vm.Counts;
+            string saved = File.ReadAllText(settings);
+
+            _dialogs.FileToPick = broken;
+            await vm.OpenWordCountsCommand.ExecuteAsync();
+            Assert.AreSame(counts, vm.Counts);
+            Assert.AreEqual(StatusKind.Error, vm.StatusKind);
+            StringAssert.EndsWith(vm.StatusText, $" The word counts from {Path.GetFileName(TestData.CensusPath)} are still in use.");
+            CollectionAssert.AreEqual(new[] { vm.StatusText }, _dialogs.Errors);
+            Assert.AreEqual(saved, File.ReadAllText(settings), "the good file is still the one remembered");
+
+            // Searching still works, phonetic codes included.
+            vm.Input = "smith";
+            await vm.SearchCompletion;
+            Assert.AreEqual("smith", vm.Results[0].Word);
+            Assert.IsTrue(vm.Results.Any(r => r.Word == "smyth"));
+        }
+
+        [TestMethod]
+        public async Task FailingToGoBackToTheDefaultWordCountsKeepsTheOnesInUse() {
+            string settings = Path.Combine(_dir, "settings.json");
+            string missing = Path.Combine(_dir, "nowhere.csv");
+            File.WriteAllText(Path.Combine(_dir, DefaultFiles.FileName), JsonSerializer.Serialize(new { WordCounts = missing }));
+            using var vm = new VisualizerViewModel(_dialogs, settings, DefaultFiles.Load(_dir));
+            await vm.InitializeAsync();
+            var counts = vm.Counts;
+            Assert.IsTrue(counts.IsLoaded, vm.StatusText);
+            string saved = File.ReadAllText(settings);
+
+            await vm.UseDefaultWordCountsCommand.ExecuteAsync();
+            Assert.AreSame(counts, vm.Counts);
+            Assert.AreEqual(StatusKind.Error, vm.StatusKind);
+            StringAssert.StartsWith(vm.StatusText, $"The word counts file {missing} does not exist. The word counts from ");
+            CollectionAssert.AreEqual(new[] { vm.StatusText }, _dialogs.Errors);
+            Assert.AreEqual(saved, File.ReadAllText(settings), "the file in use is still the one remembered");
+        }
+
+        [TestMethod]
         public async Task SelectingAMatchShowsEveryMethod() {
             using var vm = await CreateAsync();
             // List enough results to include mike, however many words match as well or better.
