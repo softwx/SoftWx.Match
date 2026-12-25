@@ -26,17 +26,10 @@ namespace SoftWx.Match.PersonSearch {
 
         // Name-only blocking: Query 1 here, then BlockBySlots for the slot words.
         public static NameBlockOutput FindPeople(ISearchDatabase database, string stdGiven, string stdFamily, SearchParameters parameters) {
-            string[] rawGiven = SearchWords.DeduplicateFieldWords(PersonNameDatabase.SplitWords(stdGiven));
-            string[] rawFamily = SearchWords.DeduplicateFieldWords(PersonNameDatabase.SplitWords(stdFamily));
-            if (rawGiven.Length == 0 && rawFamily.Length == 0) {
-                return NameBlockOutput.Empty("Enter a name or birthdate to search.");
-            }
+            (List<QueryToken> tokens, Dictionary<string, NameWordRow> exactRows) =
+                SearchWords.LookUp(database, stdGiven, stdFamily, parameters);
+            if (tokens.Count == 0) return NameBlockOutput.Empty("Enter a name or birthdate to search.");
 
-            // Query 1: single exact lookup covering raw query words (for weights & exact hits), fused pairs, and split halves.
-            HashSet<string> exactProbe = SearchWords.CollectExactProbeWords(rawGiven, rawFamily, parameters.UseSpacedFusedBlocking);
-            Dictionary<string, NameWordRow> exactRows = database.FindWords(exactProbe);
-
-            List<QueryToken> tokens = SearchWords.BuildTokens(rawGiven, rawFamily, exactRows);
             var substantiveTokens = tokens.Where(t => t.IsSubstantive).ToList();
             // Low-weight words (particles, suffixes) of 2+ letters, heaviest first, that can stand in for missing slots.
             List<QueryToken> lowWeightTokens = tokens

@@ -17,11 +17,15 @@ namespace SoftWx.Match.PersonSearch {
         /// when both are blank.</summary>
         public static BlockingMode SelectBlockingMode(SearchQuery query) {
             ArgumentNullException.ThrowIfNull(query);
-            if (query.Birthdate.HasValue) return BlockingMode.Birthdate;
-            string stdGiven = PersonNameDatabase.Standardize(query.GivenNames ?? "");
-            string stdFamily = PersonNameDatabase.Standardize(query.FamilyNames ?? "");
-            return (stdGiven.Length > 0 || stdFamily.Length > 0) ? BlockingMode.NameOnly : BlockingMode.None;
+            bool hasName = PersonNameDatabase.Standardize(query.GivenNames ?? "").Length > 0
+                || PersonNameDatabase.Standardize(query.FamilyNames ?? "").Length > 0;
+            return SelectBlockingMode(query.Birthdate.HasValue, hasName);
         }
+
+        private static BlockingMode SelectBlockingMode(bool hasBirthdate, bool hasName) =>
+            hasBirthdate ? BlockingMode.Birthdate
+            : hasName ? BlockingMode.NameOnly
+            : BlockingMode.None;
 
         /// <summary>Finds the candidate people for a search (Stage 1).</summary>
         /// <remarks>
@@ -49,10 +53,7 @@ namespace SoftWx.Match.PersonSearch {
             string stdGiven = PersonNameDatabase.Standardize(query.GivenNames ?? "");
             string stdFamily = PersonNameDatabase.Standardize(query.FamilyNames ?? "");
             bool hasName = stdGiven.Length > 0 || stdFamily.Length > 0;
-
-            BlockingMode mode = query.Birthdate.HasValue
-                ? BlockingMode.Birthdate
-                : (hasName ? BlockingMode.NameOnly : BlockingMode.None);
+            BlockingMode mode = SelectBlockingMode(query.Birthdate.HasValue, hasName);
 
             if (mode == BlockingMode.None) {
                 watch.Stop();

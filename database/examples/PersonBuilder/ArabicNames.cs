@@ -66,7 +66,7 @@ namespace SoftWx.Match.PersonBuilder {
 
         /// <summary>True for a family name that starts with an Arabic article or "son of"/"daughter of" word.</summary>
         public static bool IsArabicFamilyName(string family) =>
-            FirstWord(family) is "al" or "el" or "bin" or "ibn" or "bint";
+            FirstWord(PersonNameDatabase.Standardize(family)) is "al" or "el" or "bin" or "ibn" or "bint";
 
         /// <summary>Changes one part of an Arabic family name to a different one of the same kind: "bin Rashid" to
         /// "bin Khalid", or "al Tikriti" to "al-Masri".</summary>
@@ -74,7 +74,7 @@ namespace SoftWx.Match.PersonBuilder {
             string standardized = PersonNameDatabase.Standardize(part);
             string changed;
             do {
-                changed = FirstWord(part) is "bin" or "ibn" or "bint"
+                changed = FirstWord(standardized) is "bin" or "ibn" or "bint"
                     ? $"{part.Split(' ')[0]} {PickMansName(random)}"
                     : Pick(Articles, random) + Pick(Nisbas, random);
             } while (LastWord(PersonNameDatabase.Standardize(changed)) == LastWord(standardized));
@@ -87,9 +87,9 @@ namespace SoftWx.Match.PersonBuilder {
         private static string CreateNisba(Random random) =>
             (random.NextDouble() < NoArticleChance ? "" : Pick(Articles, random)) + Pick(Nisbas, random);
 
-        private static string FirstWord(string name) => PersonNameDatabase.Standardize(name).Split(' ')[0];
+        private static string FirstWord(string standardizedName) => standardizedName.Split(' ')[0];
 
-        private static string LastWord(string name) => name.Split(' ')[^1];
+        private static string LastWord(string standardizedName) => standardizedName.Split(' ')[^1];
 
         private static T Pick<T>(T[] items, Random random) => items[random.Next(items.Length)];
     }

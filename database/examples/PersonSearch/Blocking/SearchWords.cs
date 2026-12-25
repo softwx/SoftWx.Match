@@ -22,8 +22,24 @@ namespace SoftWx.Match.PersonSearch {
         // The first part must be at least this long, unless it is a low-weight word such as "de".
         private const int MinOrdinaryLeftPartLength = 3;
 
+        // Splits a search into its words and looks them up (Query 1). The same query looks up the neighboring words joined and
+        // the long words split, if the parameters allow those. There are no tokens if the search has no name.
+        public static (List<QueryToken> Tokens, Dictionary<string, NameWordRow> ExactRows) LookUp(
+            ISearchDatabase database,
+            string stdGiven,
+            string stdFamily,
+            SearchParameters parameters) {
+            string[] rawGiven = DeduplicateFieldWords(PersonNameDatabase.SplitWords(stdGiven));
+            string[] rawFamily = DeduplicateFieldWords(PersonNameDatabase.SplitWords(stdFamily));
+            if (rawGiven.Length == 0 && rawFamily.Length == 0) return ([], []);
+
+            HashSet<string> exactProbe = CollectExactProbeWords(rawGiven, rawFamily, parameters.UseSpacedFusedBlocking);
+            Dictionary<string, NameWordRow> exactRows = database.FindWords(exactProbe);
+            return (BuildTokens(rawGiven, rawFamily, exactRows), exactRows);
+        }
+
         // Collects raw query words, within-field adjacent fused pairs, and candidate split halves for a single exact lookup.
-        public static HashSet<string> CollectExactProbeWords(string[] rawGiven, string[] rawFamily, bool includeSpacedFused) {
+        private static HashSet<string> CollectExactProbeWords(string[] rawGiven, string[] rawFamily, bool includeSpacedFused) {
             var probe = new HashSet<string>(StringComparer.Ordinal);
             void CollectField(string[] field) {
                 for (int i = 0; i < field.Length; i++) {
@@ -66,7 +82,7 @@ namespace SoftWx.Match.PersonSearch {
         }
 
         // Removes duplicate tokens within a single name field while keeping first-occurrence order.
-        public static string[] DeduplicateFieldWords(string[] words) {
+        private static string[] DeduplicateFieldWords(string[] words) {
             if (words.Length <= 1) return words;
             var seen = new HashSet<string>(words.Length, StringComparer.Ordinal);
             var unique = new List<string>(words.Length);
@@ -76,7 +92,7 @@ namespace SoftWx.Match.PersonSearch {
             return unique.ToArray();
         }
 
-        public static List<QueryToken> BuildTokens(string[] rawGiven, string[] rawFamily, Dictionary<string, NameWordRow> exactRows) {
+        private static List<QueryToken> BuildTokens(string[] rawGiven, string[] rawFamily, Dictionary<string, NameWordRow> exactRows) {
             var tokens = new List<QueryToken>(rawGiven.Length + rawFamily.Length);
             AddFieldTokens(rawGiven, NameType.Given, exactRows, tokens);
             AddFieldTokens(rawFamily, NameType.Family, exactRows, tokens);

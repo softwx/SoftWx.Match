@@ -9,6 +9,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using SoftWx.Match.PersonBuilder.Sqlite;
+using SoftWx.Match.PersonSearch;
 
 namespace SoftWx.Match.PersonBuilder {
     internal static class ExampleDatabase {
@@ -154,7 +155,8 @@ namespace SoftWx.Match.PersonBuilder {
                     throw new InvalidDataException($"Line {lineNumber} in '{csvPath}' has invalid similarity '{fields[2]}' (expected 0 < similarity <= 1).");
                 }
                 string reason = fields[3];
-                if (reason is not ("Spelling" or "Nickname" or "Cultural" or "Abbreviation")) {
+                if (reason is not (SearchParameters.GroupReasonSpelling or SearchParameters.GroupReasonNickname
+                    or SearchParameters.GroupReasonCultural or SearchParameters.GroupReasonAbbreviation)) {
                     throw new InvalidDataException($"Line {lineNumber} in '{csvPath}' has unknown reason '{reason}'.");
                 }
                 rows.Add(new NameGroupCsvRow(fields[0], fields[1], similarity, reason, string.IsNullOrEmpty(fields[7]) ? null : fields[7]));

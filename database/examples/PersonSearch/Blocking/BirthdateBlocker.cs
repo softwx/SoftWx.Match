@@ -20,15 +20,10 @@ namespace SoftWx.Match.PersonSearch {
             string stdGiven,
             string stdFamily,
             SearchParameters parameters) {
-            string[] rawGiven = SearchWords.DeduplicateFieldWords(PersonNameDatabase.SplitWords(stdGiven));
-            string[] rawFamily = SearchWords.DeduplicateFieldWords(PersonNameDatabase.SplitWords(stdFamily));
-            if (rawGiven.Length == 0 && rawFamily.Length == 0) return [];
+            (List<QueryToken> tokens, Dictionary<string, NameWordRow> exactRows) =
+                SearchWords.LookUp(database, stdGiven, stdFamily, parameters);
+            if (tokens.Count == 0) return [];
 
-            // Query 1: fetch exact NameWord rows for all raw words, candidate fused pairs, and candidate split halves in one shot.
-            HashSet<string> exactProbe = SearchWords.CollectExactProbeWords(rawGiven, rawFamily, parameters.UseSpacedFusedBlocking);
-            Dictionary<string, NameWordRow> exactRows = database.FindWords(exactProbe);
-
-            List<QueryToken> tokens = SearchWords.BuildTokens(rawGiven, rawFamily, exactRows);
             var substantive = tokens.Where(t => t.IsSubstantive).ToList();
             // When a user enters only an initial or particle alongside a birthdate (e.g., "J." + DOB), keep exact token matching.
             List<QueryToken> activeTokens = substantive.Count > 0 ? substantive : tokens;

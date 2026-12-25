@@ -23,6 +23,9 @@ namespace SoftWx.Match.PersonBuilder {
         private const string WikidataGivenField = "given";
         private const string WikidataFamilyField = "family";
 
+        // Words that fewer people have aren't used as variants of other words. This leaves out one-off typos.
+        private const int MinVariantWordCount = 2;
+
         // Generational suffixes. Like particles, they are never picked from the NC data as a whole given or family name.
         private static readonly HashSet<string> Suffixes = new(StringComparer.Ordinal) { "jr", "sr", "ii", "iii", "iv", "v", "vi" };
 
@@ -32,16 +35,16 @@ namespace SoftWx.Match.PersonBuilder {
         /// <summary>Frequency-weighted family-name words from <c>NCnamewordcounts.csv</c>.</summary>
         public WeightedWord[] FamilyWords { get; }
 
-        /// <summary>NC given words grouped by <c>SimplifiedWord</c> (count >= 2).</summary>
+        /// <summary>NC given words grouped by <c>SimplifiedWord</c> (count at least <see cref="MinVariantWordCount"/>).</summary>
         public Dictionary<string, WeightedWord[]> GivenBySimplified { get; }
 
-        /// <summary>NC family words grouped by <c>SimplifiedWord</c> (count >= 2).</summary>
+        /// <summary>NC family words grouped by <c>SimplifiedWord</c> (count at least <see cref="MinVariantWordCount"/>).</summary>
         public Dictionary<string, WeightedWord[]> FamilyBySimplified { get; }
 
-        /// <summary>NC given words grouped by <c>Amphone</c> code (count >= 2).</summary>
+        /// <summary>NC given words grouped by <c>Amphone</c> code (count at least <see cref="MinVariantWordCount"/>).</summary>
         public Dictionary<string, WeightedWord[]> GivenByAmphone { get; }
 
-        /// <summary>NC family words grouped by <c>Amphone</c> code (count >= 2).</summary>
+        /// <summary>NC family words grouped by <c>Amphone</c> code (count at least <see cref="MinVariantWordCount"/>).</summary>
         public Dictionary<string, WeightedWord[]> FamilyByAmphone { get; }
 
         /// <summary>Raw given names from <c>WIKIDATAnames.csv</c>.</summary>
@@ -170,15 +173,14 @@ namespace SoftWx.Match.PersonBuilder {
                     family.Add(new WeightedWord(word, familyCount, familyCum));
                 }
 
-                // Restrict variant maps to words occurring at least twice to exclude one-off noise while keeping real variants.
-                if (givenCount < 2 && familyCount < 2) continue;
+                if (givenCount < MinVariantWordCount && familyCount < MinVariantWordCount) continue;
                 string simplified = word.SimplifiedWord()!;
                 string amphone = Amphone.Encode(word);
-                if (givenCount >= 2) {
+                if (givenCount >= MinVariantWordCount) {
                     AddBucket(givenSimpBuckets, simplified, word, givenCount);
                     if (amphone.Length > 0) AddBucket(givenAmpBuckets, amphone, word, givenCount);
                 }
-                if (familyCount >= 2) {
+                if (familyCount >= MinVariantWordCount) {
                     AddBucket(familySimpBuckets, simplified, word, familyCount);
                     if (amphone.Length > 0) AddBucket(familyAmpBuckets, amphone, word, familyCount);
                 }

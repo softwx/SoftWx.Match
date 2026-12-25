@@ -254,7 +254,7 @@ namespace SoftWx.Match.PersonBuilder {
                 Options:
                   count, --count <n>  Number of people to generate (1..{NameGenerator.MaxPeople:N0}; default: {DefaultCount:N0})
                   --people-per-birthdate <n>
-                                      Average number of people who share each birthdate (default: {NameGenerator.DefaultPeoplePerBirthdate}, or fewer below 2,000 people)
+                                      Average number of people who share each birthdate (default: {NameGenerator.DefaultPeoplePerBirthdate}, or fewer below {NameGenerator.MinDefaultBirthdates * NameGenerator.DefaultPeoplePerBirthdate:N0} people)
                   --db <path>         SQLite output file (default: {ExampleDatabasePath.EnvVarName} or {ExampleDatabasePath.DefaultFileName} next to the executable)
                   --seed <int>        Random seed for reproducible generation (default: {DefaultSeed})
                   --force             Overwrite an existing database without prompting (also allows files outside database/examples/)

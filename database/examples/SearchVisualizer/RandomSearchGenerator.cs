@@ -56,6 +56,21 @@ namespace SoftWx.Match.SearchVisualizer {
 
         private const double ZeroForOChance = 0.02;
 
+        // How often a different spelling is looked up in the database before trying a typo, and how often it comes from a name
+        // group when the database has both kinds, so that nicknames turn up often enough.
+        private const double DatabaseVariantChance = 0.65;
+        private const double GroupVariantChance = 0.65;
+
+        // Percentages of the typos. The rest are doubled letters.
+        private const int SwappedLettersPercent = 50;
+        private const int DroppedLetterPercent = 28;
+
+        // Shorter words are not changed in these ways.
+        private const int MinVariantWordLength = 3;
+        private const int MinSwapWordLength = 4;
+        private const int MinDropWordLength = 5;
+        private const int MinDoubleWordLength = 4;
+
         private const string LabelAddedMiddleWord = "added middle word";
         private const string LabelDroppedWord = "dropped word";
         private const string LabelSwappedLetters = "swapped letters";
@@ -199,19 +214,19 @@ namespace SoftWx.Match.SearchVisualizer {
             outFamily = family;
             label = null;
 
-            if (dbVariantLookup != null && random.NextDouble() < 0.65) {
+            if (dbVariantLookup != null && random.NextDouble() < DatabaseVariantChance) {
                 if (TryApplyDatabaseVariant(given, family, random, dbVariantLookup, out outGiven, out outFamily, out label)) {
                     return true;
                 }
             }
 
             int typoRoll = random.Next(100);
-            if (typoRoll < 50) {
+            if (typoRoll < SwappedLettersPercent) {
                 if (TrySwapAdjacentLetters(given, family, random, out outGiven, out outFamily)) {
                     label = LabelSwappedLetters;
                     return true;
                 }
-            } else if (typoRoll < 78) {
+            } else if (typoRoll < SwappedLettersPercent + DroppedLetterPercent) {
                 if (TryDropInteriorLetter(given, family, random, out outGiven, out outFamily)) {
                     label = "dropped letter";
                     return true;
@@ -256,10 +271,10 @@ namespace SoftWx.Match.SearchVisualizer {
 
             var candidates = new List<(bool IsGiven, int Index)>(gWords.Length + fWords.Length);
             for (int i = 0; i < gWords.Length; i++) {
-                if (gWords[i].Length >= 3) candidates.Add((true, i));
+                if (gWords[i].Length >= MinVariantWordLength) candidates.Add((true, i));
             }
             for (int i = 0; i < fWords.Length; i++) {
-                if (fWords[i].Length >= 3) candidates.Add((false, i));
+                if (fWords[i].Length >= MinVariantWordLength) candidates.Add((false, i));
             }
             if (candidates.Count == 0) return false;
 
@@ -288,7 +303,7 @@ namespace SoftWx.Match.SearchVisualizer {
             SearchParameters parameters,
             Random random) {
             string std = PersonNameDatabase.Standardize(rawWord);
-            if (std.Length < 3 || std.Contains(' ', StringComparison.Ordinal)) return null;
+            if (std.Length < MinVariantWordLength || std.Contains(' ', StringComparison.Ordinal)) return null;
             string simp = PersonNameDatabase.SimplifiedKey(std);
             if (simp.Length < 2) return null;
 
@@ -300,8 +315,7 @@ namespace SoftWx.Match.SearchVisualizer {
 
             if (groupHits.Count == 0 && spellingHits.Count == 0) return null;
 
-            // Favor reviewed group variants when both exist so nicknames surface naturally.
-            bool useGroup = groupHits.Count > 0 && (spellingHits.Count == 0 || random.NextDouble() < 0.65);
+            bool useGroup = groupHits.Count > 0 && (spellingHits.Count == 0 || random.NextDouble() < GroupVariantChance);
             if (useGroup) {
                 (string word, string reason) = groupHits[random.Next(groupHits.Count)];
                 return (word, FormatGroupReasonLabel(reason));
@@ -384,13 +398,13 @@ namespace SoftWx.Match.SearchVisualizer {
         private static bool TrySwapAdjacentLetters(string given, string family, Random random, out string outGiven, out string outFamily) =>
             TryEditEitherField(given, family, random, TrySwapInField, out outGiven, out outFamily);
 
-        // Swaps two adjacent distinct letters inside a randomly chosen word of length >= 4.
+        // Swaps two adjacent distinct letters inside a randomly chosen word.
         private static bool TrySwapInField(string field, Random random, out string result) {
             result = field;
             string[] words = field.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             var eligible = new List<(int WordIdx, List<int> Pairs)>();
             for (int i = 0; i < words.Length; i++) {
-                if (words[i].Length < 4) continue;
+                if (words[i].Length < MinSwapWordLength) continue;
                 var pairs = new List<int>();
                 for (int j = 0; j < words[i].Length - 1; j++) {
                     if (char.IsLetter(words[i][j]) && char.IsLetter(words[i][j + 1])
@@ -413,35 +427,27 @@ namespace SoftWx.Match.SearchVisualizer {
         private static bool TryDropInteriorLetter(string given, string family, Random random, out string outGiven, out string outFamily) =>
             TryEditEitherField(given, family, random, TryDropLetterInField, out outGiven, out outFamily);
 
-        private static bool TryDropLetterInField(string field, Random random, out string result) {
-            result = field;
-            string[] words = field.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            var eligible = new List<(int WordIdx, List<int> Positions)>();
-            for (int i = 0; i < words.Length; i++) {
-                if (words[i].Length < 5) continue;
-                var positions = new List<int>();
-                for (int j = 1; j < words[i].Length - 1; j++) {
-                    if (char.IsLetter(words[i][j])) positions.Add(j);
-                }
-                if (positions.Count > 0) eligible.Add((i, positions));
-            }
-            if (eligible.Count == 0) return false;
-            (int wordIdx, List<int> posList) = eligible[random.Next(eligible.Count)];
-            int pos = posList[random.Next(posList.Count)];
-            words[wordIdx] = words[wordIdx].Remove(pos, 1);
-            result = string.Join(' ', words);
-            return true;
-        }
+        private static bool TryDropLetterInField(string field, Random random, out string result) =>
+            TryEditInteriorLetter(field, MinDropWordLength, random, (word, pos) => word.Remove(pos, 1), out result);
 
         private static bool TryDoubleInteriorLetter(string given, string family, Random random, out string outGiven, out string outFamily) =>
             TryEditEitherField(given, family, random, TryDoubleLetterInField, out outGiven, out outFamily);
 
-        private static bool TryDoubleLetterInField(string field, Random random, out string result) {
+        private static bool TryDoubleLetterInField(string field, Random random, out string result) =>
+            TryEditInteriorLetter(field, MinDoubleWordLength, random, (word, pos) => word.Insert(pos, word[pos].ToString()), out result);
+
+        // Makes an edit at a randomly chosen letter of a randomly chosen word, but never at the word's first or last letter.
+        private static bool TryEditInteriorLetter(
+            string field,
+            int minWordLength,
+            Random random,
+            Func<string, int, string> edit,
+            out string result) {
             result = field;
             string[] words = field.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             var eligible = new List<(int WordIdx, List<int> Positions)>();
             for (int i = 0; i < words.Length; i++) {
-                if (words[i].Length < 4) continue;
+                if (words[i].Length < minWordLength) continue;
                 var positions = new List<int>();
                 for (int j = 1; j < words[i].Length - 1; j++) {
                     if (char.IsLetter(words[i][j])) positions.Add(j);
@@ -451,7 +457,7 @@ namespace SoftWx.Match.SearchVisualizer {
             if (eligible.Count == 0) return false;
             (int wordIdx, List<int> posList) = eligible[random.Next(eligible.Count)];
             int pos = posList[random.Next(posList.Count)];
-            words[wordIdx] = words[wordIdx].Insert(pos, words[wordIdx][pos].ToString());
+            words[wordIdx] = edit(words[wordIdx], pos);
             result = string.Join(' ', words);
             return true;
         }

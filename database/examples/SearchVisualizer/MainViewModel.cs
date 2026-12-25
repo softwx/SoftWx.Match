@@ -280,22 +280,29 @@ namespace SoftWx.Match.SearchVisualizer {
             RandomSearchBanner = "";
             randomSourcePersonId = null;
 
-            string rawPath = !string.IsNullOrWhiteSpace(newPath) ? newPath : DatabasePath;
+            try {
+                await ReadDatabaseSummaryAsync(!string.IsNullOrWhiteSpace(newPath) ? newPath : DatabasePath, loadSeq);
+            } finally {
+                if (loadSeq == loadSequence) {
+                    isLoadingDatabase = false;
+                    IsBusy = false;
+                }
+            }
+        }
+
+        // Checks the path, reads the database's row counts, and shows the result, unless another load has started since.
+        private async Task ReadDatabaseSummaryAsync(string rawPath, int loadSeq) {
             string pathToLoad;
             try {
                 pathToLoad = Path.GetFullPath(rawPath);
                 DatabasePath = pathToLoad;
             } catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) {
                 DatabasePath = rawPath;
-                isLoadingDatabase = false;
-                IsBusy = false;
                 SetStatus($"Invalid database path: {ex.Message}", StatusKind.Error);
                 return;
             }
 
             if (!File.Exists(pathToLoad)) {
-                isLoadingDatabase = false;
-                IsBusy = false;
                 SetStatus(
                     $"Database not found: {pathToLoad} — run PersonBuilder to generate people.db or click Browse...",
                     StatusKind.Warning);
@@ -319,11 +326,6 @@ namespace SoftWx.Match.SearchVisualizer {
                 if (loadSeq != loadSequence) return;
                 DatabaseReady = false;
                 SetStatus($"Error opening database: {ex.Message}", StatusKind.Error);
-            } finally {
-                if (loadSeq == loadSequence) {
-                    isLoadingDatabase = false;
-                    IsBusy = false;
-                }
             }
         }
 
