@@ -68,6 +68,18 @@ This also gave us an easy way to speed up large batches: **sort the incoming rec
 them.** Records with the same or nearby birthdates look in the same parts of the birthdate index, so much of what one
 search reads is already in memory for the next.
 
+Another idea, which the example database doesn't use, is to **store the first letters of each name's words with the
+name**, in the same index that finds a person's names. Most people who share a birthdate have completely different
+names. If a name has no first letter in common with the search, it can be skipped without looking up its words. To avoid
+missing real matches:
+
+- Take the letters from the simplified words, so that Cathy and Kathy both start with K.
+- Add the first letters of the search's nicknames and sound-alikes, so that Bob still finds Robert.
+
+In a test with 1,000,000 made-up people, this cut the database reads needed to find candidates by about a quarter and
+missed no solid or possible matches. The letters have to be updated whenever a name changes, so it's only worth doing
+for a very large database or slow storage.
+
 ## Names are spelled more creatively than you expect
 
 Our database had over 100 legal spellings of Jacqueline. Many of them don't look alike to an edit distance function, or
