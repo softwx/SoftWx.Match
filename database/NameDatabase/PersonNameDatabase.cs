@@ -57,6 +57,9 @@ namespace SoftWx.Match.NameDatabase {
 
         private readonly DbConnection connection;
         private readonly bool isSqlServer;
+        // The commands of the transaction in progress by their SQL text. Reusing them saves SQLite from compiling the same
+        // SQL again for every name, which was about half the time it took to load names.
+        private readonly Dictionary<string, DbCommand> commands = new(StringComparer.Ordinal);
 
         /// <summary>Initializes a new instance of <see cref="PersonNameDatabase"/>.</summary>
         /// <param name="connection">An open connection to the database.</param>
@@ -387,9 +390,14 @@ namespace SoftWx.Match.NameDatabase {
         // Runs an action in a transaction, which is undone if the action throws.
         private T InTransaction<T>(Func<DbTransaction, T> action) {
             using DbTransaction transaction = connection.BeginTransaction();
-            T result = action(transaction);
-            transaction.Commit();
-            return result;
+            try {
+                T result = action(transaction);
+                transaction.Commit();
+                return result;
+            } finally {
+                foreach (DbCommand command in commands.Values) command.Dispose();
+                commands.Clear();
+            }
         }
 
         // ConstantExpected on the SQL text below makes it a build error to put a value into it. Values must be passed
@@ -403,18 +411,31 @@ namespace SoftWx.Match.NameDatabase {
 #pragma warning restore CA1857
         }
 
-        private int Execute(DbTransaction? transaction, [ConstantExpected] string sql, params (string Name, object? Value)[] parameters) {
-            using DbCommand command = CreateCommand(transaction, sql, parameters);
-            return command.ExecuteNonQuery();
-        }
+        private int Execute(DbTransaction? transaction, [ConstantExpected] string sql, params (string Name, object? Value)[] parameters) =>
+            Run(transaction, sql, parameters, command => command.ExecuteNonQuery());
 
         private List<T> Query<T>(DbTransaction? transaction, [ConstantExpected] string sql, Func<DbDataReader, T> readRow,
-                params (string Name, object? Value)[] parameters) {
-            using DbCommand command = CreateCommand(transaction, sql, parameters);
-            using DbDataReader reader = command.ExecuteReader();
-            var rows = new List<T>();
-            while (reader.Read()) rows.Add(readRow(reader));
-            return rows;
+                params (string Name, object? Value)[] parameters) =>
+            Run(transaction, sql, parameters, command => {
+                using DbDataReader reader = command.ExecuteReader();
+                var rows = new List<T>();
+                while (reader.Read()) rows.Add(readRow(reader));
+                return rows;
+            });
+
+        // Runs a command, reusing the one with the same SQL if the transaction already has it.
+        private T Run<T>(DbTransaction? transaction, [ConstantExpected] string sql, (string Name, object? Value)[] parameters,
+                Func<DbCommand, T> run) {
+            if (transaction == null) {
+                using DbCommand single = CreateCommand(null, sql, parameters);
+                return run(single);
+            }
+            if (commands.TryGetValue(sql, out DbCommand? command)) {
+                foreach ((string name, object? value) in parameters) command.Parameters[name].Value = value ?? DBNull.Value;
+            } else {
+                commands[sql] = command = CreateCommand(transaction, sql, parameters);
+            }
+            return run(command);
         }
 
         private DbCommand CreateCommand(DbTransaction? transaction, [ConstantExpected] string sql, (string Name, object? Value)[] parameters) {

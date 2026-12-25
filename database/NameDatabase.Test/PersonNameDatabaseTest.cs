@@ -189,6 +189,14 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        public void AddsNamesAfterAFailedAdd() {
+            PersonNameDatabase names = NewNames();
+            int personId = names.AddPerson(new DateOnly(1970, 1, 2), "Mary", "Smith").PersonId;
+            Assert.ThrowsException<AggregateException>(() => Wrap(() => names.AddName(personId + 1, "Ann", "Lee")));
+            CollectionAssert.AreEqual(new[] { "1|1|mary", "2|1|jones" }, Links(names.AddName(personId, "Mary", "Jones")));
+        }
+
+        [TestMethod]
         public void TextThatLooksLikeSqlIsOnlyText() {
             string[] texts = [
                 "Robert'); DROP TABLE PersonName; --", "' OR '1'='1", "'' ; DELETE FROM NameWord", "\"; DROP TABLE Person; /*",
@@ -222,6 +230,20 @@ namespace SoftWx.Match.NameDatabase.Test {
             CollectionAssert.AreEqual(new[] { "1|1|mary", "2|1|vander", "2|2|meer" }, Links(nameId));
             CollectionAssert.AreEqual(new[] { "1|1|mary", "2|1|jones" }, Links(nameId + 1));
             CollectionAssert.AreEqual(new[] { "2|1|lee" }, Links(nameId + 3));
+        }
+
+        [TestMethod]
+        public void NamesBuiltTogetherMatchNamesAddedOneByOne() {
+            PersonNameDatabase names = NewNames();
+            // The word without a phonetic code is between words that have one.
+            foreach (string family in new[] { "Garcia Lopez", "\u674E", "Smith", "Al-Omari" }) names.AddPerson(null, "Mary Ann", family);
+            List<string> expected = AllContents();
+            Execute("DELETE FROM PersonNameToNameWord");
+            Execute("DELETE FROM NameWord");
+            Execute("UPDATE PersonName SET StandardizedGivenNames = '', StandardizedFamilyNames = '', TotalWeight = 0, NeedsUpdate = 1");
+            Assert.AreEqual(4, names.UpdatePendingNames());
+            CollectionAssert.AreEqual(expected, AllContents());
+            Assert.AreEqual(1, Rows("SELECT Word FROM NameWord WHERE PhoneticCode IS NULL").Count);
         }
 
         [TestMethod]

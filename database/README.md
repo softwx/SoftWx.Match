@@ -483,9 +483,9 @@ dotnet publish examples/PersonBuilder -p:PublishProfile=linux-x64
   words, conflicting middle names/surnames/suffixes, spaced vs. fused forms, and a small slice of full/partial field
   transpositions — with 75% exact and 25% fuzzy birthdates. Derived pairs are recorded in a compact
   `PersonBuilderTruth` table (only in generated databases) to evaluate blocking and scoring.
-- **Fast bulk loading:** Writes each 10,000-person chunk in one transaction using reused prepared SQLite commands and an
-  in-memory `NameWord` cache (mirroring `PersonNameDatabase.BuildNames`'s 1,000-name ordinal word batches so table IDs
-  and weights match `UpdatePendingNames` bit-for-bit while running ~3× faster), followed by `UpdateFrequencies()`.
+- **Bulk loading:** Loads names the way any other program can. It inserts each 10,000 people and their raw names in one
+  transaction, then calls `PersonNameDatabase.UpdatePendingNames` to build the standardized names, words, and links,
+  1,000 names per transaction. `UpdateFrequencies()` runs once at the end.
 
 ## Interactive Search, Blocking & Scoring (`examples/PersonSearch` & `examples/SearchVisualizer`)
 
