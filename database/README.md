@@ -7,6 +7,11 @@ part of the NuGet package.
 
 ## Quick Start & Contents
 
+- **Download and run (nothing to install):** Unpack
+  [SoftWx.Match.DatabaseExample-win-x64.zip](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.DatabaseExample-win-x64.zip)
+  or [SoftWx.Match.DatabaseExample-linux-x64.tar.gz](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.DatabaseExample-linux-x64.tar.gz)
+  and run `SearchVisualizer`, which searches the 10,000 made-up people in the `people.db` beside it. For more people,
+  run `PersonBuilder` with a number, such as `PersonBuilder 100000`; it asks before it replaces `people.db`.
 - **Inspect right away:** Open `sqlite/example.db` in any SQLite viewer.
 - **Create a new database:** Run the scripts in order:
   1. `sqlite/schema.sql` or `sqlserver/schema.sql`

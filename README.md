@@ -554,6 +554,13 @@ so that they can be searched and compared with this library: tables for SQLite a
 database, and a C# class that keeps the tables up to date. It is not part of the NuGet package. See
 [database/README.md](https://github.com/softwx/SoftWx.Match/blob/master/database/README.md) for the details.
 
+To try searching a sample database of 10,000 made-up people, download it with its two apps (Search Visualizer, and
+Person Builder, which makes larger databases). There is nothing to install: unpack it and run `SearchVisualizer`.
+
+- Windows: [SoftWx.Match.DatabaseExample-win-x64.zip](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.DatabaseExample-win-x64.zip)
+- Linux: [SoftWx.Match.DatabaseExample-linux-x64.tar.gz](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.DatabaseExample-linux-x64.tar.gz)
+  (unpack with `tar -xzf SoftWx.Match.DatabaseExample-linux-x64.tar.gz`)
+
 ## Background
 
 Years ago, I developed a complete person-matching algorithm for lookup and record linkage in a large system. It stored each person's name in two fields, givenNames and familyNames, each of which could hold multiple name words. I found that normalizing and standardizing names made name matching much more successful. The matching itself used a combination of simplified names (an improved version of that function is included here as `SimplifiedWord`), Damerau-Levenshtein distance, sorted bigrams, and a more traditional phonetic algorithm (not Soundex). Simplified names were also paired with a weighted grouping mechanism that connected buckets: spelling variants of the same canonical name that were spread across more than one bucket, nicknames, non-English names translated to English (Guillermo → William), and name abbreviations. This grouping made it easy to link variant spellings of a nickname to the variant spellings of the canonical name. This worked much better than a simple nickname lookup table, which typically only considers the most common spelling. This focus on name variants was needed because it seems common for people to be given extremely creative spellings of common given names. For example, our database held over 100 legal name spellings of Jacqueline, and many of them did not match well at all using distance functions like Damerau-Levenshtein or phonetic algorithms like Double Metaphone.
