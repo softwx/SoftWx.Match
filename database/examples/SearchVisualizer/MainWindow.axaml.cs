@@ -59,11 +59,20 @@ namespace SoftWx.Match.SearchVisualizer {
         }
 
         private async void OnSearchClick(object? sender, RoutedEventArgs e) {
-            if (ViewModel != null) await ViewModel.ExecuteSearchAsync();
+            if (ViewModel == null) return;
+            await ViewModel.ExecuteSearchAsync();
+            ScrollResultsToTop();
         }
 
         private async void OnRandomSearchClick(object? sender, RoutedEventArgs e) {
-            if (ViewModel != null) await ViewModel.RunRandomSearchAsync();
+            if (ViewModel == null) return;
+            await ViewModel.RunRandomSearchAsync();
+            ScrollResultsToTop();
+        }
+
+        // The list otherwise keeps its scroll position when its items are replaced.
+        private void ScrollResultsToTop() {
+            if (CandidateList.Scroll is { } scroll) scroll.Offset = default;
         }
 
         private void OnClearClick(object? sender, RoutedEventArgs e) {
