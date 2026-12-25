@@ -503,6 +503,8 @@ dotnet publish examples/SearchVisualizer -p:PublishProfile=win-x64
 - **Database lookup & zero file locks:** Opens `--db <path>`, then `SOFTWX_EXAMPLE_DB`, then `people.db` next to the
   executable (plus **File > Open Database...** / **Browse...**). Uses non-pooled read-only connections per search so
   you can rebuild `people.db` with `PersonBuilder` while `SearchVisualizer` stays open.
+  Up to 512 MB of the file is memory-mapped, which makes most searches faster, though the first one or two after a restart
+  can be slower on a large database.
 - **Using another kind of database:** The matching code doesn't depend on SQLite. Everything that does is in a `Sqlite`
   folder in each project, behind one interface: `ISearchDatabase` (`PersonSearch`), `IVisualizerDatabase`
   (`SearchVisualizer`), and `IBuilderDatabase` (`PersonBuilder`). To search another database, write a class like

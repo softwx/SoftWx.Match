@@ -218,6 +218,26 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        public void SearchesMapTheFileIntoMemoryAndReleaseItAfterward() {
+            string dbPath = CreateTempSqliteDb(out SqliteConnection setupConn);
+            try {
+                using (setupConn) {
+                    new PersonNameDatabase(setupConn, DatabaseKind.Sqlite).AddPerson(new DateOnly(1990, 4, 12), "John", "Smith");
+                }
+                using (var database = new SqliteSearchDatabase(dbPath)) {
+                    using SqliteCommand cmd = database.Connection.CreateCommand();
+                    cmd.CommandText = "PRAGMA mmap_size";
+                    Assert.AreEqual(SqliteSearchDatabase.MaxMappedBytes, cmd.ExecuteScalar());
+                    Assert.AreEqual(1, PersonSearcher.Search(database, new SearchQuery("John", "Smith", null), SearchParameters.CreateDefault()).Candidates.Count);
+                }
+                File.Delete(dbPath);
+                Assert.IsFalse(File.Exists(dbPath), "A mapped file must not stay in use after the search.");
+            } finally {
+                if (File.Exists(dbPath)) File.Delete(dbPath);
+            }
+        }
+
+        [TestMethod]
         public void ExplainQueryPlanUsesFilteredAndLookupIndexesWithStaticSql() {
             string dbPath = CreateTempSqliteDb(out SqliteConnection setupConn);
             try {

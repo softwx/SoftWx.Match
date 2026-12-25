@@ -19,6 +19,10 @@ namespace SoftWx.Match.PersonSearch.Sqlite {
     /// <remarks>Lists are passed to the scripts as JSON text and read with SQLite's <c>json_each</c>, so the SQL never has
     /// to be built at run time. An instance has one connection, so it can't be used by two threads at once.</remarks>
     public class SqliteSearchDatabase : ISearchDatabase, IDisposable {
+        // How much of the file SQLite may map into memory, which saves copying each page it reads. This is a limit, not
+        // memory set aside, and the rest of a larger file is read the usual way.
+        internal const long MaxMappedBytes = 512L * 1024 * 1024;
+
         // The SourceKind values in expand_name_words.sql, which say how each word it returns is related to the search.
         private const int SimplifiedSource = 2;
         private const int GroupSource = 3;
@@ -60,6 +64,10 @@ namespace SoftWx.Match.PersonSearch.Sqlite {
                     "If a previous write was interrupted, ensure no leftover journal file is locking the database.", ex);
             }
             try {
+                using (SqliteCommand map = conn.CreateCommand()) {
+                    map.CommandText = $"PRAGMA mmap_size = {MaxMappedBytes}";
+                    map.ExecuteNonQuery();
+                }
                 PersonNameDatabase.ValidateDatabaseInfo(conn);
                 SearchSql.EnsureViewsAvailable(conn);
             } catch {
