@@ -238,7 +238,7 @@ namespace SoftWx.Match.PersonBuilder {
         private static Dictionary<string, string[]> LoadNameGroupPartners(string csvPath) {
             var membersByMain = new Dictionary<string, List<(string Simplified, string Example)>>(StringComparer.Ordinal);
             using var reader = new StreamReader(csvPath, Encoding.UTF8);
-            _ = reader.ReadLine(); // header validated by ExampleDatabase.CreateFreshDatabase
+            _ = reader.ReadLine(); // the header, which ExampleDatabase.CreateFreshDatabase checks later
             while (reader.ReadLine() is string line) {
                 if (string.IsNullOrWhiteSpace(line)) continue;
                 List<string> fields = ExampleDatabase.ParseCsvLine(line);

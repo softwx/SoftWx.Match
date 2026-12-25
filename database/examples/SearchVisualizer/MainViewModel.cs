@@ -393,7 +393,7 @@ namespace SoftWx.Match.SearchVisualizer {
             await ExecuteSearchAsync();
         }
 
-        /// <summary>Runs Stage-1 blocking and Stage-2 scoring asynchronously on a background thread, discarding stale results via sequence number.</summary>
+        /// <summary>Runs Stage 1 (blocking) and Stage 2 (scoring) asynchronously on a background thread, discarding stale results via sequence number.</summary>
         public async Task ExecuteSearchAsync() {
             if (!DatabaseReady) {
                 SetStatus("Open a valid SQLite database first.", StatusKind.Warning);
@@ -553,7 +553,7 @@ namespace SoftWx.Match.SearchVisualizer {
                 BlockingMode.Birthdate => (stdGiven.Length > 0 || stdFamily.Length > 0)
                     ? "Birthdate; near-miss dates need ≥1 shared name word (Exact / Simplified / Reviewed Group / Amphone)"
                     : "Birthdate only (no name entered)",
-                BlockingMode.NameOnly => "Name only (2-pass SQL; Name = 100% of score)",
+                BlockingMode.NameOnly => "Name only (Name = 100% of score)",
                 _ => "Enter a name and/or birthdate"
             };
 

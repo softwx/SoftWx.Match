@@ -14,7 +14,7 @@ namespace SoftWx.Match.SearchVisualizer {
         // Counts the rows shown in the status bar.
         DatabaseSummary GetSummary();
 
-        // Picks a random person with a birthdate and returns them with their first name.
+        // Picks a random person with a birthdate. If they have more than one name, only the first one stored is returned.
         // Throws InvalidOperationException if there are none.
         RandomPerson PickRandomPerson(Random random);
 
@@ -30,6 +30,5 @@ namespace SoftWx.Match.SearchVisualizer {
     // Row counts shown in the status bar after a database opens.
     internal sealed record DatabaseSummary(int PersonCount, long PersonNameCount, long NameWordCount, long ReviewedGroupCount);
 
-    // A person picked for a random search.
     internal readonly record struct RandomPerson(int PersonId, DateOnly Birthdate, string GivenNames, string FamilyNames);
 }

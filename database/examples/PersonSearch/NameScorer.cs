@@ -77,8 +77,6 @@ namespace SoftWx.Match.PersonSearch {
             }
         }
 
-        // Aligns the query tokens against the candidate tokens, applying spaced/fused collapsing, alignment penalties,
-        // denominator blending, and per-field conflicting-word penalties.
         private static NameComparison Compare(
             List<ScoredToken> baseQueryTokens,
             List<ScoredToken> baseCandTokens,
@@ -225,7 +223,7 @@ namespace SoftWx.Match.PersonSearch {
         }
 
         // Keeps the denominator close to the smaller weight, because extra words in the longer name are usually just
-        // missing from the other one, not wrong: min + (max(1, max) - max(1, min)) / (max(1, min) * max(1, max)).
+        // missing from the other one, not wrong.
         private static double ComputeBlendedDenominator(double minW, double maxW) {
             if (minW <= 0.0 || maxW <= 0.0) return 0.0;
             double cMin = Math.Max(1.0, minW);

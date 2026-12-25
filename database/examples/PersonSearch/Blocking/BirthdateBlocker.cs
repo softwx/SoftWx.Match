@@ -60,7 +60,8 @@ namespace SoftWx.Match.PersonSearch {
                 }
             }
 
-            // Query 2: single combined Pass-1 expansion (Simplified + Reviewed Groups + broad Amphone, no Damerau cutoff).
+            // Query 2: find the stored words related to these by simplified key, name group, or sound. Unlike in NameBlocker,
+            // words that sound alike count however differently they are spelled.
             if (simplifiedKeys.Count > 0 || phoneticQueries.Count > 0) {
                 List<string> enabledReasons = parameters.GetEnabledGroupReasons();
                 ExpandedWords expanded = database.ExpandWords(

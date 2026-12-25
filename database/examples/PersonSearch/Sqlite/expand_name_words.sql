@@ -1,7 +1,7 @@
 -- Copyright © 2026 Steve Hatchett
 -- SPDX-License-Identifier: MIT
 --
--- Combined Pass-1 word expansion in a single database round-trip: Simplified matches (SourceKind = 2),
+-- Finds the stored words related to the search's words, all in one query: Simplified matches (SourceKind = 2),
 -- reviewed SimplifiedNameGroup target words (SourceKind = 3), and Amphone phonetic matches (SourceKind = 4).
 -- QueryKey is the query word's simplified key for every SourceKind; QueryCode is its Amphone code (SourceKind = 4 only).
 -- The phonetic part leaves out words with the query word's own simplified key: the Simplified part returns those, so

@@ -14,7 +14,6 @@ namespace SoftWx.Match.SearchVisualizer {
         public static string Birthdate(DateOnly? date) =>
             date?.ToString(SearchConstants.IsoDateFormat, CultureInfo.InvariantCulture) ?? "";
 
-        // "+1 alt" when the person has other names.
         public static string AlternateNames(CandidatePerson person) =>
             person.AllNames.Count > 1 ? $"+{person.AllNames.Count - 1} alt" : "";
 
@@ -143,7 +142,6 @@ namespace SoftWx.Match.SearchVisualizer {
             yield return $"  • {string.Join(", ", parts)}";
         }
 
-        // The multi-line breakdown shown in a row's tooltip.
         public static string MatchTooltip(ScoredCandidate scored, SearchParameters parameters) {
             var lines = new List<string>(8) {
                 string.Create(CultureInfo.InvariantCulture, $"Composite: {scored.CompositeScore:0.000} ({scored.Tier})")

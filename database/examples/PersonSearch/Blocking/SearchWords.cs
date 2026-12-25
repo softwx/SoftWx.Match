@@ -74,7 +74,7 @@ namespace SoftWx.Match.PersonSearch {
             }
         }
 
-        // Generates every way to split a word in two.
+        // Lists the ways to split a word in two, except into very short parts.
         private static IEnumerable<(string Left, string Right)> EnumerateCandidateSplits(string word) {
             for (int splitAt = MinLeftPartLength; splitAt <= word.Length - MinRightPartLength; splitAt++) {
                 yield return (word[..splitAt], word[splitAt..]);

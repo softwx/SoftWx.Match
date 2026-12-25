@@ -136,7 +136,6 @@ namespace SoftWx.Match.PersonBuilder {
             return fields;
         }
 
-        // Reads and validates every row of namegroups.csv up front before any existing database file is overwritten.
         private static List<NameGroupCsvRow> ReadNameGroups(string csvPath) {
             using var reader = new StreamReader(csvPath, Encoding.UTF8);
             ValidateNameGroupsHeader(reader, csvPath);

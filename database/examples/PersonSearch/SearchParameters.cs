@@ -37,7 +37,8 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Weight of the birthdate score (0..1) when a birthdate is provided; <see cref="NameWeight"/> is <c>1 - BirthdateWeight</c>.</summary>
         public double BirthdateWeight { get; set; } = 0.60;
 
-        /// <summary>Weight of the name score when a birthdate is provided (<c>1 - BirthdateWeight</c>, rounded to <see cref="SearchConstants.ScoreRoundingDecimals"/> decimals to prevent IEEE-754 drift).</summary>
+        /// <summary>Weight of the name score when a birthdate is provided: <c>1 - BirthdateWeight</c>, rounded because in floating
+        /// point 1 - 0.7 is 0.30000000000000004.</summary>
         public double NameWeight => Math.Round(1.0 - BirthdateWeight, SearchConstants.ScoreRoundingDecimals);
 
         /// <summary>The fewest people the database must have for matches on rare names to score a little higher, and matches
@@ -128,7 +129,7 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Whether <c>Amphone</c> phonetic code lookup (filtered by <see cref="PhoneticBlockingMinDamerau"/>) is included in name blocking.</summary>
         public bool UseAmphoneBlocking { get; set; } = true;
 
-        /// <summary>Minimum <c>DamerauOSA</c> similarity (0..1) required for an <c>Amphone</c>-only word to survive Pass 1 of name blocking.</summary>
+        /// <summary>Minimum <c>DamerauOSA</c> similarity (0..1) a word needs to be included in name blocking when only its <c>Amphone</c> code matches.</summary>
         public double PhoneticBlockingMinDamerau { get; set; } = 0.65;
 
         /// <summary>Whether spaced-vs-fused word expansion (adjacent pair fusion and long-word splitting) is enabled during name blocking.</summary>
@@ -139,14 +140,14 @@ namespace SoftWx.Match.PersonSearch {
         /// other spellings and name-group links. 0 turns this off.</summary>
         public int RareWordMaxFrequency { get; set; } = 10;
 
-        /// <summary>Maximum number of candidates returned by name blocking (1..50,000).</summary>
+        /// <summary>Maximum number of candidates returned by name blocking, from <see cref="MaxNameCandidatesMin"/> to
+        /// <see cref="MaxNameCandidatesMax"/>.</summary>
         public int MaxNameCandidates { get; set; } = 1000;
 
         public static SearchParameters CreateDefault() => new();
 
         public SearchParameters Clone() => (SearchParameters)MemberwiseClone();
 
-        // Gets the short-key penalty for a simplified key length (1..3), or 0 for longer/empty keys.
         internal double ShortKeyPenalty(int keyLength) => keyLength switch {
             1 => ShortKey1Penalty,
             2 => ShortKey2Penalty,
@@ -154,7 +155,7 @@ namespace SoftWx.Match.PersonSearch {
             _ => 0.0
         };
 
-        // Subtracts a penalty from a raw similarity, clamped to [0, 1] and rounded to SearchConstants.ScoreRoundingDecimals.
+        // Subtracts a penalty from a similarity and rounds the result, which is never below 0.
         internal static double ApplyPenalty(double rawSimilarity, double penalty) =>
             Math.Max(0.0, Math.Round(rawSimilarity - penalty, SearchConstants.ScoreRoundingDecimals));
 

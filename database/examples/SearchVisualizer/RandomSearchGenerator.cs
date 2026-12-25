@@ -77,7 +77,6 @@ namespace SoftWx.Match.SearchVisualizer {
         private const string LabelDoubledLetter = "doubled letter";
         private const string LabelSpellingVariant = "spelling variant";
 
-        // Picks a random person with a birthdate from the database and mangles their name and/or birthdate.
         public static RandomSearchSample Generate(IVisualizerDatabase database, SearchParameters parameters, Random? random = null) {
             ArgumentNullException.ThrowIfNull(parameters);
             random ??= Random.Shared;
@@ -92,7 +91,6 @@ namespace SoftWx.Match.SearchVisualizer {
                 (word, rng) => TryLookupDatabaseVariant(database, word, parameters, rng));
         }
 
-        // Avoids cancelling add+drop edits on one sample and guarantees output differs from the source person.
         private static RandomSearchSample MangleCore(
             int personId,
             string origGiven,
@@ -116,7 +114,7 @@ namespace SoftWx.Match.SearchVisualizer {
                 applied.Add(dobLabel);
             }
 
-            // Strictly guarantee the returned query is never an exact match to the source record.
+            // Make sure that something is different from the source person.
             if (IsExactMatch(origGiven ?? "", origFamily ?? "", origDob, given, family, dob)) {
                 applied.Clear();
                 if (TryApplySpellingOrTypo(given, family, random, dbVariantLookup, out given, out family, out string? spellingLabel)) {
@@ -133,7 +131,7 @@ namespace SoftWx.Match.SearchVisualizer {
                 }
             }
 
-            // Always on top of another change, because matching reads 0 as o.
+            // Never the only change: matching reads 0 as o, so this alone would still be an exact match.
             if (random.NextDouble() < ZeroForOChance && TryEditEitherField(given, family, random, TryTypeZeroForO, out given, out family)) {
                 applied.Add("0 for o");
             }
@@ -296,7 +294,6 @@ namespace SoftWx.Match.SearchVisualizer {
             return false;
         }
 
-        // Asks the database for real same-Simplified spelling variants and reviewed SimplifiedNameGroup variants.
         private static (string Variant, string Label)? TryLookupDatabaseVariant(
             IVisualizerDatabase database,
             string rawWord,
@@ -353,7 +350,6 @@ namespace SoftWx.Match.SearchVisualizer {
             return false;
         }
 
-        // Returns true if the mangled query is unchanged from the source record (case-insensitive on name text).
         private static bool IsExactMatch(
             string origGiven,
             string origFamily,
@@ -462,7 +458,6 @@ namespace SoftWx.Match.SearchVisualizer {
             return true;
         }
 
-        // Replaces one randomly chosen letter o with the digit 0.
         private static bool TryTypeZeroForO(string field, Random random, out string result) {
             result = field;
             int[] positions = Enumerable.Range(0, field.Length).Where(i => field[i] is 'o' or 'O').ToArray();

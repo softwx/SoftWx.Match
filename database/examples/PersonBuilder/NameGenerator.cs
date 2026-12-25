@@ -298,12 +298,10 @@ namespace SoftWx.Match.PersonBuilder {
             }
         }
 
-        // Picks one ordinary given name.
         private string PickGiven(NameSource source, Random random) => source == NameSource.Wikidata
             ? wikidataOtherGiven[random.Next(wikidataOtherGiven.Length)]
             : FormatNcWord(NameDataSources.SampleWeighted(sources.GivenWords, random), random);
 
-        // Picks one ordinary family name.
         private string PickFamily(NameSource source, Random random) => source == NameSource.Wikidata
             ? sources.WikidataFamily[random.Next(sources.WikidataFamily.Length)]
             : FormatNcWord(NameDataSources.SampleWeighted(sources.FamilyWords, random), random);

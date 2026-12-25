@@ -491,10 +491,11 @@ dotnet publish examples/PersonBuilder -p:PublishProfile=linux-x64
 
 ## Interactive Search, Blocking & Scoring (`examples/PersonSearch` & `examples/SearchVisualizer`)
 
-`examples/PersonSearch` implements the full two-stage search pipeline over SQLite: Stage-1 candidate blocking using
-**pure, UDF-free SQL** (no custom SQLite functions and no temp tables) plus Stage-2 in-memory C# scoring (`WordSimilarityScorer` and `CandidateScorer`). `examples/SearchVisualizer`
-is a cross-platform Avalonia desktop app (Windows & Linux) that displays scored, ranked candidates separated by
-**Solid**, **Possible**, and **No Match** dividers, and lets you tune every blocking and scoring lever:
+`examples/PersonSearch` implements the full two-stage search pipeline over SQLite: Stage 1, candidate blocking using
+**pure, UDF-free SQL** (no custom SQLite functions and no temp tables), and Stage 2, in-memory C# scoring
+(`WordSimilarityScorer` and `CandidateScorer`). `examples/SearchVisualizer` is a cross-platform Avalonia desktop app
+(Windows & Linux) that displays scored, ranked candidates separated by **Solid**, **Possible**, and **No Match** dividers,
+and lets you tune every blocking and scoring lever:
 
 ```bash
 dotnet publish examples/PersonBuilder -p:PublishProfile=win-x64
@@ -528,15 +529,15 @@ dotnet publish examples/SearchVisualizer -p:PublishProfile=win-x64
     word splits into two stored words, as `Kathleenjoseph` does, sharing the rarer of the two is enough.
     Everyone born on the exact date is scored: with an exact birthdate, the name needs a score of only 0.50 to be a
     possible match at the default settings, which a name misspelled in every word can still reach without sharing one.
-  - **Name-only search (no birthdate):** runs 2-pass pure-SQL name blocking — Pass 1 looks up Exact, Simplified,
+  - **Name-only search (no birthdate):** first finds the words to look for: Exact, Simplified,
     reviewed `SimplifiedNameGroup` links (filterable by `Spelling`, `Nickname`, `Abbreviation`, `Cultural`), optional
     `Amphone` codes (filtered in C# with `DamerauOSA` before joining `PersonNameToNameWord`), and optional spaced/fused
-    variants; Pass 2 pre-filters qualifying `PersonNameId`s before multi-slot aggregation (`block_by_name.sql`, `>= 2`
-    substantive slots or single-rare-word rescue) and uses a streamlined single-slot query (`block_by_name_single.sql`)
-    when only one substantive word is searched. Low-weight words (particles, suffixes) fill missing slots: a search of
-    only low-weight words uses two of them as the slots, and a one-word search that hits `MaxNameCandidates` reruns
-    with its heaviest low-weight word as a required second slot. Name-only blocking still misses some near spellings;
-    see [Extending Name-Only Blocking](#extending-name-only-blocking).
+    variants. Then it finds the people with those words: it pre-filters qualifying `PersonNameId`s before multi-slot
+    aggregation (`block_by_name.sql`, `>= 2` substantive slots or single-rare-word rescue) and uses a streamlined
+    single-slot query (`block_by_name_single.sql`) when only one substantive word is searched. Low-weight words
+    (particles, suffixes) fill missing slots: a search of only low-weight words uses two of them as the slots, and
+    a one-word search that hits `MaxNameCandidates` reruns with its heaviest low-weight word as a required second slot.
+    Name-only blocking still misses some near spellings; see [Extending Name-Only Blocking](#extending-name-only-blocking).
 - **Stage 2 — Candidate scoring & ranking (`CandidateScorer`, `NameScorer`, `WordPairing`, `WordSimilarityScorer`):**
   - Batch-fetches candidate words (`fetch_candidate_words.sql`, deduplicating decoded `NameWord` strings by `NameWordId`)
     and reviewed group links (`fetch_group_links.sql`) in zero-N+1 queries, then scores every word pair. `WordSimilarityScorer`

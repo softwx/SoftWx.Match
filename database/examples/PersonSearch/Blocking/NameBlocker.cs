@@ -24,7 +24,8 @@ namespace SoftWx.Match.PersonSearch {
         // The least a sound-alike word can count when ranking people, however high the Amphone penalty is set.
         private const double MinPhoneticScore = 0.05;
 
-        // Name-only blocking: Query 1 here, then BlockBySlots for the slot words.
+        // Finds the people for a search with no birthdate: looks up its words (Query 1), then calls BlockBySlots with the words
+        // that must match.
         public static NameBlockOutput FindPeople(ISearchDatabase database, string stdGiven, string stdFamily, SearchParameters parameters) {
             (List<QueryToken> tokens, Dictionary<string, NameWordRow> exactRows) =
                 SearchWords.LookUp(database, stdGiven, stdFamily, parameters);
@@ -75,8 +76,8 @@ namespace SoftWx.Match.PersonSearch {
             List<ResolvedFusedToken> resolvedFused = ResolveFusedTokens(slotTokens, fusedTokens, slotByTokenIndex);
             int minRequiredSlots = Math.Min(slotTokens.Count, MinMatchedSlots);
 
-            // Query 2: single combined Pass-1 expansion (Simplified + Reviewed Groups + Amphone).
-            ExpandedWords expanded = ExpandPass1Words(database, slotTokens, resolvedFused, parameters);
+            // Query 2: find the stored words related to these by simplified key, name group, or sound.
+            ExpandedWords expanded = FindRelatedWords(database, slotTokens, resolvedFused, parameters);
 
             // Work out how well each related word matches its slot.
             var matches = new SlotMatches();
@@ -88,7 +89,7 @@ namespace SoftWx.Match.PersonSearch {
                 AddFusedMatches(matches, fused, exactRows, expanded, parameters);
             }
 
-            // Build split pairs directly from the exactRows already fetched in Query 1.
+            // Query 1 already looked up the two parts of any word that may be two joined.
             List<SplitWordMatch> splitPairs = parameters.UseSpacedFusedBlocking
                 ? BuildSplitPairs(exactRows, slotTokens, slotByTokenIndex)
                 : [];
@@ -97,7 +98,7 @@ namespace SoftWx.Match.PersonSearch {
                 return new NameBlockOutput([], false, 0, filteredPhoneticCount, Notice: null);
             }
 
-            // Query 3 (Pass 2): find the people whose names contain these words.
+            // Query 3: find the people whose names contain these words.
             (List<CandidatePerson> candidates, bool truncated) = FindNameCandidates(
                 database,
                 matches.All,
@@ -210,7 +211,7 @@ namespace SoftWx.Match.PersonSearch {
             return resolvedFused;
         }
 
-        private static ExpandedWords ExpandPass1Words(
+        private static ExpandedWords FindRelatedWords(
             ISearchDatabase database,
             List<QueryToken> slotTokens,
             List<ResolvedFusedToken> resolvedFused,

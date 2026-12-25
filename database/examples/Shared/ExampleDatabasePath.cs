@@ -9,10 +9,7 @@ using System.IO;
 namespace SoftWx.Match.Examples {
     // Finds the example database for PersonBuilder and SearchVisualizer. This file is compiled into both apps.
     internal static class ExampleDatabasePath {
-        // Used when no path is given and the environment variable is not set.
         public const string DefaultFileName = "people.db";
-
-        // Environment variable that overrides the default database path.
         public const string EnvVarName = "SOFTWX_EXAMPLE_DB";
 
         // Returns the full path from the command line, else the environment variable, else people.db next to the

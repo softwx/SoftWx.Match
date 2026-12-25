@@ -37,8 +37,8 @@ namespace SoftWx.Match.PersonSearch {
     /// <param name="Score">Configured score (0..1) for this variant.</param>
     public sealed record BirthdateVariant(DateOnly Date, BirthdateMatchKind Kind, double Score);
 
-    /// <summary>Generates valid exact and fuzzy birthdate variants without crossing month or year boundaries on
-    /// off-by-1 edits, and parses user birthdate inputs in ISO (<c>YYYY-MM-DD</c>) or US (<c>M/d/yyyy</c>) format.</summary>
+    /// <summary>Reads the birthdate entered for a search, and lists the dates to look for: that one, and those it could have
+    /// been if it was mistyped. A day or month that is off by 1 never moves into another month or year.</summary>
     public static class BirthdateVariants {
         private static readonly string[] AcceptedDateFormats = [SearchConstants.IsoDateFormat, "M/d/yyyy"];
 

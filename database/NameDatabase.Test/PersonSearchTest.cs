@@ -15,7 +15,7 @@ using SoftWx.Match.PersonSearch;
 using SoftWx.Match.PersonSearch.Sqlite;
 
 namespace SoftWx.Match.NameDatabase.Test {
-    /// <summary>Tests for Phase 2 Stage-1 candidate blocking, birthdate variants, parameters, and random search generation.</summary>
+    /// <summary>Tests for candidate blocking (Stage 1), birthdate variants, parameters, and random search generation.</summary>
     [TestClass]
     public sealed class PersonSearchTest {
         [TestMethod]

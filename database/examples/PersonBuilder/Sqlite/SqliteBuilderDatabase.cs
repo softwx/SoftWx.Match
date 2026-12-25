@@ -121,8 +121,6 @@ namespace SoftWx.Match.PersonBuilder.Sqlite {
             transaction.Commit();
         }
 
-        // Inserts people and their raw names using reused parameterized commands, then lets
-        // PersonNameDatabase.UpdatePendingNames build the standardized names, words, and links.
         public void AddPeople(IReadOnlyCollection<GeneratedPerson> people) {
             using (SqliteTransaction transaction = connection.BeginTransaction()) {
                 using SqliteCommand insertPerson = connection.CreateCommand();

@@ -11,7 +11,7 @@
 --   @MatchWordsJson : JSON array of {id, slot, weight, type, rare, fullFused}
 --   @SplitPairsJson : JSON array of {left, right, slot, weight, type} (may be '[]')
 --   @Tie            : same-NameType priority tiebreaker (e.g. 1e-6)
---   @MinSlots       : minimum distinct substantive slots & candidate positions required (2 for multi-word; single-slot queries use block_by_name_single.sql, though @MinSlots = 1 remains supported)
+--   @MinSlots       : minimum distinct slots & candidate positions required (2 for multi-word; single-slot queries use block_by_name_single.sql, though @MinSlots = 1 remains supported)
 --   @LimitPlusOne   : MaxNameCandidates + 1 (detects truncation in a single pass)
 WITH MatchWord AS MATERIALIZED (
     SELECT CAST(json_extract(value, '$.id') AS INTEGER) AS NameWordId,

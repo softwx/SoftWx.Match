@@ -30,9 +30,10 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Finds the candidate people for a search (Stage 1).</summary>
         /// <remarks>
         /// <para>With a birthdate, finds everyone born on that date or one of its likely typo forms (see
-        /// <see cref="BirthdateVariants"/>). When a name was entered, people born on a typo form are kept only if they share
-        /// at least one name word with the query. Everyone born on the exact date is kept, because their name can be
-        /// badly misspelled and still score high enough to be a possible match.</para>
+        /// <see cref="BirthdateVariants"/>). When a name was entered, people born on a typo form are kept only if a
+        /// word of their name is the same as one in the query, or related to it by simplified key, name group, or phonetic
+        /// code. Everyone born on the exact date is kept, because their name can be badly misspelled and still score high
+        /// enough to be a possible match.</para>
         /// <para>With only a name, finds people whose names match at least two of the query's words, or one word that
         /// is rare enough, through exact words, simplified keys, reviewed name groups, phonetic codes, and spaced/fused
         /// forms as the parameters allow, keeping at most <see cref="SearchParameters.MaxNameCandidates"/> people.</para>

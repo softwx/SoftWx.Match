@@ -55,11 +55,11 @@ namespace SoftWx.Match.PersonSearch {
     /// <summary>One <c>PersonName</c> row belonging to a retrieved candidate person.</summary>
     public sealed record CandidateName(int PersonNameId, string GivenNames, string FamilyNames);
 
-    /// <summary>One candidate <c>Person</c> returned by Stage-1 blocking, carrying its best/primary name and any alternate names.</summary>
+    /// <summary>One candidate <c>Person</c> returned by Stage 1, carrying its best/primary name and any alternate names.</summary>
     /// <param name="PrimaryName">Highest-priority (or first) name row for display.</param>
-    /// <param name="MatchedNameSlots">Number of distinct substantive query slots matched in Pass 2.</param>
+    /// <param name="MatchedNameSlots">How many of the search's words the name matched; 0 in a birthdate search.</param>
     /// <param name="UsedRareWordRescue">True when a multi-word query surfaced this candidate via rare-word rescue.</param>
-    /// <param name="BlockingPriority">Stage-1 ranking priority used when capping candidates.</param>
+    /// <param name="BlockingPriority">Stage 1 ranking priority used when capping candidates.</param>
     public sealed record CandidatePerson(
         int PersonId,
         DateOnly? Birthdate,
@@ -71,10 +71,10 @@ namespace SoftWx.Match.PersonSearch {
         bool UsedRareWordRescue,
         double BlockingPriority);
 
-    /// <summary>Output of Stage-1 candidate blocking, including timing and diagnostic counters.</summary>
+    /// <summary>The Stage 1 result, including timing and diagnostic counters.</summary>
     /// <param name="Truncated">True when name blocking hit <see cref="SearchParameters.MaxNameCandidates"/>.</param>
     /// <param name="BirthdateVariantCount">Number of birthdate variants probed (0 for name-only mode).</param>
-    /// <param name="ExpandedWordCount">Number of distinct <c>NameWord</c> IDs in Pass-1 expansion.</param>
+    /// <param name="ExpandedWordCount">How many different stored words were looked for: the search's words and related ones.</param>
     /// <param name="FilteredPhoneticWordCount">Count of Amphone candidates rejected by the Damerau filter.</param>
     public sealed record BlockingResult(
         IReadOnlyList<CandidatePerson> Candidates,
@@ -226,7 +226,7 @@ namespace SoftWx.Match.PersonSearch {
         int SolidCount,
         int PossibleCount,
         int NoMatchCount) {
-        /// <summary>Combined Stage-1 blocking + Stage-2 scoring wall time.</summary>
+        /// <summary>The time Stage 1 and Stage 2 took together.</summary>
         public TimeSpan TotalElapsed => Blocking.Elapsed + ScoringElapsed;
     }
 }
