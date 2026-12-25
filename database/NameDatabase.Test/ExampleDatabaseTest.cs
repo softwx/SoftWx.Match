@@ -78,12 +78,14 @@ namespace SoftWx.Match.NameDatabase.Test {
             return connection;
         }
 
-        // The definitions of the tables, indexes, views and triggers, and the rows of every table, as text.
+        // The definitions of the tables, indexes, views and triggers, the rows of every table, and the last ID each
+        // table gave out (which stays higher after rows are added and then deleted), as text.
         private static List<string> Contents(SqliteConnection connection) {
             List<string> rows = Query(connection, "SELECT type, name, sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name");
             foreach (string table in Query(connection, "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")) {
                 rows.AddRange(Query(connection, $"SELECT * FROM \"{table}\"").Order(StringComparer.Ordinal).Select(row => $"{table}|{row}"));
             }
+            rows.AddRange(Query(connection, "SELECT name, seq FROM sqlite_sequence ORDER BY name").Select(row => $"Last ID|{row}"));
             return rows;
         }
 

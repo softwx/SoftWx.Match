@@ -228,7 +228,9 @@ Data/*.bak
 Data/*.bak.csv
 Data/namegroups.new.csv
 
-# Generated sample SQLite databases created by database/examples/ apps (database/sqlite/example.db stays tracked)
-database/examples/**/*.db
-database/examples/**/*.db-wal
-database/examples/**/*.db-shm
+# SQLite databases, such as the sample ones the database/examples/ apps create. Only the small example is tracked.
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+!database/sqlite/example.db
