@@ -565,6 +565,8 @@ dotnet publish examples/SearchVisualizer -p:PublishProfile=win-x64
     - Each pair of full words adds `NameWeight × 0.0175 × log10(people / (500 × count)) × similarity`, where `count` is
       `NameWord.Frequency` of the pair's more common word, and `similarity` leaves out the penalties for words in a
       different field or position. A word that 1 person in 500 has changes nothing.
+    - When two words were joined to match one (`Mary Ann` / `Maryann`), the `log10` parts of the two are added, so that a
+      rare way to write two common names doesn't look like a rare name.
     - Unmatched words don't count, because they already have penalties. The total is limited to ±0.05.
     - A perfect match of everything searched for always stays 1. Otherwise the boost closes at most half of the gap to 1,
       so only a perfect match scores 1.

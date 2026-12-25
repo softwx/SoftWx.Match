@@ -21,7 +21,9 @@ namespace SoftWx.Match.NameDatabase.Test {
 
         // How many of the 500,000 people have each word. Words that aren't listed aren't stored.
         private static readonly Dictionary<string, int> Frequencies = new() {
-            ["john"] = 5_700, ["smith"] = 6_579, ["miller"] = 2_439, ["shanikqua"] = 2, ["shanikwa"] = 2, ["neutral"] = 1_000
+            ["john"] = 5_700, ["smith"] = 6_579, ["miller"] = 2_439, ["shanikqua"] = 2, ["shanikwa"] = 2, ["neutral"] = 1_000,
+            ["marie"] = 7_900, ["gregory"] = 1_500, ["walton"] = 210, ["mariegregory"] = 1,
+            ["dyke"] = 10, ["vandyke"] = 100, ["berg"] = 400, ["vanberg"] = 20
         };
 
         [TestMethod]
@@ -120,6 +122,37 @@ namespace SoftWx.Match.NameDatabase.Test {
             Assert.IsTrue(pinklewaite > 0.0);
             Assert.AreEqual(pinklewaite, Compare("s", "pinklewaite", "shanikqua", "pinklewaite", p).RarityAdjustment, Rounding);
             Assert.AreEqual(pinklewaite, Compare("neutral", "pinklewaite jr", "neutral", "pinklewaite jr", p).RarityAdjustment, Rounding);
+        }
+
+        [TestMethod]
+        public void JoinedWordsAreAsRareAsTheTwoWordsTheyAreMadeOf() {
+            SearchParameters p = SearchParameters.CreateDefault();
+            const double tenfold = 0.4 * 0.0175;
+
+            // Only one person has "mariegregory", but Marie and Gregory are both common.
+            NameComparison spaced = Compare("marie gregory", "walton", "marie gregory", "walton", p);
+            NameComparison joined = Compare("marie gregory", "walton", "mariegregory", "walton", p);
+            WordAlignmentDetail pair = joined.Details!.Matches[0];
+            Assert.IsTrue(pair.IsSpacedFused);
+            Assert.AreEqual(
+                tenfold * (Math.Log10(1_000.0 / 7_900) + Math.Log10(1_000.0 / 1_500)) * pair.BaseSimilarity, pair.RarityAdjustment, Rounding);
+            Assert.AreEqual(joined.RarityAdjustment, Compare("mariegregory", "walton", "marie gregory", "walton", p).RarityAdjustment);
+
+            // With a near-miss birthdate, the person whose name is written the same way comes first.
+            double spacedScore = CandidateScorer.CombineScores(0.85, spaced.Score, p, spaced.RarityAdjustment).Score;
+            double joinedScore = CandidateScorer.CombineScores(0.85, joined.Score, p, joined.RarityAdjustment).Score;
+            Assert.IsTrue(joinedScore < spacedScore, $"{joinedScore} should be below {spacedScore}.");
+
+            // Low-weight words such as "van" don't count, and the more common way to write the name decides.
+            AssertFamilyRarity("van dyke", "vandyke", 100);
+            AssertFamilyRarity("van berg", "vanberg", 400);
+
+            void AssertFamilyRarity(string spacedFamily, string joinedFamily, int frequency) {
+                NameComparison result = Compare("neutral", spacedFamily, "neutral", joinedFamily, p);
+                WordAlignmentDetail family = result.Details!.Matches[1];
+                Assert.IsTrue(family.IsSpacedFused);
+                Assert.AreEqual(tenfold * Math.Log10(1_000.0 / frequency) * family.BaseSimilarity, family.RarityAdjustment, Rounding);
+            }
         }
 
         [TestMethod]
@@ -226,7 +259,7 @@ namespace SoftWx.Match.NameDatabase.Test {
                 WordSimilarityScorer.CreateDefault(p, null), p, rarity: rarity, includeWordDetails: true);
 
             static NameWord[] Words(string names) => [.. names.Split(' ').Select(w =>
-                NameWord.Create(w, w == "jr" ? 0.1 : 1.0) with { Frequency = Frequencies.GetValueOrDefault(w) })];
+                NameWord.Create(w, w is "jr" or "van" ? 0.1 : 1.0) with { Frequency = Frequencies.GetValueOrDefault(w) })];
         }
     }
 }

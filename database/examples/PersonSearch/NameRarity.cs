@@ -22,6 +22,9 @@ namespace SoftWx.Match.PersonSearch {
         //     1 person in 5,000 has the word:    +0.007
         //     1 person in 50,000 has the word:   +0.014
         //
+        // When two words were joined to match one, such as "mary ann" and "maryann", the log10 parts of the two are added.
+        // Otherwise a rare way to write two common names would look like a rare name.
+        //
         // The adjustments of a name's pairs are added together and kept within ±MaxAdjustment. The total is added to the
         // combined score, but a boost closes at most MaxShareOfGap of the gap to 1, and a perfect match stays 1.
         //
@@ -68,10 +71,19 @@ namespace SoftWx.Match.PersonSearch {
         // Initials and low-weight words such as "de" say nothing about rarity.
         internal double ForPair(ScoredToken query, ScoredToken candidate, double similarity) {
             if (!query.IsFullName || !candidate.IsFullName) return 0.0;
-            int frequency = Math.Max(1, Math.Max(query.Info.Frequency, candidate.Info.Frequency));
-            // neutralFrequency / frequency is the same as N / NeutralPeoplePerUse in the formula above.
-            return adjustmentPerTenfold * Math.Log10(neutralFrequency / frequency) * similarity;
+            return adjustmentPerTenfold * Math.Min(TenfoldsRarer(query), TenfoldsRarer(candidate)) * similarity;
         }
+
+        // The log10 part of the formula above, which is below 0 for a common word.
+        private double TenfoldsRarer(ScoredToken token) => token.JoinedFrom is { } pair
+            ? TenfoldsRarer(pair.Left) + TenfoldsRarer(pair.Right)
+            : TenfoldsRarer(token.Info);
+
+        // neutralFrequency / frequency is the same as N / NeutralPeoplePerUse in the formula. A word that isn't stored counts
+        // as if one person had it.
+        private double TenfoldsRarer(NameWord word) => word.Weight < SearchConstants.FullWordWeight
+            ? 0.0
+            : Math.Log10(neutralFrequency / Math.Max(1, word.Frequency));
 
         // The adjustment for a whole name, from the sum of its matched pairs. Unmatched words don't count here; the name score
         // already has penalties for them.
