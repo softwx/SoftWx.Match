@@ -90,6 +90,17 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        [DataRow("0001-01-01", "0001-01-01,0001-01-02,0001-02-01,0002-01-01,0010-01-01,0011-01-01")]
+        [DataRow("0010-06-05", "0001-06-05,0009-06-05,0010-05-05,0010-05-06,0010-06-04,0010-06-05,0010-06-06,0010-07-05,0011-06-05,0020-06-05")]
+        [DataRow("9999-12-31", "9899-12-31,9989-12-31,9998-12-31,9999-12-13,9999-12-30,9999-12-31")]
+        public void BirthdateVariantsStayWithinTheYearsThatExist(string birthdate, string expected) {
+            IEnumerable<string> dates = BirthdateVariants
+                .GetVariants(DateOnly.ParseExact(birthdate, "yyyy-MM-dd"), SearchParameters.CreateDefault(), new DateOnly(2026, 6, 1))
+                .Select(v => v.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            Assert.AreEqual(expected, string.Join(",", dates.Order(StringComparer.Ordinal)));
+        }
+
+        [TestMethod]
         public void FutureBirthdateGetsCenturyVariantOnly() {
             SearchParameters p = SearchParameters.CreateDefault();
             var today = new DateOnly(2026, 6, 1);

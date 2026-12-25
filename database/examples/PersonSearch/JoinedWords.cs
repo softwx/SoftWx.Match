@@ -61,17 +61,17 @@ namespace SoftWx.Match.PersonSearch {
             }
 
             if (collapsed == null) return source;
-
-            // Renumber 1-based positions within each NameType so subsequent tokens don't incur artificial position offsets.
-            int givenPos = 0, familyPos = 0;
-            for (int k = 0; k < collapsed.Count; k++) {
-                ScoredToken t = collapsed[k];
-                int newPos = t.NameType == NameType.Given ? ++givenPos : ++familyPos;
-                if (newPos != t.Position) {
-                    collapsed[k] = t with { Position = newPos };
-                }
-            }
+            RenumberPositions(collapsed);
             return collapsed;
+        }
+
+        // Renumbers the words of each field from 1, so that the words after a joined pair don't look out of place.
+        private static void RenumberPositions(List<ScoredToken> words) {
+            int givenPos = 0, familyPos = 0;
+            for (int k = 0; k < words.Count; k++) {
+                int position = words[k].NameType == NameType.Given ? ++givenPos : ++familyPos;
+                words[k] = words[k] with { Position = position };
+            }
         }
 
         private static int FindFusedTargetIndex(List<ScoredToken> other, string fusedWord, string fusedSimp) {

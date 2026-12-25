@@ -64,6 +64,8 @@ namespace SoftWx.Match.PersonBuilder {
         }
 
         internal static bool TryParseArgs(string[] args, out BuilderOptions? options, out string? error) {
+            options = null;
+            error = null;
             int count = DefaultCount;
             bool countSet = false;
             string? dbPath = null;
@@ -77,37 +79,23 @@ namespace SoftWx.Match.PersonBuilder {
                     case "-h":
                     case "--help":
                         options = new BuilderOptions(count, ExampleDatabasePath.Resolve(dbPath), seed, force, ShowHelp: true);
-                        error = null;
                         return true;
                     case "--count":
-                        if (i + 1 >= args.Length || !int.TryParse(args[++i], CultureInfo.InvariantCulture, out count)) {
-                            options = null;
-                            error = "--count requires an integer value.";
-                            return false;
-                        }
+                        if (!TryReadInt(args, ref i, out count, out error)) return false;
                         countSet = true;
                         break;
                     case "--db":
                         if (i + 1 >= args.Length) {
-                            options = null;
                             error = "--db requires a file path.";
                             return false;
                         }
                         dbPath = args[++i];
                         break;
                     case "--seed":
-                        if (i + 1 >= args.Length || !int.TryParse(args[++i], CultureInfo.InvariantCulture, out seed)) {
-                            options = null;
-                            error = "--seed requires an integer value.";
-                            return false;
-                        }
+                        if (!TryReadInt(args, ref i, out seed, out error)) return false;
                         break;
                     case "--people-per-birthdate":
-                        if (i + 1 >= args.Length || !int.TryParse(args[++i], CultureInfo.InvariantCulture, out int average)) {
-                            options = null;
-                            error = "--people-per-birthdate requires an integer value.";
-                            return false;
-                        }
+                        if (!TryReadInt(args, ref i, out int average, out error)) return false;
                         peoplePerBirthdate = average;
                         break;
                     case "--force":
@@ -118,21 +106,18 @@ namespace SoftWx.Match.PersonBuilder {
                             countSet = true;
                             break;
                         }
-                        options = null;
                         error = $"Unrecognized argument: '{arg}'.";
                         return false;
                 }
             }
 
             if (count < 1 || count > NameGenerator.MaxPeople) {
-                options = null;
                 error = $"Count must be between 1 and {NameGenerator.MaxPeople:N0} (got {count:N0}).";
                 return false;
             }
 
             int minPeoplePerBirthdate = NameGenerator.ComputeMinPeoplePerBirthdate(count);
             if (peoplePerBirthdate < minPeoplePerBirthdate) {
-                options = null;
                 error = $"--people-per-birthdate must be at least {minPeoplePerBirthdate:N0} for {count:N0} people " +
                     $"(got {peoplePerBirthdate:N0}). Birthdates can't start before {NameGenerator.EarliestDate.Year}.";
                 return false;
@@ -140,8 +125,16 @@ namespace SoftWx.Match.PersonBuilder {
 
             options = new BuilderOptions(
                 count, ExampleDatabasePath.Resolve(dbPath), seed, force, ShowHelp: false, peoplePerBirthdate);
-            error = null;
             return true;
+        }
+
+        // Reads the number after the option at args[i], and moves i on to it.
+        private static bool TryReadInt(string[] args, ref int i, out int value, out string? error) {
+            string option = args[i++];
+            value = 0;
+            bool isNumber = i < args.Length && int.TryParse(args[i], CultureInfo.InvariantCulture, out value);
+            error = isNumber ? null : $"{option} requires an integer value.";
+            return isNumber;
         }
 
         internal static void Build(BuilderOptions options, TextWriter output, NameDataSources? preloadedSources = null) {

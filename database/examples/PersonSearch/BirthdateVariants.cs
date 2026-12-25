@@ -70,8 +70,10 @@ namespace SoftWx.Match.PersonSearch {
             ArgumentNullException.ThrowIfNull(parameters);
             var byDate = new Dictionary<DateOnly, BirthdateVariant>(12);
 
-            void Offer(DateOnly candidate, BirthdateMatchKind kind, double score) {
-                if (score <= 0.0) return;
+            // Adds a date, unless its rule is turned off (a score of 0) or there is no such date.
+            void Offer(int y, int m, int d, BirthdateMatchKind kind, double score) {
+                if (score <= 0.0 || y is < 1 or > 9999 || m is < 1 or > 12 || d < 1 || d > DateTime.DaysInMonth(y, m)) return;
+                var candidate = new DateOnly(y, m, d);
                 if (!byDate.TryGetValue(candidate, out BirthdateVariant? existing)
                     || score > existing.Score
                     || (score == existing.Score && kind < existing.Kind)) {
@@ -79,76 +81,38 @@ namespace SoftWx.Match.PersonSearch {
                 }
             }
 
-            int year = birthdate.Year;
-            int month = birthdate.Month;
-            int day = birthdate.Day;
-
-            Offer(birthdate, BirthdateMatchKind.Exact, 1.0);
-
-            if (parameters.BirthdateTransposedDayMonthScore > 0.0
-                && month != day && day <= 12 && month <= DateTime.DaysInMonth(year, day)) {
-                Offer(new DateOnly(year, day, month), BirthdateMatchKind.TransposedDayMonth, parameters.BirthdateTransposedDayMonthScore);
-            }
+            (int year, int month, int day) = birthdate;
+            Offer(year, month, day, BirthdateMatchKind.Exact, 1.0);
+            Offer(year, day, month, BirthdateMatchKind.TransposedDayMonth, parameters.BirthdateTransposedDayMonthScore);
 
             // Strictly two non-zero digits (no zero-padded swaps like 01 <-> 10 or 20 <-> 02).
-            if (parameters.BirthdateTransposedDayDigitsScore > 0.0 && day >= 10 && day % 10 != 0) {
-                int swappedDay = (day % 10) * 10 + (day / 10);
-                if (swappedDay != day && swappedDay <= DateTime.DaysInMonth(year, month)) {
-                    Offer(new DateOnly(year, month, swappedDay), BirthdateMatchKind.TransposedDayDigits, parameters.BirthdateTransposedDayDigitsScore);
-                }
+            if (day >= 10 && day % 10 != 0) {
+                Offer(year, month, SwapDigits(day), BirthdateMatchKind.TransposedDayDigits, parameters.BirthdateTransposedDayDigitsScore);
             }
 
             // Swaps last two year digits, keeping century intact (e.g. 1978 ↔ 1987).
-            if (parameters.BirthdateTransposedYearDigitsScore > 0.0) {
-                int century = (year / 100) * 100;
-                int yy = year % 100;
-                int swappedYear = century + (yy % 10) * 10 + (yy / 10);
-                if (swappedYear != year && swappedYear is >= 1 and <= 9999 && day <= DateTime.DaysInMonth(swappedYear, month)) {
-                    Offer(new DateOnly(swappedYear, month, day), BirthdateMatchKind.TransposedYearDigits, parameters.BirthdateTransposedYearDigitsScore);
-                }
-            }
+            int yearInCentury = year % 100;
+            Offer(year - yearInCentury + SwapDigits(yearInCentury), month, day,
+                BirthdateMatchKind.TransposedYearDigits, parameters.BirthdateTransposedYearDigitsScore);
 
             // Off by 1 (no boundary crossing: models adjacent-key typing mistakes on the top row)
-            if (parameters.BirthdateOffByOneScore > 0.0) {
-                double offScore = parameters.BirthdateOffByOneScore;
-                int daysInMonth = DateTime.DaysInMonth(year, month);
-                if (day > 1) {
-                    Offer(new DateOnly(year, month, day - 1), BirthdateMatchKind.DayOffByOne, offScore);
-                }
-                if (day < daysInMonth) {
-                    Offer(new DateOnly(year, month, day + 1), BirthdateMatchKind.DayOffByOne, offScore);
-                }
-                if (month > 1 && day <= DateTime.DaysInMonth(year, month - 1)) {
-                    Offer(new DateOnly(year, month - 1, day), BirthdateMatchKind.MonthOffByOne, offScore);
-                }
-                if (month < 12 && day <= DateTime.DaysInMonth(year, month + 1)) {
-                    Offer(new DateOnly(year, month + 1, day), BirthdateMatchKind.MonthOffByOne, offScore);
-                }
-                if (year > 1 && day <= DateTime.DaysInMonth(year - 1, month)) {
-                    Offer(new DateOnly(year - 1, month, day), BirthdateMatchKind.YearOffByOne, offScore);
-                }
-                if (year < 9999 && day <= DateTime.DaysInMonth(year + 1, month)) {
-                    Offer(new DateOnly(year + 1, month, day), BirthdateMatchKind.YearOffByOne, offScore);
-                }
-            }
+            double offByOneScore = parameters.BirthdateOffByOneScore;
+            Offer(year, month, day - 1, BirthdateMatchKind.DayOffByOne, offByOneScore);
+            Offer(year, month, day + 1, BirthdateMatchKind.DayOffByOne, offByOneScore);
+            Offer(year, month - 1, day, BirthdateMatchKind.MonthOffByOne, offByOneScore);
+            Offer(year, month + 1, day, BirthdateMatchKind.MonthOffByOne, offByOneScore);
+            Offer(year - 1, month, day, BirthdateMatchKind.YearOffByOne, offByOneScore);
+            Offer(year + 1, month, day, BirthdateMatchKind.YearOffByOne, offByOneScore);
 
             // Off by 10: a typo in the decade digit of the year. The century must stay the same, because 1995 and 2005
             // differ in three digits.
-            if (parameters.BirthdateYearOffByTenScore > 0.0) {
-                double tenScore = parameters.BirthdateYearOffByTenScore;
-                if (year % 100 >= 10 && day <= DateTime.DaysInMonth(year - 10, month)) {
-                    Offer(new DateOnly(year - 10, month, day), BirthdateMatchKind.YearOffByTen, tenScore);
-                }
-                if (year % 100 < 90 && day <= DateTime.DaysInMonth(year + 10, month)) {
-                    Offer(new DateOnly(year + 10, month, day), BirthdateMatchKind.YearOffByTen, tenScore);
-                }
-            }
+            double offByTenScore = parameters.BirthdateYearOffByTenScore;
+            if (yearInCentury >= 10) Offer(year - 10, month, day, BirthdateMatchKind.YearOffByTen, offByTenScore);
+            if (yearInCentury < 90) Offer(year + 10, month, day, BirthdateMatchKind.YearOffByTen, offByTenScore);
 
             // A birthdate in the future is certainly wrong; the likeliest reading is the wrong century (2030 for 1930).
-            if (parameters.BirthdateCenturyScore > 0.0
-                && birthdate > (today ?? DateOnly.FromDateTime(DateTime.Today))
-                && year > 100 && day <= DateTime.DaysInMonth(year - 100, month)) {
-                Offer(new DateOnly(year - 100, month, day), BirthdateMatchKind.CenturyOff, parameters.BirthdateCenturyScore);
+            if (birthdate > (today ?? DateOnly.FromDateTime(DateTime.Today))) {
+                Offer(year - 100, month, day, BirthdateMatchKind.CenturyOff, parameters.BirthdateCenturyScore);
             }
 
             var result = new List<BirthdateVariant>(byDate.Values);
@@ -160,5 +124,7 @@ namespace SoftWx.Match.PersonSearch {
             });
             return result;
         }
+
+        private static int SwapDigits(int twoDigits) => twoDigits % 10 * 10 + twoDigits / 10;
     }
 }
