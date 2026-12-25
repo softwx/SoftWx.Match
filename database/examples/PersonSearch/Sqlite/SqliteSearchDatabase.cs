@@ -340,10 +340,7 @@ namespace SoftWx.Match.PersonSearch.Sqlite {
         private static CandidateName ReadName(SqliteDataReader reader, int firstColumn) => new(
             reader.GetInt32(firstColumn),
             reader.GetString(firstColumn + 1),
-            reader.GetString(firstColumn + 2),
-            reader.GetString(firstColumn + 3),
-            reader.GetString(firstColumn + 4),
-            reader.GetDouble(firstColumn + 5));
+            reader.GetString(firstColumn + 2));
 
         private static void AddToList<TKey, T>(Dictionary<TKey, List<T>> map, TKey key, T value) where TKey : notnull {
             if (!map.TryGetValue(key, out List<T>? list)) {

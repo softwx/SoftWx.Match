@@ -152,10 +152,7 @@ SELECT w.PersonId,
        w.PriorityScore,
        pn.PersonNameId,
        pn.GivenNames,
-       pn.FamilyNames,
-       pn.StandardizedGivenNames,
-       pn.StandardizedFamilyNames,
-       pn.TotalWeight
+       pn.FamilyNames
 FROM Winners w
 JOIN Person p ON p.PersonId = w.PersonId
 JOIN PersonName pn ON pn.PersonId = w.PersonId

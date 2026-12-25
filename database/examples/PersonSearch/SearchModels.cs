@@ -53,13 +53,7 @@ namespace SoftWx.Match.PersonSearch {
     public sealed record SearchQuery(string GivenNames, string FamilyNames, DateOnly? Birthdate);
 
     /// <summary>One <c>PersonName</c> row belonging to a retrieved candidate person.</summary>
-    public sealed record CandidateName(
-        int PersonNameId,
-        string GivenNames,
-        string FamilyNames,
-        string StandardizedGivenNames,
-        string StandardizedFamilyNames,
-        double TotalWeight);
+    public sealed record CandidateName(int PersonNameId, string GivenNames, string FamilyNames);
 
     /// <summary>One candidate <c>Person</c> returned by Stage-1 blocking, carrying its best/primary name and any alternate names.</summary>
     /// <param name="PrimaryName">Highest-priority (or first) name row for display.</param>

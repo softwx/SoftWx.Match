@@ -189,7 +189,9 @@ erDiagram
 - **`PersonName.TotalWeight` is precomputed:** Scoring a candidate match needs the sum of all its word weights as the
   denominator — including words that did *not* match the query. Precomputing `TotalWeight` avoids joining back to every
   unmatched word of every candidate during search. A word appearing twice in a name is counted twice so the denominator
-  stays consistent with word-by-word scoring.
+  stays consistent with word-by-word scoring. The example's scorer (`examples/PersonSearch`) doesn't use it. It reads all
+  of each candidate's words anyway, and adds up their weights itself, because it gives initials a weight of their own and
+  sometimes joins two words into one (`Mary Ann` / `Maryann`).
 - **`SimplifiedNameGroup` has no foreign key to `NameWord`:** Name groups (`Data/namegroups.csv`) are curated
   reference data that cover names you may not have in `NameWord` yet, while most rare names in `NameWord` belong to no
   group. Decoupling them lets you load, update, or replace groups independently of person records. `Reason` is stored

@@ -21,10 +21,7 @@ SELECT p.PersonId,
        p.Birthdate,
        pn.PersonNameId,
        pn.GivenNames,
-       pn.FamilyNames,
-       pn.StandardizedGivenNames,
-       pn.StandardizedFamilyNames,
-       pn.TotalWeight
+       pn.FamilyNames
 FROM Person p
 JOIN PersonName pn ON pn.PersonId = p.PersonId
 WHERE p.Birthdate IS NOT NULL
