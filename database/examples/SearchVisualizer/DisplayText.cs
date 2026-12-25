@@ -14,9 +14,6 @@ namespace SoftWx.Match.SearchVisualizer {
         public static string Birthdate(DateOnly? date) =>
             date?.ToString(SearchConstants.IsoDateFormat, CultureInfo.InvariantCulture) ?? "";
 
-        public static string AlternateNames(CandidatePerson person) =>
-            person.AllNames.Count > 1 ? $"+{person.AllNames.Count - 1} alt" : "";
-
         public static string BirthdateMatch(BirthdateVariant variant) => variant.Kind switch {
             BirthdateMatchKind.Exact => "Exact DOB",
             BirthdateMatchKind.TransposedDayMonth => "DOB Day/Month swap",

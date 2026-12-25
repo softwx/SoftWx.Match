@@ -74,9 +74,6 @@ namespace SoftWx.Match.SearchVisualizer {
         /// <summary>Formatted birthdate (<c>yyyy-MM-dd</c>) or empty.</summary>
         public string BirthdateText => DisplayText.Birthdate(scored.Candidate.Birthdate);
 
-        /// <summary>Alternate name indicator (e.g. <c>+1 alt</c>).</summary>
-        public string AlternateNamesText => DisplayText.AlternateNames(scored.Candidate);
-
         public string MatchDetails => matchDetails ??= DisplayText.MatchSummary(scored, heldBackByGivenName);
 
         public string MatchTooltip => matchTooltip ??= DisplayText.MatchTooltip(scored, parameters);

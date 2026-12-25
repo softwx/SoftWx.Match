@@ -97,7 +97,7 @@
       <Border Grid.Row="4" Padding="8,4" BorderThickness="1,1,1,0"
               BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
               Background="{DynamicResource InfoPanelBackgroundBrush}">
-        <Grid ColumnDefinitions="56,48,48,80,170,170,92,52,*">
+        <Grid ColumnDefinitions="56,48,48,80,170,170,92,*">
           <TextBlock Grid.Column="0" Text="Score" Classes="columnHeader" TextAlignment="Right" Margin="0,0,8,0" />
           <TextBlock Grid.Column="1" Text="DOB" Classes="columnHeader" TextAlignment="Right" Margin="0,0,8,0" />
           <TextBlock Grid.Column="2" Text="Name" Classes="columnHeader" TextAlignment="Right" Margin="0,0,8,0" />
@@ -105,8 +105,7 @@
           <TextBlock Grid.Column="4" Text="Given Names" Classes="columnHeader" Margin="0,0,8,0" />
           <TextBlock Grid.Column="5" Text="Family Names" Classes="columnHeader" Margin="0,0,8,0" />
           <TextBlock Grid.Column="6" Text="Birthdate" Classes="columnHeader" Margin="0,0,8,0" />
-          <TextBlock Grid.Column="7" Text="Alts" Classes="columnHeader" Margin="0,0,8,0" />
-          <TextBlock Grid.Column="8" Text="Match Details" Classes="columnHeader" />
+          <TextBlock Grid.Column="7" Text="Match Details" Classes="columnHeader" />
         </Grid>
       </Border>
 
@@ -130,7 +129,7 @@
           <DataTemplate DataType="sv:CandidateRow">
             <Border Classes.randomSource="{Binding IsRandomSource}" Padding="2,1"
                     ToolTip.Tip="{Binding MatchTooltip}">
-              <Grid ColumnDefinitions="56,48,48,80,170,170,92,52,*">
+              <Grid ColumnDefinitions="56,48,48,80,170,170,92,*">
                 <TextBlock Grid.Column="0" Text="{Binding ScoreText}" FontWeight="SemiBold" TextAlignment="Right" Margin="0,0,8,0" />
                 <TextBlock Grid.Column="1" Text="{Binding DobScoreText}" Classes="dim" TextAlignment="Right" Margin="0,0,8,0" />
                 <TextBlock Grid.Column="2" Text="{Binding NameScoreText}" Classes="dim" TextAlignment="Right" Margin="0,0,8,0" />
@@ -138,8 +137,7 @@
                 <TextBlock Grid.Column="4" Text="{Binding GivenNames}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
                 <TextBlock Grid.Column="5" Text="{Binding FamilyNames}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
                 <TextBlock Grid.Column="6" Text="{Binding BirthdateText}" Margin="0,0,8,0" />
-                <TextBlock Grid.Column="7" Text="{Binding AlternateNamesText}" Classes="dim" Margin="0,0,8,0" />
-                <TextBlock Grid.Column="8" Text="{Binding MatchDetails}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="7" Text="{Binding MatchDetails}" TextTrimming="CharacterEllipsis" />
               </Grid>
             </Border>
           </DataTemplate>
