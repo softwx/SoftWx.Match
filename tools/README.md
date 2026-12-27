@@ -27,6 +27,8 @@ There is nothing to install. The download holds the apps and the data they use. 
    .\transform
    ```
 
+Because the downloaded apps aren't signed, Windows may show "Windows protected your PC". To run the app, choose **More info** and then **Run anyway**. If you're uncomfortable doing that, you can look over the source code in this repository and [build the apps](#building-and-running-from-source).
+
 ### Linux
 
 1. Download [SoftWx.Match.Tools-linux-x64.tar.gz](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-linux-x64.tar.gz).
@@ -158,7 +160,7 @@ Each mapping records the day a person last reviewed it. The edit area shows it a
 The app suggests making the most popular spelling the primary, and can switch the primary for you:
 
 - **Population note:** if a Spelling member of the group has a more popular canonical word than the primary, a yellow note under the primary's simple name says so, such as *steven has the highest population in the group: 975,409, vs 674,926 for stephen*. Click the note to put that name in Name to Group.
-- **Warnings when adding:** the status bar warns if the name to group is more popular than the primary (*Consider making steven the primary*). If that name also heads a group, it says *Consider grouping stephen to steven instead*. It also tells you if the pair is already grouped the other way round.
+- **Warnings when adding:** the status bar warns if the name to group is more popular than the primary (*Consider making steven the primary*). If that name also heads a group, it says *Consider grouping stephen to steven instead*. It also tells you if the pair is already grouped the other way around.
 - **⇄ Switch:** makes the name to group the primary. The button is beside Primary Name, and appears only when the two names are linked by a Spelling mapping.
 
 Switch asks before it changes anything. If the new primary's canonical word isn't the most popular in the group, the question says so and shows both populations. Then:

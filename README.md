@@ -474,6 +474,10 @@ No install required.
 - Linux: [SoftWx.Match.Tools-linux-x64.tar.gz](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-linux-x64.tar.gz)
   (unpack with `tar -xzf SoftWx.Match.Tools-linux-x64.tar.gz`)
 
+From v5.1.0 on, you can check that GitHub Actions built a download from the source code in this repository. With the
+[GitHub CLI](https://cli.github.com/), run `gh attestation verify <downloaded file> --repo softwx/SoftWx.Match`. This
+also works for the [database example](#database-example) downloads.
+
 ## Name Groups
 
 `SimplifiedWord` puts many spellings of a name in one bucket, but not all of them, and it can't know that Bill is William. Name groups link those buckets. [`Data/namegroups.csv`](https://github.com/softwx/SoftWx.Match/blob/master/Data/namegroups.csv) is a starter set, also included in the [companion tools](#companion-tools) download. It is meant as source data rather than a production file: a serious application would normally load it into its own database and maintain it there. The source of the Simplified Name Grouper is a good starting point for an editor that works with your database instead of a CSV file.
@@ -552,7 +556,8 @@ Pairs of records you already know are the same person are another good source: l
 The [`database/`](https://github.com/softwx/SoftWx.Match/tree/master/database) folder shows how to store person names
 so that they can be searched and compared with this library: tables for SQLite and SQL Server, a small SQLite example
 database, and a C# class that keeps the tables up to date. It is not part of the NuGet package. See
-[database/README.md](https://github.com/softwx/SoftWx.Match/blob/master/database/README.md) for the details.
+[database/README.md](https://github.com/softwx/SoftWx.Match/blob/master/database/README.md) for the apps and the code, and
+[database/DESIGN.md](https://github.com/softwx/SoftWx.Match/blob/master/database/DESIGN.md) for the design of the tables.
 
 To try searching a sample database of 10,000 made-up people, download it with its two apps (Search Visualizer, and
 Person Builder, which makes larger databases). There is nothing to install: unpack it and run `SearchVisualizer`.
