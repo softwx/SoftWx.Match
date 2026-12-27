@@ -66,13 +66,48 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        [DataRow("allen", "allan", 1, 5)]
+        [DataRow("allen", "alan", 2, 5)]
+        [DataRow("jon", "john", 1, 4)]
+        [DataRow("ray", "rae", 1, 3)]
+        [DataRow("mcgee", "maggie", 3, 6)]
+        [DataRow("cruz", "kraus", 3, 5)]
+        [DataRow("casey", "kacie", 4, 5)]
+        [DataRow("christina", "krystyna", 4, 9)]
+        public void SimplifiedNamesLoseTheirSquaredEditRatioDividedByTheLongerLength(
+            string first, string second, int edits, int longerLength) {
+            SearchParameters p = SearchParameters.CreateDefault();
+            WordPairScore score = WordSimilarityScorer.CreateDefault(p, null).Score(NameWord.Create(first), NameWord.Create(second));
+            double editRatio = (double)edits / longerLength;
+            Assert.AreEqual(WordMatchMethod.SimplifiedName, score.Method);
+            Assert.AreEqual(1.0 - (editRatio * editRatio / longerLength) - p.SimplifiedNamePenalty, score.Similarity, 1e-9);
+        }
+
+        [TestMethod]
+        public void SimplifiedNamesCountForMoreWhenTheyAreCloserOrLonger() {
+            var scorer = WordSimilarityScorer.CreateDefault(SearchParameters.CreateDefault(), null);
+            double Similarity(string first, string second) {
+                WordPairScore score = scorer.Score(NameWord.Create(first), NameWord.Create(second));
+                Assert.AreEqual(WordMatchMethod.SimplifiedName, score.Method, $"{first}/{second}");
+                return score.Similarity;
+            }
+
+            // Closer spellings of one name rank higher.
+            Assert.IsTrue(Similarity("casey", "kasey") > Similarity("casey", "cassie"));
+            Assert.IsTrue(Similarity("casey", "cassie") > Similarity("casey", "kacie"));
+
+            // A third of the letters differ in both pairs, but the longer pair keeps more.
+            Assert.IsTrue(Similarity("maggie", "magee") > Similarity("kay", "kai"));
+        }
+
+        [TestMethod]
         public void InitialToNameSimilarityAppliesOnlyToAnInitialAndAFullWord() {
             SearchParameters p = SearchParameters.CreateDefault();
             p.InitialToNameSimilarity = 0.65;
             var scorer = WordSimilarityScorer.CreateDefault(p, null);
             Assert.AreEqual(0.65, scorer.Score(NameWord.Create("j"), NameWord.Create("john")).Similarity);
             Assert.AreEqual(1.0, scorer.Score(NameWord.Create("j"), NameWord.Create("j")).Similarity);
-            Assert.AreEqual(0.96, scorer.Score(NameWord.Create("jon"), NameWord.Create("john")).Similarity);
+            Assert.AreEqual(WordMatchMethod.SimplifiedName, scorer.Score(NameWord.Create("jon"), NameWord.Create("john")).Method);
 
             p.InitialToNameSimilarity = p.MinWordMatchSimilarity - 0.01;
             scorer = WordSimilarityScorer.CreateDefault(p, null);

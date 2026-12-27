@@ -95,7 +95,8 @@ namespace SoftWx.Match.PersonSearch {
         // WordSimilarityScorer.CreateDefault gives each comparer only its own settings. They are kept here, not in the
         // comparer classes, because finding candidates uses most of them too.
 
-        /// <summary>Confidence penalty (0..1) subtracted from <c>SimplifiedWord</c> matches.</summary>
+        /// <summary>Confidence penalty (0..1) subtracted from <c>SimplifiedWord</c> matches. When scoring,
+        /// <see cref="SimplifiedNameComparer"/> also takes a little off for words that are spelled differently.</summary>
         public double SimplifiedNamePenalty { get; set; } = 0.04;
 
         /// <summary>Confidence penalty (0..1) subtracted from <c>SimplifiedNameGroup</c> matches.</summary>

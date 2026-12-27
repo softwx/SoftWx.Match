@@ -800,7 +800,7 @@ namespace SoftWx.Match.NameDatabase.Test {
             // SimplifiedName ("catherine" and "katherine" both simplify to "katrin") & NameGroup.
             WordPairScore simp = scorer.Score(Info("catherine"), Info("katherine"));
             Assert.AreEqual(WordMatchMethod.SimplifiedName, simp.Method);
-            Assert.AreEqual(0.96, simp.Similarity);
+            Assert.AreEqual(1.0 - (1.0 / 81.0 / 9.0) - 0.04, simp.Similarity, 1e-9); // 1 edit in 9 letters
 
             WordPairScore grp = scorer.Score(Info("bill"), Info("william"));
             Assert.AreEqual(WordMatchMethod.NameGroup, grp.Method);

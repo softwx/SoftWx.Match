@@ -151,7 +151,7 @@ Words count as shared if they are the same, or if they have the same simplified 
 |---|---|---|
 | Exact | 1.0 when the words are the same | none |
 | Initial | 0.80 when one is an initial and the other starts with it | none |
-| Simplified name | 1.0 when the simplified keys are the same | 0.04 |
+| Simplified name | Nearly 1.0 when the simplified keys are the same: a little lower when the spellings differ, most of all for short words | 0.04 |
 | Name group | The similarity of the link in a reviewed name group | 0.05 |
 | Amphone | 1.0 when the `Amphone` codes are the same and `Similarity.DamerauOSA` is at least 0.65 | 0.22 |
 | Damerau | `Similarity.DamerauOSA` | 0.15 |

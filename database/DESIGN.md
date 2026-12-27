@@ -336,6 +336,26 @@ Low-weight words fill in when there are too few others. A search with only low-w
 
 The comparers for simplified names, name groups, and `Amphone` ask `WordMatchingRules` whether both words are long enough. Finding people uses the same rules, so that nobody is found by a word that scoring won't match. The [README](https://github.com/softwx/SoftWx.Match/blob/master/database/README.md#short-words-and-suffixes) lists them.
 
+**Words with the same simplified key** don't all get the same similarity. `SimplifiedNameComparer` uses this, before its penalty:
+
+```text
+1 − (edits / length)² / length
+```
+
+Here `edits` is the `DamerauOSA` distance, and `length` is the length of the longer word. The formula takes a little off the pairs most likely to be different names. In a hand-checked sample of common names, about half of the 3-letter pairs with the same key were different names, such as `Kay` and `Kai`, but only a tenth of the 5-letter pairs, and none with 8 letters or more. Squaring keeps the cost of a few edits small, and dividing by the length makes short words lose more. The reduction is small on purpose, because the key's value is that it finds variants whose spellings are far apart:
+
+| Pair | Edits / length | Similarity after the penalty |
+|---|---|---|
+| `Allen`, `Allan` | 1 / 5 | 0.95 |
+| `Christina`, `Krystyna` | 4 / 9 | 0.94 |
+| `Allen`, `Alan` | 2 / 5 | 0.93 |
+| `Kay`, `Kai` | 1 / 3 | 0.92 |
+| `McGee`, `Maggie` | 3 / 6 | 0.92 |
+| `Cruz`, `Kraus` | 3 / 5 | 0.89 |
+| `Casey`, `Kacie` | 4 / 5 | 0.83 |
+
+This applies only to scoring. Finding people treats all words with the same key alike.
+
 **Pairing words.** `WordPairing` finds the best possible pairing of the words in the two names. For names of more than 12 words, it uses a faster way that can miss the best one.
 
 **The name score.** `NameScorer` multiplies the similarity of each pair by the lower weight of its two words, adds these up, and divides by:
