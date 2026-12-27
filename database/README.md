@@ -141,7 +141,7 @@ If you also entered a name, the people born on one of the mistyped dates must sh
 
 **Without a birthdate**, people must share at least two name words with the search. One is enough if you entered only one, or if it is rare (at most 10 people have it or a word related to it). Words with a low weight, such as `de`, are used only when there aren't enough others. At most 1,000 people are kept.
 
-Words count as shared if they are the same, or if they have the same simplified key, a link in a reviewed [name group](https://github.com/softwx/SoftWx.Match#name-groups), or the same [`Amphone`](https://github.com/softwx/SoftWx.Match#amphone) code. Without a birthdate, words that share only an `Amphone` code must also be spelled somewhat alike. One word can also match two that were joined, such as `Maryann` for `Mary Ann`. A search without a birthdate may still miss some near spellings; [DESIGN.md](https://github.com/softwx/SoftWx.Match/blob/master/database/DESIGN.md#extending-name-only-blocking) explains why, and three ways to find them.
+Words count as shared if they are the same, or if they have the same simplified key, a link in a reviewed [name group](https://github.com/softwx/SoftWx.Match#name-groups), or the same [`Amphone`](https://github.com/softwx/SoftWx.Match#amphone) code and a similar spelling. [Short words and suffixes](#short-words-and-suffixes) can match in fewer ways. One word can also match two that were joined, such as `Maryann` for `Mary Ann`. A search without a birthdate may still miss some near spellings; [DESIGN.md](https://github.com/softwx/SoftWx.Match/blob/master/database/DESIGN.md#extending-name-only-blocking) explains why, and three ways to find them.
 
 ### How people are scored
 
@@ -150,13 +150,13 @@ Words count as shared if they are the same, or if they have the same simplified 
 | Method | Similarity | Penalty |
 |---|---|---|
 | Exact | 1.0 when the words are the same | none |
-| Initial | 1.0 when one is an initial and the other starts with it | 0.20 |
+| Initial | 0.80 when one is an initial and the other starts with it | none |
 | Simplified name | 1.0 when the simplified keys are the same | 0.04 |
 | Name group | The similarity of the link in a reviewed name group | 0.05 |
-| Amphone | 1.0 when the `Amphone` codes are the same | 0.22 |
+| Amphone | 1.0 when the `Amphone` codes are the same and `Similarity.DamerauOSA` is at least 0.65 | 0.22 |
 | Damerau | `Similarity.DamerauOSA` | 0.15 |
 
-Simplified name and Name group also lose 0.20, 0.10, or 0.05 for a key of 1, 2, or 3 letters (for a Name group, for each short key) because short keys bring together more unrelated names. A result below 0.50 doesn't count as a match.
+A result below 0.50 doesn't count as a match. Short words and suffixes can't use all of the methods, as explained [below](#short-words-and-suffixes).
 
 **2. The name gets a score.** It adds up the similarities of the pairs, and compares the total with the words in both names, so words without a pair lower it. Words with a low weight, such as `de` and `jr`, count for less, and single-letter initials have a weight of 0.5. These differences lower the score further:
 
@@ -166,7 +166,7 @@ Simplified name and Name group also lose 0.20, 0.10, or 0.05 for a key of 1, 2, 
 | A given name is paired with a family name | The pair counts 25% less |
 | The paired words are in different positions | The pair counts 10% less |
 | The first given name is in a different position | The pair counts 50% less, instead of 10%. This happens only once for a name. |
-| A given name conflicts with a different given name, or a family name with a different family name | The score is 0.15 lower, or 0.075 for an initial |
+| A given name conflicts with a different given name, or a family name with a different family name | The score is 0.15 lower. An initial conflicts too, such as `A` with `Robert`. |
 | A word is only missing from the other name | The score is lower by 0.05 divided by the number of pairs |
 
 Low-weight words such as `de` and `jr` never count as conflicting or missing, but initials do.
@@ -180,13 +180,31 @@ Low-weight words such as `de` and `jr` never count as conflicting or missing, bu
 
 [DESIGN.md](https://github.com/softwx/SoftWx.Match/blob/master/database/DESIGN.md#how-the-example-search-works) has the formulas.
 
+### Short words and suffixes
+
+Unrelated short names often look or sound alike, such as `Li` and `Ly`, or `Dan` and `Tan`. So short words can match in fewer ways. The shorter word of a pair decides which:
+
+| Shorter word | Can match by |
+|---|---|
+| 1 letter | Exact, Initial |
+| 2 letters | Exact, Name group, Damerau |
+| 3 letters | Exact, Simplified name, Name group, Damerau |
+| 4 letters or more | Exact, Simplified name, Name group, Amphone, Damerau |
+| `jr`, `sr`, `ii`, `iii`, or `iv` | Exact |
+
+The same rules apply to finding people, except that Initial and Damerau are used only for scoring.
+
+One result may be a surprise: `An` matches `Anna` (0.91) better than `Ann` (0.52), because only `Anna` has a link to it in a name group.
+
+[Word Match Visualizer](https://github.com/softwx/SoftWx.Match/blob/master/tools/README.md) uses the same name groups, but it has no rules for short words. Instead, it takes more off for short simplified keys, so it scores some pairs differently. For example, `Bill` and `William` get 0.85 there and 0.90 here.
+
 ### Changing the settings
 
 **Options > Parameters...** (`Ctrl+P`) lets you change nearly all of the numbers above. If you choose OK, the search is repeated with the new values. They aren't saved, so the app always starts with the defaults.
 
 - **General & Birthdate:** the scores needed for Solid and Possible, how much the birthdate counts, when rare names count, and the score for each birthdate mistake. A score of 0 turns that mistake off.
 - **Finding & Scoring Names:** which kinds of name group to use, how people are found by name, and the penalties for words that are misplaced, conflicting, missing, or joined
-- **Word Similarity Penalties:** the penalty for each method and for short keys
+- **Word Similarity Penalties:** the penalty for each method, how alike two names must be spelled to match by Amphone, and the similarity of an initial and a name
 
 ### Opening another database
 

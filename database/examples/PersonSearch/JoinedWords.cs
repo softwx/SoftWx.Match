@@ -12,8 +12,8 @@ namespace SoftWx.Match.PersonSearch {
     // NameScorer does this before it pairs the words.
     internal static class JoinedWords {
         // Returns the words of 'source' with neighbors in the same field joined, wherever the joined word equals a word in
-        // 'other' or has the same simplified key, and neither half equals a different word in 'other'. Initials are never
-        // joined, the same as in Stage 1. Returns 'source' itself if nothing was joined.
+        // 'other' or has the same simplified key, and neither half equals a different word in 'other'. Initials and generation
+        // suffixes are never joined, the same as in Stage 1. Returns 'source' itself if nothing was joined.
         public static List<ScoredToken> JoinNeighbors(
             List<ScoredToken> source,
             List<ScoredToken> other,
@@ -25,8 +25,8 @@ namespace SoftWx.Match.PersonSearch {
             while (i < source.Count) {
                 if (i + 1 < source.Count
                     && source[i].NameType == source[i + 1].NameType
-                    && source[i].Word.Length > 1
-                    && source[i + 1].Word.Length > 1) {
+                    && WordMatchingRules.CanBeJoined(source[i].Word)
+                    && WordMatchingRules.CanBeJoined(source[i + 1].Word)) {
                     ScoredToken left = source[i];
                     ScoredToken right = source[i + 1];
 

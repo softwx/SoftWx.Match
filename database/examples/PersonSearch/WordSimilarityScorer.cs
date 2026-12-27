@@ -46,18 +46,20 @@ namespace SoftWx.Match.PersonSearch {
     /// <summary>Computes how similar two standardized name words are. It handles exact matches and initials itself, and
     /// for two full words keeps the best result of its <see cref="IWordComparer"/> list.</summary>
     /// <remarks>
+    /// <para>A generation suffix such as <c>jr</c> or <c>iii</c> matches only the same suffix, whatever the comparers. Any other
+    /// limit for short words belongs to a comparer (see <see cref="WordMatchingRules"/>).</para>
     /// <para>Results below <see cref="SearchParameters.MinWordMatchSimilarity"/> count as no match.</para>
     /// <para>An instance remembers the pairs it has scored, so use one per search (or per batch of comparisons with
     /// the same settings). It is not thread-safe.</para>
     /// </remarks>
     public sealed class WordSimilarityScorer {
         private readonly IReadOnlyList<IWordComparer> comparers;
-        private readonly double initialSimilarity;
+        private readonly double initialToNameSimilarity;
         private readonly double minSimilarity;
         private readonly Dictionary<(string QueryWord, string CandidateWord), WordPairScore> pairCache = new();
 
         /// <summary>Initializes a scorer that uses the given comparers.</summary>
-        /// <param name="parameters">The settings that give the similarity of an initial and the minimum similarity.</param>
+        /// <param name="parameters">The settings that give the similarity of an initial and a name, and the minimum similarity.</param>
         /// <param name="comparers">The ways to compare two full words. The best result wins, and the earlier comparer
         /// wins a tie. Put the fastest first, so that slower ones can stop early.</param>
         /// <exception cref="ArgumentNullException">Any argument is <see langword="null"/>.</exception>
@@ -65,7 +67,7 @@ namespace SoftWx.Match.PersonSearch {
             ArgumentNullException.ThrowIfNull(parameters);
             ArgumentNullException.ThrowIfNull(comparers);
             this.comparers = comparers;
-            initialSimilarity = SearchParameters.ApplyPenalty(1.0, parameters.ShortKey1Penalty);
+            initialToNameSimilarity = parameters.InitialToNameSimilarity;
             minSimilarity = parameters.MinWordMatchSimilarity;
         }
 
@@ -81,9 +83,9 @@ namespace SoftWx.Match.PersonSearch {
             IReadOnlyDictionary<(string QuerySimplified, string CandidateSimplified), GroupLink>? groupLinks) {
             ArgumentNullException.ThrowIfNull(parameters);
             return new WordSimilarityScorer(parameters, [
-                new SimplifiedNameComparer(parameters.SimplifiedNamePenalty, parameters.ShortKeyPenalty),
-                new NameGroupComparer(groupLinks, parameters.NameGroupPenalty, parameters.ShortKeyPenalty),
-                new AmphoneComparer(parameters.AmphonePenalty),
+                new SimplifiedNameComparer(parameters.SimplifiedNamePenalty),
+                new NameGroupComparer(groupLinks, parameters.NameGroupPenalty),
+                new AmphoneComparer(parameters.AmphonePenalty, parameters.AmphoneMinDamerau),
                 new SimilarityComparer(WordMatchMethod.Damerau, Similarity.DamerauOSA, parameters.DamerauPenalty)
             ]);
         }
@@ -96,6 +98,9 @@ namespace SoftWx.Match.PersonSearch {
             if (query.Word.Length == 0 || candidate.Word.Length == 0) return WordPairScore.None;
             if (string.Equals(query.Word, candidate.Word, StringComparison.Ordinal)) {
                 return new WordPairScore(1.0, WordMatchMethod.Exact);
+            }
+            if (WordMatchingRules.IsGenerationSuffix(query.Word) || WordMatchingRules.IsGenerationSuffix(candidate.Word)) {
+                return WordPairScore.None;
             }
 
             var cacheKey = (query.Word, candidate.Word);
@@ -110,8 +115,8 @@ namespace SoftWx.Match.PersonSearch {
 
         // An initial matches only a word that starts with it, never a letter inside the word.
         private WordPairScore CompareInitial(string query, string candidate) =>
-            initialSimilarity > 0.0 && char.IsLetter(query[0]) && query[0] == candidate[0]
-                ? new WordPairScore(initialSimilarity, WordMatchMethod.Initial)
+            initialToNameSimilarity > 0.0 && char.IsLetter(query[0]) && query[0] == candidate[0]
+                ? new WordPairScore(initialToNameSimilarity, WordMatchMethod.Initial)
                 : WordPairScore.None;
 
         private WordPairScore CompareFullWords(NameWord query, NameWord candidate) {

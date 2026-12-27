@@ -6,19 +6,18 @@
 using System;
 
 namespace SoftWx.Match.PersonSearch {
-    /// <summary>Matches words that have the same simplified key, such as Catherine and Katherine.</summary>
+    /// <summary>Matches words that have the same simplified key, such as Catherine and Katherine. Words too short for that,
+    /// and generation suffixes, never match (see <see cref="WordMatchingRules.CanUseSimplified"/>).</summary>
     /// <param name="penalty">The amount subtracted from every match.</param>
-    /// <param name="shortKeyPenalty">Gives the extra penalty for a simplified key's length, because short keys match more
-    /// unrelated words.</param>
-    public sealed class SimplifiedNameComparer(double penalty, Func<int, double> shortKeyPenalty) : IWordComparer {
+    public sealed class SimplifiedNameComparer(double penalty) : IWordComparer {
         /// <inheritdoc/>
         public WordPairScore Compare(NameWord query, NameWord candidate, double mustBeat) {
-            if (query.Simplified.Length == 0
-                || !string.Equals(query.Simplified, candidate.Simplified, StringComparison.Ordinal)) {
-                return WordPairScore.None;
-            }
-            double totalPenalty = penalty + shortKeyPenalty(query.Simplified.Length);
-            return new WordPairScore(SearchParameters.ApplyPenalty(1.0, totalPenalty), WordMatchMethod.SimplifiedName);
+            return query.Simplified.Length > 0
+                && string.Equals(query.Simplified, candidate.Simplified, StringComparison.Ordinal)
+                && WordMatchingRules.CanUseSimplified(query.Word)
+                && WordMatchingRules.CanUseSimplified(candidate.Word)
+                ? new WordPairScore(SearchParameters.ApplyPenalty(1.0, penalty), WordMatchMethod.SimplifiedName)
+                : WordPairScore.None;
         }
     }
 }

@@ -19,10 +19,13 @@ namespace SoftWx.Match.PersonSearch {
         public string Simplified => Info.Simplified;
         public double DbWeight => Info.Weight;
         public bool IsVirtualFused => JoinedFrom != null;
-        // False for initials and low-weight particles.
-        public bool IsFullName => Word.Length > 1 && DbWeight >= SearchConstants.FullWordWeight;
-        // Low-weight particles (e.g. de, van, jr) are never penalized; full words and initials are.
-        public bool IsPenalizedWhenUnmatched => Word.Length == 1 || DbWeight >= SearchConstants.FullWordWeight;
+        // False for initials, low-weight particles, and generation suffixes. Suffixes are checked by name because a database
+        // made without a low weight for one stores it as a full word.
+        public bool IsFullName => Word.Length > 1
+            && DbWeight >= SearchConstants.FullWordWeight
+            && !WordMatchingRules.IsGenerationSuffix(Word);
+        // Low-weight particles (e.g. de, van) and generation suffixes are never penalized; full words and initials are.
+        public bool IsPenalizedWhenUnmatched => Word.Length == 1 || IsFullName;
     }
 
     // Two adjacent words of a name that were joined into one.

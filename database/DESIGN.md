@@ -42,7 +42,7 @@ Maintaining names (adding, editing, and deleting) and matching them don't have t
   - **SQL Server:** possible on your own server and on Azure SQL Managed Instance, but not on Azure SQL Database. It needs `clr enabled`, a .NET Framework 4.8 assembly marked `SAFE`, and, from SQL Server 2017 on, a signed or trusted assembly (`sys.sp_add_trusted_assembly`). This repository has no .NET Framework version of the library. Converting its standalone classes is straightforward, though code that uses `Span` must be rewritten.
   - **SQLite:** works with the library as it is. In a .NET app, register the functions on the connection with `SqliteConnection.CreateFunction`. For other clients, the library's NativeAOT support lets you compile a small loadable extension. SQLite doesn't store code in the database file, so each client has to load it.
 
-**Matching in an application or a shared .NET service** runs the library directly in memory, with no database restrictions. Applications in other languages can use it through an HTTP or gRPC service, but plain SQL scripts can't.
+**Matching in an application or a shared .NET service** runs the library directly in memory, with no database restrictions. Applications in other languages can use it through a web service, but plain SQL scripts can't.
 
 ## Creating a database
 
@@ -211,6 +211,8 @@ UPDATE PersonName SET TotalWeight = (
 WHERE PersonNameId IN (SELECT PersonNameId FROM PersonNameToNameWord WHERE NameWordId = @NameWordId);
 ```
 
+If your database was made with a `lowweightwords.sql` from before v5.1.0, set the suffixes that it left out (`sr`, `ii`, `iii`, and `iv`) to 0.2, for example with `SetWordWeight("iv", 0.2)`. The example search treats them as suffixes whatever their weight is, but with a weight of 1, `John Smith` and `John Smith IV` score too low.
+
 ### Frequencies
 
 `NameWord.Frequency` is the number of people who have the word in a name. The example search uses it to adjust the scores of rare and common names. Nothing needs it to be exact at every moment, so running `UpdateFrequencies()` now and then is enough: once a day, once a week, or even less often if your data rarely changes.
@@ -256,6 +258,8 @@ FROM #GroupCsv;
 
 Both load the columns by position, whatever their names are. For `BULK INSERT`, add `ROWTERMINATOR = '0x0a'` if the file has LF line endings, as it does when downloaded directly from GitHub or taken from a Linux download.
 
+To load a newer file, first delete the rows that came from the old one (`DELETE FROM SimplifiedNameGroup;` if you haven't added any of your own). The example search works best with the file from v5.1.0 or later. It has links for short names that the search no longer matches by sound, such as `Fay` and `Faye`.
+
 ## Finding candidate people
 
 Standardize the name to search for and split it into words. Then find the people who have a word that matches one of them by simplified key, name group, or `Amphone` code:
@@ -288,6 +292,8 @@ In `sqlite/example.db`, a search for `mary` (simplified key `mary`, `Amphone` co
 
 > **Leave low-weight words out of this query.** Particles and suffixes such as `de`, `al`, `van`, and `jr` match a huge share of the database and say very little. Find people by the other words, and let the scoring look at the whole name. The exception is a search with too few other words. For `Al Bin`, `examples/PersonSearch` requires both low-weight words, and if a search for one ordinary word finds too many people, it also requires the low-weight word that was entered with it.
 
+> **Limit what short words can match.** Unrelated short names often share a simplified key or a code, such as `li` and `ly`, or `dan` and `tan`. `examples/PersonSearch` uses name groups only for words of at least 2 letters, simplified keys for at least 3, and `Amphone` codes for at least 4. Both words must be long enough, so it also checks the words that the query finds. Suffixes such as `jr` and `iii` match only exactly. And it drops words that share a code but are spelled too differently, such as `dean` and `tina`.
+
 ### Spaced and joined names
 
 `StandardizeName` keeps particles (`van dyke`, `dela cruz`) and compound names (`mary ann`) as separate words, so looking up single words doesn't find the joined spellings (`vandyke`, `delacruz`, `maryann`). If you want to find those too:
@@ -312,21 +318,23 @@ The queries are `.sql` files in the `Sqlite` folder. They use `json_each` to pas
 
 **On the exact date, everyone is scored,** even if no name word is shared. With the default settings, a person with the same birthdate needs a name score of only 0.50 to be a possible match, and a name that is misspelled in every word can still reach that.
 
-**On a mistyped date, people must share a name word** with the search, if a name was entered. This drops most of them cheaply before they are scored. If a word of the search may be two words joined, such as `Kathleenjoseph`, sharing the rarer of the two is enough.
+**On a mistyped date, people must share a name word** with the search, if a name was entered. This drops most of them cheaply before they are scored. The word can be the same or a related one, found as in step 2 below. If a word of the search may be two words joined, such as `Kathleenjoseph`, sharing the rarer of the two is enough.
 
 ### Finding people by name
 
 A search without a birthdate runs up to three queries:
 
 1. **Look up the words of the search,** with their weights and frequencies, and the halves of any word that may be two joined.
-2. **Find the related words:** the same simplified key, a link in a reviewed name group (of the kinds that are turned on), or the same `Amphone` code. `DamerauOSA` then drops the words that sound alike but are spelled too differently.
+2. **Find the related words:** the same simplified key, a link in a reviewed name group (of the kinds that are turned on), or the same `Amphone` code. `WordMatchingRules` limits this for short words and suffixes, and words that share only a code need a `DamerauOSA` similarity of at least `AmphoneMinDamerau` (0.65 by default).
 3. **Find the people who have those words.** They need words that match at least two different words of the search, or one that is rare enough (`RareWordMaxFrequency`, 10 by default). The best `MaxNameCandidates` (1,000 by default) people are kept. `block_by_name.sql` does this, or the simpler `block_by_name_single.sql` when only one word is required.
 
 Low-weight words fill in when there are too few others. A search with only low-weight words requires its two heaviest. If a search with one ordinary word finds more than `MaxNameCandidates` people, it is repeated with its heaviest low-weight word required too.
 
 ### Scoring a name
 
-**Comparing words.** `WordSimilarityScorer` handles exact matches and initials itself. For two full words, it keeps the best result from a list of comparers, after each one's penalty. Each comparer is a small class in `WordComparers`. To try another method, add it to the list in `WordSimilarityScorer.CreateDefault`, for example a `SimilarityComparer` that calls `JaroWinkler`, `Editex`, or `BigramDice`. `DoubleMetaphone` isn't used because it matches too many unrelated names, such as Ann and John.
+**Comparing words.** `WordSimilarityScorer` handles exact matches, initials, and suffixes itself. For two other words, it keeps the best result from a list of comparers, after each one's penalty. Each comparer is a small class in `WordComparers`. To try another method, add it to the list in `WordSimilarityScorer.CreateDefault`, for example a `SimilarityComparer` that calls `JaroWinkler`, `Editex`, or `BigramDice`. `DoubleMetaphone` isn't used because it matches too many unrelated names, such as Ann and John.
+
+The comparers for simplified names, name groups, and `Amphone` ask `WordMatchingRules` whether both words are long enough. Finding people uses the same rules, so that nobody is found by a word that scoring won't match. The [README](https://github.com/softwx/SoftWx.Match/blob/master/database/README.md#short-words-and-suffixes) lists them.
 
 **Pairing words.** `WordPairing` finds the best possible pairing of the words in the two names. For names of more than 12 words, it uses a faster way that can miss the best one.
 
@@ -338,10 +346,10 @@ min + (max(1, max) − max(1, min)) / (max(1, min) × max(1, max))
 
 Here `min` and `max` are the total weights of the two names. The result stays close to the smaller total, because the extra words of a longer name are usually just missing from the other one, not wrong. Then it subtracts:
 
-- **For conflicting words:** `MismatchedWordPenalty` (0.15 by default) times their weight. Unmatched words conflict when both names have one in the same field.
+- **For conflicting words:** `MismatchedWordPenalty` (0.15 by default) for each conflict. Unmatched words conflict when both names have one in the same field.
 - **For missing words:** `UnmatchedWordPenalty` (0.05 by default) divided by the number of pairs, for each word that only one name has.
 
-Unmatched low-weight words such as `de` and `jr` aren't penalized, but single-letter initials (weight `InitialWeight`, 0.5 by default) still are.
+Unmatched initials are penalized as much as full words, even though they have a lower weight (`InitialWeight`, 0.5 by default): `A` can't stand for `Robert`. Unmatched low-weight words such as `de` and `jr` aren't penalized, because they are often left out or entered differently for the same person.
 
 **Swapped names.** If all the given names match family names and the other way around, the penalties for a different position also apply, even though the words are in different fields.
 
@@ -367,36 +375,36 @@ For example, with 500,000 people, the default settings, and the same birthdate, 
 
 Without a birthdate, `examples/PersonSearch` finds people only through a word's exact spelling, simplified key, reviewed name group, or `Amphone` code, and through joined words. That keeps the search fast, but it misses words that differ by a prefix, or by a letter or two that change both the key and the code. A search for `Ballance` doesn't find `St. Ballance` (stored as `stballance`), and `Vanders` doesn't find `Vander`. Searches with a birthdate are less affected, because a person needs to share only one name word, or none on the exact date.
 
-In a test of 2,300 name-only searches with common data entry errors (other spellings, nicknames, missing or added words, and swapped, dropped, or doubled letters), the right person was missing from the candidates 5% of the time. Almost all of those names had a typo. In a harder test, one letter of the name was replaced with a random letter, such as `Btrber` for `Barber`. The right person was then missing 26% of the time.
+In a test of 2,300 name-only searches with common data entry errors (other spellings, nicknames, missing or added words, and swapped, dropped, or doubled letters), the right person was missing from the candidates 5% of the time. Almost all of those names had a typo. In a harder test, one letter of the name was replaced with a random letter, such as `Btrber` for `Barber`. The right person was then missing 27% of the time.
 
 This gap is left open on purpose. This is an example, not a production system, and the right fix depends on how many words you have and how your database is deployed. The gap exists because the simplified key and the `Amphone` code are both based on how a word sounds. To close it, a search must also find words by their spelling, for example with bigrams or `DamerauOSA`. Here are three ways to do that.
 
-The numbers were measured on a database of 500,000 people made by Person Builder (127,239 distinct words).
+The numbers were measured on a database of 500,000 people made by Person Builder (125,503 distinct words).
 
 | | Trigram keys in `NameWord` | `NameWordBigram` table | All of `NameWord` in memory |
 |---|---|---|---|
 | **How it works** | Five more columns in `NameWord` hold five of the word's trigrams (`^ba`, `bal`, …, `ce$`), chosen by a hash. Each column has a filtered index. The search looks up every trigram of its word in all five. | One row for each bigram of each word. The search counts the bigrams that each stored word shares with its word, and keeps those above a Dice threshold. | The application loads every word with its key, code, and weight, and compares the search words with them in memory. |
-| **Space** | +8.5 MB (+7.6%) | +8.0 MB (+7.2%), 778,054 rows | None in the database. About 20–40 MB for each process, which took about 0.3 s to load. |
-| **Database work for each search word** | About 2,800 index entries read (median; 95th percentile 6,700), and about 2,700 words returned for the application to filter | About 26,500 index entries read (median; 95th percentile 53,500) and grouped, and about 110 words returned at Dice ≥ 0.5, or 22 at ≥ 0.6 | None |
-| **Right person still missing**, when only words with a `DamerauOSA` similarity of at least 0.75 are kept | 0.2% of the time | 0.7% at Dice ≥ 0.5, 2% at ≥ 0.6 | Never in this test, because every word is compared |
+| **Space** | +8.4 MB (+7.5%) | +7.9 MB (+7.1%), 766,768 rows | None in the database. About 20–40 MB for each process, which took about 0.3 s to load. |
+| **Database work for each search word** | About 3,100 index entries read (median; 95th percentile 6,900), and about 2,900 words returned for the application to filter | About 25,900 index entries read (median; 95th percentile 51,600) and grouped, and about 160 words returned at Dice ≥ 0.5, or 40 at ≥ 0.6 | None |
+| **Right person still missing** with common data entry errors, when only words with a `DamerauOSA` similarity of at least 0.75 are kept | 0.2% of the time | 1% at Dice ≥ 0.5, 2% at ≥ 0.6 | Less than 0.1%, because every word is compared |
 | **Advantages** | Few index reads, and no new table | A familiar design. SQL can sort by Dice, so a limit drops the weakest words first. | No schema change, and every word is compared. Easy to add or remove. |
-| **Disadvantages** | A schema change, and five more values to work out for each new word. SQL can't sort the results by similarity. Can still miss a mistake in a word of 3 or 4 letters, such as the middle two letters swapped. | About 9 times the index reads of trigram keys, because bigrams such as `an` and `er` are each in more than 15,000 words | Each process needs its own copy, and must reload new words and weights. With millions of words, it needs an index in memory too. |
+| **Disadvantages** | A schema change, and five more values to work out for each new word. SQL can't sort the results by similarity. Can still miss a mistake in a word of 3 or 4 letters, such as the middle two letters swapped. | About 8 times the index reads of trigram keys, because bigrams such as `an` and `er` are each in more than 15,000 words | Each process needs its own copy, and must reload new words and weights. With millions of words, it needs an index in memory too. |
 
 **Filter the added words before you look up the people.** Most of the words that trigram keys return are too different to be the same name, and `DamerauOSA` is a good way to drop them. This is what adding the words above different similarities does:
 
 | Words added | Right person missing, common data entry errors | Right person missing, one letter replaced with a random letter | Increase in candidates returned |
 |---|---|---|---|
-| None (the current search) | 5% | 26% | |
-| `DamerauOSA` ≥ 0.85 | 3% | 15% | 5% |
-| `DamerauOSA` ≥ 0.80 | 0.4% | 3% | 19% |
-| `DamerauOSA` ≥ 0.75 | 0% | 0.2% | 33% |
-| `DamerauOSA` ≥ 0.70 | 0% | 0.2% | 52% |
+| None (the current search) | 5% | 27% | |
+| `DamerauOSA` ≥ 0.85 | 3% | 17% | 7% |
+| `DamerauOSA` ≥ 0.80 | 0.5% | 3% | 21% |
+| `DamerauOSA` ≥ 0.75 | Less than 0.1% | Less than 0.1% | 34% |
+| `DamerauOSA` ≥ 0.70 | Less than 0.1% | Less than 0.1% | 53% |
 
 The increases are averages for the common data entry errors, where the current search returns about 18 candidates. The table is for all of the words in memory. Trigram keys give nearly the same results, and a bigram table misses a few more people.
 
 0.75 is a good place to start, because one wrong letter in a four-letter name has a similarity of exactly 0.75. It also finds `stballance` for `ballance`, which is 0.80. Finding `ballancer` for `stballance` needs 0.70. Choose a filter that agrees with your scorer, so that you don't look up people whom it will reject. `WordSimilarityScorer` subtracts 0.15 from these similarities, so 0.75 becomes 0.60, which is still enough to count as a match.
 
-**Watch the limit on candidates.** More matching words mean more people, so a limit such as `MaxNameCandidates` is reached more often for common names. None of these test searches reached it, but it is easier to reach in a larger database. Whichever way you choose, check how often that happens.
+**Watch the limit on candidates.** More matching words mean more people, so a limit such as `MaxNameCandidates` is reached more often for common names. Only one of these test searches reached it, but it is easier to reach in a larger database. Whichever way you choose, check how often that happens.
 
 ## Bigram tables
 

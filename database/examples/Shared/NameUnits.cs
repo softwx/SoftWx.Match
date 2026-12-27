@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using SoftWx.Match.NameDatabase;
+using SoftWx.Match.PersonSearch;
 
 namespace SoftWx.Match.Examples {
     /// <summary>Splits names into the parts that can be added, dropped or replaced without leaving half a name
@@ -30,7 +31,7 @@ namespace SoftWx.Match.Examples {
 
         /// <summary>True for a generational suffix, such as "Jr." or "III".</summary>
         public static bool IsSuffix(string word) =>
-            word.TrimEnd('.').ToUpperInvariant() is "JR" or "SR" or "II" or "III" or "IV";
+            WordMatchingRules.IsGenerationSuffix(word.TrimEnd('.').ToLowerInvariant());
 
         /// <summary>Splits a name field into its parts, each written as it was. Names joined by a hyphen are one part
         /// unless <paramref name="splitHyphens"/> is set.</summary>

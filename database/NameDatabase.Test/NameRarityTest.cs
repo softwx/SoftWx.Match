@@ -112,7 +112,7 @@ namespace SoftWx.Match.NameDatabase.Test {
             SearchParameters p = SearchParameters.CreateDefault();
             // Marie and Denise conflict, and so do John and Robert, but the words that match still count.
             NameComparison conflict = Compare("shanikqua marie", "pinklewaite", "shanikqua denise", "pinklewaite", p);
-            Assert.IsTrue(conflict.ConflictWeight > 0.0);
+            Assert.IsTrue(conflict.ConflictCount > 0);
             Assert.AreEqual(Compare("shanikqua", "pinklewaite", "shanikqua", "pinklewaite", p).RarityAdjustment, conflict.RarityAdjustment);
             Assert.AreEqual(Compare("neutral", "smith", "neutral", "smith", p).RarityAdjustment,
                 Compare("john", "smith", "robert", "smith", p).RarityAdjustment, Rounding);

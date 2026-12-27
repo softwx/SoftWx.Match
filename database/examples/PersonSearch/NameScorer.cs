@@ -89,7 +89,7 @@ namespace SoftWx.Match.PersonSearch {
                 NameMatchDetails? noDetails = includeWordDetails
                     ? new NameMatchDetails([], ExtractWords(baseQueryTokens), ExtractWords(baseCandTokens))
                     : null;
-                return new NameComparison(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, 0.0, noDetails);
+                return new NameComparison(0.0, 0.0, 0.0, 0, 0.0, 0.0, false, 0.0, noDetails);
             }
 
             List<ScoredToken> qTokens = baseQueryTokens;
@@ -167,14 +167,13 @@ namespace SoftWx.Match.PersonSearch {
             double denom = ComputeBlendedDenominator(Math.Min(queryWeight, candidateWeight), Math.Max(queryWeight, candidateWeight));
 
             // Unmatched words on both sides of the same field pair off as conflicts. The rest are only missing from the
-            // other name, and cost less the more words matched.
-            UnmatchedTotals unmatchedQ = SumUnmatched(qTokens, matchedQ);
-            UnmatchedTotals unmatchedC = SumUnmatched(cTokens, matchedC);
-            double conflictWeight = Math.Min(unmatchedQ.GivenWeight, unmatchedC.GivenWeight)
-                + Math.Min(unmatchedQ.FamilyWeight, unmatchedC.FamilyWeight);
-            int missingWords = Math.Abs(unmatchedQ.GivenCount - unmatchedC.GivenCount)
-                + Math.Abs(unmatchedQ.FamilyCount - unmatchedC.FamilyCount);
-            double mismatchedPenalty = conflictWeight * parameters.MismatchedWordPenalty;
+            // other name, and cost less the more words matched. An initial counts as much as a full word here, because A
+            // can't stand for Robert.
+            UnmatchedCounts unmatchedQ = CountUnmatched(qTokens, matchedQ);
+            UnmatchedCounts unmatchedC = CountUnmatched(cTokens, matchedC);
+            int conflictCount = Math.Min(unmatchedQ.Given, unmatchedC.Given) + Math.Min(unmatchedQ.Family, unmatchedC.Family);
+            int missingWords = Math.Abs(unmatchedQ.Given - unmatchedC.Given) + Math.Abs(unmatchedQ.Family - unmatchedC.Family);
+            double mismatchedPenalty = conflictCount * parameters.MismatchedWordPenalty;
             double unmatchedPenalty = missingWords * parameters.UnmatchedWordPenalty / Math.Max(1, chosen.Count);
 
             double baseNameScore = denom > 0.0 ? Math.Min(1.0, matchedScore / denom) : 0.0;
@@ -190,7 +189,7 @@ namespace SoftWx.Match.PersonSearch {
                 finalScore,
                 matchedScore,
                 denom,
-                conflictWeight,
+                conflictCount,
                 mismatchedPenalty,
                 unmatchedPenalty,
                 GivenNameUnconfirmed: initialForGivenName && !fullGivenNameMatched,
@@ -335,25 +334,17 @@ namespace SoftWx.Match.PersonSearch {
             return minCmp < 0 || (minCmp == 0 && string.CompareOrdinal(wordMax, bestWordMax) < 0);
         }
 
-        // Totals the unmatched words that are penalized (full words and initials, not low-weight particles) in each field.
-        private static UnmatchedTotals SumUnmatched(
-            List<ScoredToken> tokens,
-            bool[] matched) {
-            double givenWeight = 0.0, familyWeight = 0.0;
-            int givenCount = 0, familyCount = 0;
+        // Counts the unmatched words that are penalized (full words and initials, not low-weight particles) in each field.
+        private static UnmatchedCounts CountUnmatched(List<ScoredToken> tokens, bool[] matched) {
+            int given = 0, family = 0;
             for (int i = 0; i < tokens.Count; i++) {
                 if (matched[i]) continue;
                 ScoredToken tok = tokens[i];
                 if (!tok.IsPenalizedWhenUnmatched) continue;
-                if (tok.NameType == NameType.Given) {
-                    givenWeight += tok.EffectiveWeight;
-                    givenCount++;
-                } else {
-                    familyWeight += tok.EffectiveWeight;
-                    familyCount++;
-                }
+                if (tok.NameType == NameType.Given) given++;
+                else family++;
             }
-            return new UnmatchedTotals(givenWeight, givenCount, familyWeight, familyCount);
+            return new UnmatchedCounts(given, family);
         }
 
         private static List<string> UnmatchedWords(List<ScoredToken> tokens, bool[] matched) {
@@ -370,6 +361,6 @@ namespace SoftWx.Match.PersonSearch {
             return list;
         }
 
-        private readonly record struct UnmatchedTotals(double GivenWeight, int GivenCount, double FamilyWeight, int FamilyCount);
+        private readonly record struct UnmatchedCounts(int Given, int Family);
     }
 }

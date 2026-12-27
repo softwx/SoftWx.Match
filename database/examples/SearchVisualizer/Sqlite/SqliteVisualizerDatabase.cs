@@ -72,12 +72,13 @@ namespace SoftWx.Match.SearchVisualizer.Sqlite {
                 FROM NameWord
                 WHERE Simplified = @Simp
                   AND Word <> @Std
-                  AND LENGTH(Word) >= 2
+                  AND LENGTH(Word) >= @MinLength
                 ORDER BY Frequency DESC, NameWordId ASC
                 LIMIT @Limit
                 """,
                 ("@Simp", simplified),
                 ("@Std", word),
+                ("@MinLength", WordMatchingRules.MinSimplifiedWordLength),
                 ("@Limit", limit));
             using SqliteDataReader r = cmd.ExecuteReader();
             while (r.Read()) hits.Add(r.GetString(0));

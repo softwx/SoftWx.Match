@@ -153,9 +153,9 @@ namespace SoftWx.Match.PersonSearch {
     /// <param name="MatchedScore">The sum of each word pair's similarity times its weight.</param>
     /// <param name="Denominator">The total weight <paramref name="MatchedScore"/> is divided by; it grows with
     /// unmatched words on either side.</param>
-    /// <param name="ConflictWeight">The weight of unmatched words that conflict with unmatched words in the same field
+    /// <param name="ConflictCount">The number of unmatched full words and initials that conflict with one in the same field
     /// on the other side, each costing <see cref="SearchParameters.MismatchedWordPenalty"/>.</param>
-    /// <param name="MismatchedPenalty">The amount subtracted from the score for <paramref name="ConflictWeight"/>.</param>
+    /// <param name="MismatchedPenalty">The amount subtracted from the score for <paramref name="ConflictCount"/>.</param>
     /// <param name="UnmatchedPenalty">The amount subtracted from the score for unmatched words with no conflicting word
     /// on the other side. Each costs <see cref="SearchParameters.UnmatchedWordPenalty"/> divided by the number of matched
     /// words; low-weight words cost nothing.</param>
@@ -170,7 +170,7 @@ namespace SoftWx.Match.PersonSearch {
         double Score,
         double MatchedScore,
         double Denominator,
-        double ConflictWeight,
+        int ConflictCount,
         double MismatchedPenalty,
         double UnmatchedPenalty,
         bool GivenNameUnconfirmed,

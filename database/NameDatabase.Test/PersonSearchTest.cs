@@ -151,7 +151,8 @@ namespace SoftWx.Match.NameDatabase.Test {
             Assert.AreEqual(0, p.Validate().Count);
             p = SearchParameters.CreateDefault();
 
-            // Default word-similarity penalties stay in sync with Data/matchadjustments.csv.
+            // Default penalties of the matching methods stay in sync with Data/matchadjustments.csv. Its short-key penalties
+            // aren't used here, because WordMatchingRules limits what short words can match instead.
             string csvPath = Path.Combine(ExampleDatabase.FindDataFolder(), "matchadjustments.csv");
             var expected = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             foreach (string line in File.ReadAllLines(csvPath).Skip(1)) {
@@ -163,9 +164,8 @@ namespace SoftWx.Match.NameDatabase.Test {
             Assert.AreEqual(expected["NameGroup"], p.NameGroupPenalty);
             Assert.AreEqual(expected["Damerau"], p.DamerauPenalty);
             Assert.AreEqual(expected["Amphone"], p.AmphonePenalty);
-            Assert.AreEqual(expected["ShortKey1"], p.ShortKey1Penalty);
-            Assert.AreEqual(expected["ShortKey2"], p.ShortKey2Penalty);
-            Assert.AreEqual(expected["ShortKey3"], p.ShortKey3Penalty);
+            Assert.AreEqual(0.80, p.InitialToNameSimilarity);
+            Assert.AreEqual(0.65, p.AmphoneMinDamerau);
 
             // Alignment & structure levers all use the consistent penalty model (0 = none).
             Assert.AreEqual(0.25, p.MismatchedNameTypePenalty);
@@ -797,7 +797,7 @@ namespace SoftWx.Match.NameDatabase.Test {
             Assert.AreEqual(0.0, unrelated.Similarity);
             Assert.AreEqual(WordMatchMethod.None, unrelated.Method);
 
-            // SimplifiedName ("catherine" and "katherine" both simplify to "katrin") & NameGroup (short-key penalty).
+            // SimplifiedName ("catherine" and "katherine" both simplify to "katrin") & NameGroup.
             WordPairScore simp = scorer.Score(Info("catherine"), Info("katherine"));
             Assert.AreEqual(WordMatchMethod.SimplifiedName, simp.Method);
             Assert.AreEqual(0.96, simp.Similarity);
@@ -805,7 +805,7 @@ namespace SoftWx.Match.NameDatabase.Test {
             WordPairScore grp = scorer.Score(Info("bill"), Info("william"));
             Assert.AreEqual(WordMatchMethod.NameGroup, grp.Method);
             Assert.AreEqual("Nickname", grp.GroupReason);
-            Assert.AreEqual(0.85, grp.Similarity); // 0.95 - 0.05 (NameGroup) - 0.05 (ShortKey3 "bil")
+            Assert.AreEqual(0.90, grp.Similarity); // 0.95 - 0.05
 
             // A similarity exactly at the minimum counts: "abcde" / "abcdx" is 0.80 raw, and 0.80 - 0.30 = 0.50. The early
             // stop inside the comparison must not drop it through floating-point rounding.
@@ -882,16 +882,16 @@ namespace SoftWx.Match.NameDatabase.Test {
                 Assert.AreEqual(MatchTier.NoMatch, robert.Tier);
                 Assert.IsTrue(robert.CompositeScore < 0.80, $"Expected conflicting first name < 0.80 even on exact DOB, got {robert.CompositeScore:F3}.");
 
-                // Conflicting middle name ("John Alan Smith" vs "John Brian Smith") triggers 1.0 conflict weight.
+                // Conflicting middle name ("John Alan Smith" vs "John Brian Smith") is one conflict.
                 ScoredSearchResult midConflict = Search(dbPath, new SearchQuery("John Alan", "Smith", dob), p);
                 ScoredCandidate brian = midConflict.Candidates.Single(c => c.Candidate.PersonId == idConflictInitFull);
-                Assert.AreEqual(1.0, brian.BestNameComparison!.ConflictWeight);
+                Assert.AreEqual(1, brian.BestNameComparison!.ConflictCount);
                 Assert.AreEqual(MatchTier.Possible, brian.Tier);
 
-                // Per-field conflict isolation: "Mary Ann | Miller" vs "Mary | Miller Lopez" has 0 conflict weight!
+                // Per-field conflict isolation: "Mary Ann | Miller" vs "Mary | Miller Lopez" has no conflicts!
                 ScoredSearchResult crossOmit = Search(dbPath, new SearchQuery("Mary Ann", "Miller", dob), p);
                 ScoredCandidate crossCand = crossOmit.Candidates.Single(c => c.Candidate.PersonId == idCrossFieldOmit);
-                Assert.AreEqual(0.0, crossCand.BestNameComparison!.ConflictWeight, "Omitted middle name + extra surname must not count as a conflict.");
+                Assert.AreEqual(0, crossCand.BestNameComparison!.ConflictCount, "Omitted middle name + extra surname must not count as a conflict.");
 
                 // 2. Partial dual-surname transposition, full transposition, and within-field position swap.
                 ScoredSearchResult partialRes = Search(dbPath, new SearchQuery("Juan Gomez", "Portillo", dob), p);
@@ -1327,8 +1327,8 @@ namespace SoftWx.Match.NameDatabase.Test {
                     Assert.AreEqual(f.BestName!.PersonNameId, l.BestName!.PersonNameId);
                     NameComparison fn = f.BestNameComparison!;
                     NameComparison ln = l.BestNameComparison!;
-                    Assert.AreEqual((fn.Score, fn.MatchedScore, fn.Denominator, fn.ConflictWeight, fn.MismatchedPenalty, fn.UnmatchedPenalty, fn.GivenNameUnconfirmed),
-                        (ln.Score, ln.MatchedScore, ln.Denominator, ln.ConflictWeight, ln.MismatchedPenalty, ln.UnmatchedPenalty, ln.GivenNameUnconfirmed));
+                    Assert.AreEqual((fn.Score, fn.MatchedScore, fn.Denominator, fn.ConflictCount, fn.MismatchedPenalty, fn.UnmatchedPenalty, fn.GivenNameUnconfirmed),
+                        (ln.Score, ln.MatchedScore, ln.Denominator, ln.ConflictCount, ln.MismatchedPenalty, ln.UnmatchedPenalty, ln.GivenNameUnconfirmed));
                     Assert.IsNotNull(fn.Details);
                     Assert.IsNull(ln.Details);
                 }
@@ -1393,23 +1393,26 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
-        [DataRow("mary", "smith", "mary jane", "smith", 0.0, 1)]
-        [DataRow("mary j", "smith", "mary", "smith", 0.0, 1)]
-        [DataRow("mary", "smith", "mary jane ann", "smith", 0.0, 2)]
-        [DataRow("john alan", "smith", "john brian", "smith", 1.0, 0)]
-        [DataRow("john alan", "smith", "john brian lee", "smith", 1.0, 1)]
-        [DataRow("john a", "smith", "john brian", "smith", 0.5, 0)]
-        [DataRow("john robert", "smith", "john", "smith miller", 0.0, 2)]
-        [DataRow("john", "smith", "john jr", "smith", 0.0, 0)]
+        [DataRow("mary", "smith", "mary jane", "smith", 0, 1)]
+        [DataRow("mary j", "smith", "mary", "smith", 0, 1)]
+        [DataRow("mary", "smith", "mary jane ann", "smith", 0, 2)]
+        [DataRow("john alan", "smith", "john brian", "smith", 1, 0)]
+        [DataRow("john alan", "smith", "john brian lee", "smith", 1, 1)]
+        [DataRow("john a", "smith", "john brian", "smith", 1, 0)] // An initial conflicts as much as a full word.
+        [DataRow("john a", "smith", "john b", "smith", 1, 0)]
+        [DataRow("john a c", "smith", "john brian", "smith", 1, 1)]
+        [DataRow("john robert", "smith", "john", "smith miller", 0, 2)]
+        [DataRow("john", "smith", "john jr", "smith", 0, 0)]
+        [DataRow("mary de", "smith", "mary jr", "smith", 0, 0)] // Low-weight words never conflict.
         public void NameScorerPenalizesMissingWordsSeparatelyFromMismatchedWords(
-            string givenA, string familyA, string givenB, string familyB, double expectedConflict, int expectedMissing) {
+            string givenA, string familyA, string givenB, string familyB, int expectedConflicts, int expectedMissing) {
             SearchParameters p = SearchParameters.CreateDefault();
             SearchParameters noPenalty = p.Clone();
             noPenalty.UnmatchedWordPenalty = 0.0;
             foreach ((string qg, string qf, string cg, string cf) in new[] { (givenA, familyA, givenB, familyB), (givenB, familyB, givenA, familyA) }) {
                 NameComparison result = CompareNames(qg, qf, cg, cf, p);
-                Assert.AreEqual(expectedConflict, result.ConflictWeight);
-                Assert.AreEqual(expectedConflict * 0.15, result.MismatchedPenalty, 1e-9);
+                Assert.AreEqual(expectedConflicts, result.ConflictCount);
+                Assert.AreEqual(expectedConflicts * 0.15, result.MismatchedPenalty, 1e-9);
                 double expectedPenalty = expectedMissing * 0.05 / result.Details!.Matches.Count;
                 Assert.AreEqual(expectedPenalty, result.UnmatchedPenalty, 1e-9);
                 Assert.AreEqual(CompareNames(qg, qf, cg, cf, noPenalty).Score - expectedPenalty, result.Score, 0.0001);
@@ -1426,7 +1429,8 @@ namespace SoftWx.Match.NameDatabase.Test {
         [DataRow("mary j", "smith", "mary jane", "smith", false)]
         [DataRow("j david", "smith", "john david", "smith", false)]
         [DataRow("mary", "s", "mary", "smith", false)] // Only given names count.
-        [DataRow("j", "smith", "jr", "smith", false)] // "jr" is a low-weight word, not a full name.
+        [DataRow("j", "smith", "jr", "smith", false)] // An initial never matches a generation suffix.
+        [DataRow("d", "smith", "de", "smith", false)] // "de" is a low-weight word, not a full name.
         [DataRow("mary", "smith", "mary", "smith", false)]
         public void NameScorerReportsGivenNamesMatchedOnlyByInitials(
             string givenA, string familyA, string givenB, string familyB, bool expected) {
@@ -1444,9 +1448,9 @@ namespace SoftWx.Match.NameDatabase.Test {
                 using (setupConn) {
                     var db = new PersonNameDatabase(setupConn, DatabaseKind.Sqlite);
                     idJuan = db.AddPerson(dob, "Juan", "Garcia Lopez").PersonId;
-                    idTypo = db.AddPerson(dob, "J", "Garcia Lopas").PersonId;
+                    idTypo = db.AddPerson(dob, "J", "Garcia Lopaz").PersonId;
                     idTwoNames = db.AddPerson(dob, "Juan", "Garcia Lopez").PersonId;
-                    db.AddName(idTwoNames, "J", "Garcia Lopas");
+                    db.AddName(idTwoNames, "J", "Garcia Lopaz");
                     db.UpdateFrequencies();
                 }
 
@@ -1471,6 +1475,14 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        public void OnlyAConflictingInitialAndTheFamilyNameAreNotAMatch() {
+            // The birthdate is the same, but A can't be Robert.
+            SearchParameters p = SearchParameters.CreateDefault();
+            double total = p.BirthdateWeight + p.NameWeight * ScoreNames("a", "smith", "robert", "smith", p);
+            Assert.IsTrue(total < p.PossibleMatchThreshold, $"Expected no match, got {total:F3}.");
+        }
+
+        [TestMethod]
         public void NameScorerDoesNotMakeAnnAndJaneASolidMatch() {
             // Double Metaphone gives "ann" and "jane" a code in common, which once made these two people a solid match.
             SearchParameters p = SearchParameters.CreateDefault();
@@ -1485,22 +1497,22 @@ namespace SoftWx.Match.NameDatabase.Test {
             return NameScorer.Score(Words(queryGiven), Words(queryFamily), Words(candidateGiven), Words(candidateFamily),
                 WordSimilarityScorer.CreateDefault(p, null), p, includeWordDetails: true);
 
-            static NameWord[] Words(string names) => [.. names.Split(' ').Select(w => NameWord.Create(w, w == "jr" ? 0.1 : 1.0))];
+            static NameWord[] Words(string names) => [.. names.Split(' ').Select(w => NameWord.Create(w, w is "jr" or "de" ? 0.1 : 1.0))];
         }
 
         // Opens the database the way the apps do (which checks DatabaseInfo) and runs Stage 1.
-        private static BlockingResult Block(string dbPath, SearchQuery query, SearchParameters parameters) {
+        internal static BlockingResult Block(string dbPath, SearchQuery query, SearchParameters parameters) {
             using var database = new SqliteSearchDatabase(dbPath);
             return CandidateBlocker.Block(database, query, parameters);
         }
 
         // Opens the database the way the apps do and runs a full search returning everything, as SearchVisualizer does.
-        private static ScoredSearchResult Search(string dbPath, SearchQuery query, SearchParameters parameters) {
+        internal static ScoredSearchResult Search(string dbPath, SearchQuery query, SearchParameters parameters) {
             using var database = new SqliteSearchDatabase(dbPath);
             return PersonSearcher.Search(database, query, parameters, SearchOutput.Everything);
         }
 
-        private static string CreateTempSqliteDb(out SqliteConnection openConn) {
+        internal static string CreateTempSqliteDb(out SqliteConnection openConn) {
             string dbPath = Path.Combine(Path.GetTempPath(), $"SoftWxSearchTest{Guid.NewGuid():N}.db");
             openConn = new SqliteConnection(new SqliteConnectionStringBuilder {
                 DataSource = dbPath,
@@ -1526,7 +1538,7 @@ namespace SoftWx.Match.NameDatabase.Test {
             return string.Join(" | ", lines);
         }
 
-        private static void Execute(SqliteConnection conn, string sql) {
+        internal static void Execute(SqliteConnection conn, string sql) {
             using SqliteCommand cmd = conn.CreateCommand();
             cmd.CommandText = sql;
             cmd.ExecuteNonQuery();

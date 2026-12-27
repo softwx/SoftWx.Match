@@ -11,9 +11,6 @@ namespace SoftWx.Match.PersonSearch {
     // Turns the words of a search into the forms that BirthdateBlocker and NameBlocker look up: the words themselves,
     // neighboring words joined ("mary ann" as "maryann"), and long words split in two ("maryann" as "mary" and "ann").
     internal static class SearchWords {
-        // Shorter words get no phonetic lookup, because their codes match too many other words.
-        private const int MinAmphoneWordLength = 3;
-
         // Only words at least this long are split, into parts at least this long.
         private const int MinSplitWordLength = 6;
         private const int MinLeftPartLength = 2;
@@ -46,7 +43,7 @@ namespace SoftWx.Match.PersonSearch {
                     string w = field[i];
                     probe.Add(w);
                     if (!includeSpacedFused) continue;
-                    if (i + 1 < field.Length && w.Length > 1 && field[i + 1].Length > 1) {
+                    if (i + 1 < field.Length && WordMatchingRules.CanBeJoined(w) && WordMatchingRules.CanBeJoined(field[i + 1])) {
                         string fused = w + field[i + 1];
                         if (fused.Length <= PersonNameDatabase.MaxWordLength) probe.Add(fused);
                     }
@@ -63,12 +60,14 @@ namespace SoftWx.Match.PersonSearch {
             return probe;
         }
 
-        // Finds the ways to split a word into two stored words, such as "maryann" into "mary" and "ann".
+        // Finds the ways to split a word into two stored words, such as "maryann" into "mary" and "ann". Neither can be a
+        // generation suffix, or "ivanna" would be "iv" and "anna".
         public static IEnumerable<(NameWordRow Left, NameWordRow Right)> FindStoredSplits(string word, Dictionary<string, NameWordRow> storedWords) {
             if (word.Length < MinSplitWordLength) yield break;
             foreach ((string left, string right) in EnumerateCandidateSplits(word)) {
                 if (!storedWords.TryGetValue(left, out NameWordRow? leftRow)) continue;
                 if (!storedWords.TryGetValue(right, out NameWordRow? rightRow)) continue;
+                if (!WordMatchingRules.CanBeJoined(left) || !WordMatchingRules.CanBeJoined(right)) continue;
                 if (left.Length < MinOrdinaryLeftPartLength && leftRow.Weight >= SearchConstants.FullWordWeight) continue;
                 yield return (leftRow, rightRow);
             }
@@ -100,14 +99,17 @@ namespace SoftWx.Match.PersonSearch {
         }
 
         // Appends classified tokens for one name field (unseen words count as ordinary full-weight words). PhoneticCode is
-        // null for words too short to look up by sound.
+        // null for words that aren't looked up by sound. A generation suffix is never substantive, even if the database was
+        // made without a low weight for it.
         private static void AddFieldTokens(string[] fieldWords, NameType nameType, Dictionary<string, NameWordRow> exactRows, List<QueryToken> target) {
             for (int i = 0; i < fieldWords.Length; i++) {
                 string word = fieldWords[i];
                 double weight = exactRows.TryGetValue(word, out NameWordRow? row) ? row.Weight : SearchConstants.FullWordWeight;
-                bool isSubstantive = word.Length > 1 && weight >= SearchConstants.FullWordWeight;
+                bool isSubstantive = word.Length > 1
+                    && weight >= SearchConstants.FullWordWeight
+                    && !WordMatchingRules.IsGenerationSuffix(word);
                 string simplified = PersonNameDatabase.SimplifiedKey(word);
-                string? phonetic = word.Length >= MinAmphoneWordLength ? PersonNameDatabase.PhoneticCode(word) : null;
+                string? phonetic = WordMatchingRules.CanUseAmphone(word) ? PersonNameDatabase.PhoneticCode(word) : null;
                 target.Add(new QueryToken(target.Count, word, simplified, phonetic, nameType, i + 1, weight, isSubstantive));
             }
         }
@@ -120,7 +122,7 @@ namespace SoftWx.Match.PersonSearch {
                 QueryToken left = allTokens[i];
                 QueryToken right = allTokens[i + 1];
                 if (left.NameType != right.NameType) continue;
-                if (left.Word.Length == 1 || right.Word.Length == 1) continue;
+                if (!WordMatchingRules.CanBeJoined(left.Word) || !WordMatchingRules.CanBeJoined(right.Word)) continue;
                 if (!isAnchor(left) && !isAnchor(right)) continue;
                 string fused = left.Word + right.Word;
                 if (fused.Length > PersonNameDatabase.MaxWordLength) continue;
@@ -130,7 +132,7 @@ namespace SoftWx.Match.PersonSearch {
         }
     }
 
-    // One word of the search. IsSubstantive is false for initials and low-weight words such as "de".
+    // One word of the search. IsSubstantive is false for initials, low-weight words such as "de", and generation suffixes.
     internal sealed record QueryToken(
         int TokenIndex,
         string Word,

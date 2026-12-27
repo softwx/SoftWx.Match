@@ -80,7 +80,7 @@ namespace SoftWx.Match.PersonSearch {
                 foreach (NameWord word in queryGiven) AddSimplifiedKey(word);
                 foreach (NameWord word in queryFamily) AddSimplifiedKey(word);
                 void AddSimplifiedKey(NameWord word) {
-                    if (word.Word.Length >= 2 && word.Simplified.Length > 0) querySimplifiedKeys.Add(word.Simplified);
+                    if (WordMatchingRules.CanUseNameGroup(word.Word)) querySimplifiedKeys.Add(word.Simplified);
                 }
                 Dictionary<(string QuerySimplified, string CandidateSimplified), GroupLink> groupLinks =
                     database.GetGroupLinks(querySimplifiedKeys, parameters.GetEnabledGroupReasons());
@@ -197,7 +197,7 @@ namespace SoftWx.Match.PersonSearch {
         private static void AddProbeWords(string[] words, bool includeFused, HashSet<string> target) {
             for (int i = 0; i < words.Length; i++) {
                 target.Add(words[i]);
-                if (includeFused && i + 1 < words.Length && words[i].Length > 1 && words[i + 1].Length > 1) {
+                if (includeFused && i + 1 < words.Length && WordMatchingRules.CanBeJoined(words[i]) && WordMatchingRules.CanBeJoined(words[i + 1])) {
                     target.Add(words[i] + words[i + 1]);
                 }
             }

@@ -77,16 +77,16 @@ namespace SoftWx.Match.PersonSearch {
             int minRequiredSlots = Math.Min(slotTokens.Count, MinMatchedSlots);
 
             // Query 2: find the stored words related to these by simplified key, name group, or sound.
-            ExpandedWords expanded = FindRelatedWords(database, slotTokens, resolvedFused, parameters);
+            RelatedWords related = RelatedWords.LookUp(database, slotTokens, fusedTokens, parameters);
 
             // Work out how well each related word matches its slot.
             var matches = new SlotMatches();
             int filteredPhoneticCount = 0;
             for (int slotId = 0; slotId < slotTokens.Count; slotId++) {
-                filteredPhoneticCount += AddSlotMatches(matches, slotTokens[slotId], slotId, exactRows, expanded, parameters);
+                filteredPhoneticCount += AddSlotMatches(matches, slotTokens[slotId], slotId, exactRows, related, parameters);
             }
             foreach (ResolvedFusedToken fused in resolvedFused) {
-                AddFusedMatches(matches, fused, exactRows, expanded, parameters);
+                AddFusedMatches(matches, fused, exactRows, related, parameters);
             }
 
             // Query 1 already looked up the two parts of any word that may be two joined.
@@ -117,11 +117,11 @@ namespace SoftWx.Match.PersonSearch {
             QueryToken tok,
             int slotId,
             Dictionary<string, NameWordRow> exactRows,
-            ExpandedWords expanded,
+            RelatedWords related,
             SearchParameters parameters) {
             exactRows.TryGetValue(tok.Word, out NameWordRow? exactRow);
-            List<NameWordRow> simplifiedRows = expanded.BySimplified.GetValueOrDefault(tok.Simplified) ?? [];
-            List<(NameWordRow Row, double GroupSim)> groupRows = expanded.ByGroupKey.GetValueOrDefault(tok.Simplified) ?? [];
+            List<NameWordRow> simplifiedRows = related.WithSameKey(tok);
+            List<(NameWordRow Row, double GroupSim)> groupRows = related.InSameNameGroup(tok);
 
             // The slot is rare if all these words together are. Words that only sound alike don't count.
             var frequencyById = new Dictionary<int, int>();
@@ -134,25 +134,22 @@ namespace SoftWx.Match.PersonSearch {
             // A match's score counts only as much as the slot word's weight.
             if (exactRow != null) matches.Add(exactRow.Id, slotId, tok.Weight, tok.NameType, isRare);
 
-            double simplifiedScore = tok.Weight * SimplifiedScore(tok.Simplified, parameters);
+            double simplifiedScore = tok.Weight * SimplifiedScore(parameters);
             foreach (NameWordRow row in simplifiedRows) {
                 if (row.Id != exactRow?.Id) matches.Add(row.Id, slotId, simplifiedScore, tok.NameType, isRare);
             }
 
             foreach ((NameWordRow row, double groupSim) in groupRows) {
-                double penalty = parameters.NameGroupPenalty
-                    + parameters.ShortKeyPenalty(tok.Simplified.Length)
-                    + parameters.ShortKeyPenalty(row.Simplified.Length);
-                matches.Add(row.Id, slotId, tok.Weight * SearchParameters.ApplyPenalty(groupSim, penalty), tok.NameType, isRare);
+                double groupScore = SearchParameters.ApplyPenalty(groupSim, parameters.NameGroupPenalty);
+                matches.Add(row.Id, slotId, tok.Weight * groupScore, tok.NameType, isRare);
             }
 
-            if (!parameters.UseAmphoneBlocking || tok.PhoneticCode == null) return 0;
             int filteredCount = 0;
-            foreach (NameWordRow row in expanded.ByPhoneticQuery.GetValueOrDefault((tok.PhoneticCode, tok.Simplified)) ?? []) {
+            foreach (NameWordRow row in related.ThatSoundAlike(tok)) {
                 // Skips words the slot already matched above.
                 if (frequencyById.ContainsKey(row.Id)) continue;
                 double similarity = Similarity.DamerauOSA(tok.Word, row.Word);
-                if (similarity < parameters.PhoneticBlockingMinDamerau) {
+                if (similarity < parameters.AmphoneMinDamerau) {
                     filteredCount++;
                     continue;
                 }
@@ -167,10 +164,10 @@ namespace SoftWx.Match.PersonSearch {
             SlotMatches matches,
             ResolvedFusedToken fused,
             Dictionary<string, NameWordRow> exactRows,
-            ExpandedWords expanded,
+            RelatedWords related,
             SearchParameters parameters) {
             exactRows.TryGetValue(fused.Word, out NameWordRow? exactRow);
-            List<NameWordRow> otherRows = (expanded.BySimplified.GetValueOrDefault(fused.Simplified) ?? [])
+            List<NameWordRow> otherRows = related.WithSameKey(fused.Simplified)
                 .Where(row => row.Id != exactRow?.Id)
                 .ToList();
 
@@ -179,7 +176,7 @@ namespace SoftWx.Match.PersonSearch {
             bool isRare = IsRare(frequencies, parameters);
 
             if (exactRow != null) matches.Add(exactRow.Id, fused.PrimarySlot, 1.0, fused.NameType, isRare, fused.IsFullFused);
-            double simplifiedScore = SimplifiedScore(fused.Simplified, parameters);
+            double simplifiedScore = SimplifiedScore(parameters);
             foreach (NameWordRow row in otherRows) {
                 matches.Add(row.Id, fused.PrimarySlot, simplifiedScore, fused.NameType, isRare, fused.IsFullFused);
             }
@@ -191,8 +188,8 @@ namespace SoftWx.Match.PersonSearch {
             return total > 0 && total <= parameters.RareWordMaxFrequency;
         }
 
-        private static double SimplifiedScore(string simplified, SearchParameters parameters) =>
-            SearchParameters.ApplyPenalty(1.0, parameters.SimplifiedNamePenalty + parameters.ShortKeyPenalty(simplified.Length));
+        private static double SimplifiedScore(SearchParameters parameters) =>
+            SearchParameters.ApplyPenalty(1.0, parameters.SimplifiedNamePenalty);
 
         // Maps each fused pair to its primary slot (-1 avoids leading particles colliding with slot 0).
         private static List<ResolvedFusedToken> ResolveFusedTokens(
@@ -209,34 +206,6 @@ namespace SoftWx.Match.PersonSearch {
                 resolvedFused.Add(new ResolvedFusedToken(ft.Word, ft.Simplified, ft.NameType, primarySlot, isFullFused));
             }
             return resolvedFused;
-        }
-
-        private static ExpandedWords FindRelatedWords(
-            ISearchDatabase database,
-            List<QueryToken> slotTokens,
-            List<ResolvedFusedToken> resolvedFused,
-            SearchParameters parameters) {
-            var allSimplifiedKeys = new HashSet<string>(StringComparer.Ordinal);
-            var groupQueryKeys = new HashSet<string>(StringComparer.Ordinal);
-            var phoneticQueries = new HashSet<(string Code, string Simplified)>();
-
-            foreach (QueryToken tok in slotTokens) {
-                allSimplifiedKeys.Add(tok.Simplified);
-                groupQueryKeys.Add(tok.Simplified);
-                if (parameters.UseAmphoneBlocking && tok.PhoneticCode != null) {
-                    phoneticQueries.Add((tok.PhoneticCode, tok.Simplified));
-                }
-            }
-            foreach (ResolvedFusedToken ft in resolvedFused) {
-                allSimplifiedKeys.Add(ft.Simplified);
-            }
-
-            List<string> enabledReasons = parameters.GetEnabledGroupReasons();
-            return database.ExpandWords(
-                allSimplifiedKeys,
-                groupKeys: enabledReasons.Count > 0 ? groupQueryKeys : [],
-                enabledReasons,
-                phoneticQueries);
         }
 
         // Finds the people matching the slots, best first, up to maxNameCandidates. Asking for one more than that shows

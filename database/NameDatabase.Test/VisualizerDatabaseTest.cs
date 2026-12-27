@@ -52,6 +52,25 @@ namespace SoftWx.Match.NameDatabase.Test {
             }
         }
 
+        [TestMethod]
+        public void SpellingVariantsLeaveOutWordsTooShortToMatchBySimplifiedKey() {
+            string dbPath = Path.Combine(Path.GetTempPath(), $"SoftWxVariantsTest{Guid.NewGuid():N}.db");
+            try {
+                using (var connection = new SqliteConnection($"Data Source={dbPath};Pooling=False")) {
+                    connection.Open();
+                    Script.Run(connection, Script.Read(Path.Combine("sqlite", "schema.sql")));
+                    var names = new PersonNameDatabase(connection, DatabaseKind.Sqlite);
+                    foreach (string given in new[] { "An", "Ann", "Anh", "Carlos" }) names.AddPerson(null, given, "");
+                }
+
+                using var database = new SqliteVisualizerDatabase(dbPath, null);
+                Assert.AreEqual(Key("an"), Key("ann"), "The test needs these to have the same key.");
+                CollectionAssert.AreEqual(new[] { "anh" }, database.GetSpellingVariants(Key("ann"), "ann", 10));
+            } finally {
+                if (File.Exists(dbPath)) File.Delete(dbPath);
+            }
+        }
+
         private static string Key(string word) => PersonNameDatabase.SimplifiedKey(word);
     }
 }

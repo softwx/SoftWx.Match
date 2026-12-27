@@ -32,7 +32,6 @@ namespace SoftWx.Match.SearchVisualizer {
         private bool useAbbreviationGroupings;
         private bool useCultureGroupings;
         private bool useAmphoneBlocking;
-        private string phoneticBlockingMinDamerau = "";
         private bool useSpacedFusedBlocking;
         private string rareWordMaxFrequency = "";
         private string maxNameCandidates = "";
@@ -50,9 +49,8 @@ namespace SoftWx.Match.SearchVisualizer {
         private string nameGroupPenalty = "";
         private string damerauPenalty = "";
         private string amphonePenalty = "";
-        private string shortKey1Penalty = "";
-        private string shortKey2Penalty = "";
-        private string shortKey3Penalty = "";
+        private string amphoneMinDamerau = "";
+        private string initialToNameSimilarity = "";
 
         private string nameWeightDisplay = "";
         private string validationSummary = "";
@@ -85,7 +83,6 @@ namespace SoftWx.Match.SearchVisualizer {
         public bool UseCultureGroupings { get => useCultureGroupings; set => SetRaw(ref useCultureGroupings, value); }
 
         public bool UseAmphoneBlocking { get => useAmphoneBlocking; set => SetRaw(ref useAmphoneBlocking, value); }
-        public string PhoneticBlockingMinDamerau { get => phoneticBlockingMinDamerau; set => SetField(ref phoneticBlockingMinDamerau, value); }
         public bool UseSpacedFusedBlocking { get => useSpacedFusedBlocking; set => SetRaw(ref useSpacedFusedBlocking, value); }
         public string RareWordMaxFrequency { get => rareWordMaxFrequency; set => SetField(ref rareWordMaxFrequency, value); }
         public string MaxNameCandidates { get => maxNameCandidates; set => SetField(ref maxNameCandidates, value); }
@@ -103,9 +100,8 @@ namespace SoftWx.Match.SearchVisualizer {
         public string NameGroupPenalty { get => nameGroupPenalty; set => SetField(ref nameGroupPenalty, value); }
         public string DamerauPenalty { get => damerauPenalty; set => SetField(ref damerauPenalty, value); }
         public string AmphonePenalty { get => amphonePenalty; set => SetField(ref amphonePenalty, value); }
-        public string ShortKey1Penalty { get => shortKey1Penalty; set => SetField(ref shortKey1Penalty, value); }
-        public string ShortKey2Penalty { get => shortKey2Penalty; set => SetField(ref shortKey2Penalty, value); }
-        public string ShortKey3Penalty { get => shortKey3Penalty; set => SetField(ref shortKey3Penalty, value); }
+        public string AmphoneMinDamerau { get => amphoneMinDamerau; set => SetField(ref amphoneMinDamerau, value); }
+        public string InitialToNameSimilarity { get => initialToNameSimilarity; set => SetField(ref initialToNameSimilarity, value); }
 
         /// <summary>Validation error summary (empty when all levers are valid).</summary>
         public string ValidationSummary { get => validationSummary; private set => SetRaw(ref validationSummary, value); }
@@ -136,7 +132,6 @@ namespace SoftWx.Match.SearchVisualizer {
             p.UseAbbreviationGroupings = UseAbbreviationGroupings;
             p.UseCultureGroupings = UseCultureGroupings;
             p.UseAmphoneBlocking = UseAmphoneBlocking;
-            p.PhoneticBlockingMinDamerau = ParseUnit(PhoneticBlockingMinDamerau, "Phonetic min Damerau", errors);
             p.UseSpacedFusedBlocking = UseSpacedFusedBlocking;
             p.RareWordMaxFrequency = ParseIntRange(RareWordMaxFrequency, "Rare-word max frequency", errors, 0);
             p.MaxNameCandidates = ParseIntRange(
@@ -155,9 +150,8 @@ namespace SoftWx.Match.SearchVisualizer {
             p.NameGroupPenalty = ParseUnit(NameGroupPenalty, "Name group penalty", errors);
             p.DamerauPenalty = ParseUnit(DamerauPenalty, "Damerau penalty", errors);
             p.AmphonePenalty = ParseUnit(AmphonePenalty, "Amphone penalty", errors);
-            p.ShortKey1Penalty = ParseUnit(ShortKey1Penalty, "Short key (1) penalty", errors);
-            p.ShortKey2Penalty = ParseUnit(ShortKey2Penalty, "Short key (2) penalty", errors);
-            p.ShortKey3Penalty = ParseUnit(ShortKey3Penalty, "Short key (3) penalty", errors);
+            p.AmphoneMinDamerau = ParseUnit(AmphoneMinDamerau, "Amphone min Damerau", errors);
+            p.InitialToNameSimilarity = ParseUnit(InitialToNameSimilarity, "Initial to name similarity", errors);
 
             if (errors.Count == 0) {
                 errors.AddRange(p.Validate());
@@ -189,7 +183,6 @@ namespace SoftWx.Match.SearchVisualizer {
             useAbbreviationGroupings = p.UseAbbreviationGroupings;
             useCultureGroupings = p.UseCultureGroupings;
             useAmphoneBlocking = p.UseAmphoneBlocking;
-            phoneticBlockingMinDamerau = FormatDecimal(p.PhoneticBlockingMinDamerau);
             useSpacedFusedBlocking = p.UseSpacedFusedBlocking;
             rareWordMaxFrequency = p.RareWordMaxFrequency.ToString(CultureInfo.InvariantCulture);
             maxNameCandidates = p.MaxNameCandidates.ToString(CultureInfo.InvariantCulture);
@@ -207,9 +200,8 @@ namespace SoftWx.Match.SearchVisualizer {
             nameGroupPenalty = FormatDecimal(p.NameGroupPenalty);
             damerauPenalty = FormatDecimal(p.DamerauPenalty);
             amphonePenalty = FormatDecimal(p.AmphonePenalty);
-            shortKey1Penalty = FormatDecimal(p.ShortKey1Penalty);
-            shortKey2Penalty = FormatDecimal(p.ShortKey2Penalty);
-            shortKey3Penalty = FormatDecimal(p.ShortKey3Penalty);
+            amphoneMinDamerau = FormatDecimal(p.AmphoneMinDamerau);
+            initialToNameSimilarity = FormatDecimal(p.InitialToNameSimilarity);
 
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
             Revalidate();

@@ -73,7 +73,8 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Penalty (0..1) reducing word match similarity when a Given Name position-1 word matches a non-position-1 Given Name word (replaces <see cref="MismatchedPositionPenalty"/>).</summary>
         public double MismatchedFirstNamePenalty { get; set; } = 0.50;
 
-        /// <summary>Penalty (0..1) subtracted from the name score per conflicting unmatched word weight within the same field.</summary>
+        /// <summary>Penalty (0..1) subtracted from the name score for each word or initial that conflicts with a different one in the
+        /// same field. Low-weight words never conflict.</summary>
         public double MismatchedWordPenalty { get; set; } = 0.15;
 
         /// <summary>Penalty (0..1) for each word that is only missing from the other name, not mismatched. It is divided
@@ -89,9 +90,10 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Penalty (0..1) subtracted from a word match when adjacent words were fused or split to match (e.g. <c>Mary Ann</c> ↔ <c>MaryAnn</c>).</summary>
         public double SpacedFusedPenalty { get; set; } = 0.02;
 
-        // Word comparison penalties. The defaults match Data/matchadjustments.csv. WordSimilarityScorer.CreateDefault gives
-        // each comparer only its own. They are kept here, not in the comparer classes, because name-only blocking uses
-        // most of them too, to rank people when it finds too many.
+        // Word comparison settings. The defaults of the four method penalties match Data/matchadjustments.csv. The short-key
+        // penalties there aren't used, because WordMatchingRules limits what short words can match instead.
+        // WordSimilarityScorer.CreateDefault gives each comparer only its own settings. They are kept here, not in the
+        // comparer classes, because finding candidates uses most of them too.
 
         /// <summary>Confidence penalty (0..1) subtracted from <c>SimplifiedWord</c> matches.</summary>
         public double SimplifiedNamePenalty { get; set; } = 0.04;
@@ -105,14 +107,14 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Confidence penalty (0..1) subtracted from <c>Amphone</c> matches.</summary>
         public double AmphonePenalty { get; set; } = 0.22;
 
-        /// <summary>Additional penalty (0..1) for 1-letter simplified keys.</summary>
-        public double ShortKey1Penalty { get; set; } = 0.20;
+        /// <summary>Minimum <c>DamerauOSA</c> similarity (0..1) for two words with the same <c>Amphone</c> code to match, both when
+        /// finding candidates and when scoring them. Without it, names that only sound a little alike, such as Dean and Tina,
+        /// would match.</summary>
+        public double AmphoneMinDamerau { get; set; } = 0.65;
 
-        /// <summary>Additional penalty (0..1) for 2-letter simplified keys.</summary>
-        public double ShortKey2Penalty { get; set; } = 0.10;
-
-        /// <summary>Additional penalty (0..1) for 3-letter simplified keys.</summary>
-        public double ShortKey3Penalty { get; set; } = 0.05;
+        /// <summary>The similarity (0..1) of an initial and a longer word that starts with it (<c>J</c> ↔ <c>John</c>). Two equal
+        /// initials match exactly instead. A value below <see cref="MinWordMatchSimilarity"/> turns these matches off.</summary>
+        public double InitialToNameSimilarity { get; set; } = 0.80;
 
         /// <summary>Whether reviewed <c>Spelling</c> links in <c>SimplifiedNameGroup</c> are used.</summary>
         public bool UseSpellingGroupings { get; set; } = true;
@@ -126,11 +128,9 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Whether reviewed <c>Cultural</c> links in <c>SimplifiedNameGroup</c> are used.</summary>
         public bool UseCultureGroupings { get; set; } = true;
 
-        /// <summary>Whether <c>Amphone</c> phonetic code lookup (filtered by <see cref="PhoneticBlockingMinDamerau"/>) is included in name blocking.</summary>
+        /// <summary>Whether words that sound alike (see <see cref="AmphoneMinDamerau"/>) are used to find candidates. Scoring compares
+        /// them either way.</summary>
         public bool UseAmphoneBlocking { get; set; } = true;
-
-        /// <summary>Minimum <c>DamerauOSA</c> similarity (0..1) a word needs to be included in name blocking when only its <c>Amphone</c> code matches.</summary>
-        public double PhoneticBlockingMinDamerau { get; set; } = 0.65;
 
         /// <summary>Whether spaced-vs-fused word expansion (adjacent pair fusion and long-word splitting) is enabled during name blocking.</summary>
         public bool UseSpacedFusedBlocking { get; set; } = true;
@@ -147,13 +147,6 @@ namespace SoftWx.Match.PersonSearch {
         public static SearchParameters CreateDefault() => new();
 
         public SearchParameters Clone() => (SearchParameters)MemberwiseClone();
-
-        internal double ShortKeyPenalty(int keyLength) => keyLength switch {
-            1 => ShortKey1Penalty,
-            2 => ShortKey2Penalty,
-            3 => ShortKey3Penalty,
-            _ => 0.0
-        };
 
         // Subtracts a penalty from a similarity and rounds the result, which is never below 0.
         internal static double ApplyPenalty(double rawSimilarity, double penalty) =>
@@ -197,10 +190,8 @@ namespace SoftWx.Match.PersonSearch {
             CheckUnit(NameGroupPenalty, nameof(NameGroupPenalty), errors);
             CheckUnit(DamerauPenalty, nameof(DamerauPenalty), errors);
             CheckUnit(AmphonePenalty, nameof(AmphonePenalty), errors);
-            CheckUnit(ShortKey1Penalty, nameof(ShortKey1Penalty), errors);
-            CheckUnit(ShortKey2Penalty, nameof(ShortKey2Penalty), errors);
-            CheckUnit(ShortKey3Penalty, nameof(ShortKey3Penalty), errors);
-            CheckUnit(PhoneticBlockingMinDamerau, nameof(PhoneticBlockingMinDamerau), errors);
+            CheckUnit(AmphoneMinDamerau, nameof(AmphoneMinDamerau), errors);
+            CheckUnit(InitialToNameSimilarity, nameof(InitialToNameSimilarity), errors);
             if (RareWordMaxFrequency < 0) errors.Add("Rare-word max frequency must be 0 or more.");
             if (MaxNameCandidates is < MaxNameCandidatesMin or > MaxNameCandidatesMax) {
                 errors.Add(string.Create(CultureInfo.InvariantCulture,

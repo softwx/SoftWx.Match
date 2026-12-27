@@ -28,28 +28,29 @@ namespace SoftWx.Match.PersonSearch {
             // When a user enters only an initial or particle alongside a birthdate (e.g., "J." + DOB), keep exact token matching.
             List<QueryToken> activeTokens = substantive.Count > 0 ? substantive : tokens;
 
-            var matchedIds = new HashSet<int>();
-            var simplifiedKeys = new HashSet<string>(StringComparer.Ordinal);
-            var groupQueryKeys = new HashSet<string>(StringComparer.Ordinal);
-            var phoneticQueries = new HashSet<(string Code, string Simplified)>();
+            // Fused pairs match by the same word or simplified key only, never by name group or sound.
+            List<FusedQueryToken> fusedTokens = parameters.UseSpacedFusedBlocking
+                ? SearchWords.CollectAdjacentFusedTokens(tokens, t => t.IsSubstantive)
+                : [];
 
+            // Query 2: find the stored words related to these by simplified key, name group, or sound.
+            RelatedWords related = RelatedWords.LookUp(database, activeTokens, fusedTokens, parameters);
+
+            var matchedIds = new HashSet<int>();
             foreach (QueryToken tok in activeTokens) {
-                if (exactRows.TryGetValue(tok.Word, out NameWordRow? row)) matchedIds.Add(row.Id);
-                if (tok.Word.Length > 1) {
-                    simplifiedKeys.Add(tok.Simplified);
-                    groupQueryKeys.Add(tok.Simplified);
+                if (exactRows.TryGetValue(tok.Word, out NameWordRow? exactRow)) matchedIds.Add(exactRow.Id);
+                foreach (NameWordRow row in related.WithSameKey(tok)) matchedIds.Add(row.Id);
+                foreach ((NameWordRow row, _) in related.InSameNameGroup(tok)) matchedIds.Add(row.Id);
+                foreach (NameWordRow row in related.ThatSoundAlike(tok)) {
+                    if (Similarity.DamerauOSA(tok.Word, row.Word) >= parameters.AmphoneMinDamerau) matchedIds.Add(row.Id);
                 }
-                if (parameters.UseAmphoneBlocking && tok.PhoneticCode != null) {
-                    phoneticQueries.Add((tok.PhoneticCode, tok.Simplified));
-                }
+            }
+            foreach (FusedQueryToken fused in fusedTokens) {
+                if (exactRows.TryGetValue(fused.Word, out NameWordRow? exactRow)) matchedIds.Add(exactRow.Id);
+                foreach (NameWordRow row in related.WithSameKey(fused.Simplified)) matchedIds.Add(row.Id);
             }
 
             if (parameters.UseSpacedFusedBlocking) {
-                // Fused pairs expand via Exact + Simplified only (never Name Groups).
-                foreach (FusedQueryToken ft in SearchWords.CollectAdjacentFusedTokens(tokens, t => t.IsSubstantive)) {
-                    if (exactRows.TryGetValue(ft.Word, out NameWordRow? row)) matchedIds.Add(row.Id);
-                    simplifiedKeys.Add(ft.Simplified);
-                }
                 // For a word that may be two joined, such as "kathleenjoseph", include only the rarer of the two. Everyone with
                 // both has it, and it brings in the fewest others. After a particle, as in "vanderberg", include the other part.
                 foreach (QueryToken tok in activeTokens) {
@@ -57,27 +58,6 @@ namespace SoftWx.Match.PersonSearch {
                         bool useRight = left.Weight < SearchConstants.FullWordWeight || right.Frequency < left.Frequency;
                         matchedIds.Add(useRight ? right.Id : left.Id);
                     }
-                }
-            }
-
-            // Query 2: find the stored words related to these by simplified key, name group, or sound. Unlike in NameBlocker,
-            // words that sound alike count however differently they are spelled.
-            if (simplifiedKeys.Count > 0 || phoneticQueries.Count > 0) {
-                List<string> enabledReasons = parameters.GetEnabledGroupReasons();
-                ExpandedWords expanded = database.ExpandWords(
-                    simplifiedKeys,
-                    groupKeys: enabledReasons.Count > 0 ? groupQueryKeys : [],
-                    enabledReasons,
-                    phoneticQueries);
-
-                foreach (List<NameWordRow> list in expanded.BySimplified.Values) {
-                    foreach (NameWordRow row in list) matchedIds.Add(row.Id);
-                }
-                foreach (var list in expanded.ByGroupKey.Values) {
-                    foreach ((NameWordRow row, _) in list) matchedIds.Add(row.Id);
-                }
-                foreach (List<NameWordRow> list in expanded.ByPhoneticQuery.Values) {
-                    foreach (NameWordRow row in list) matchedIds.Add(row.Id);
                 }
             }
 

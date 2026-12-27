@@ -57,6 +57,7 @@ INSERT INTO NameWord (Word, Weight, Simplified, PhoneticCode) VALUES
     ('sr',     0.2, 'sr',     'SR'),    -- suffix
     ('ii',     0.2, 'i',      'AE'),    -- suffix
     ('iii',    0.2, 'i',      'AE'),    -- suffix
+    ('iv',     0.2, 'iv',     'AFE'),   -- suffix
     -- Particles from StandardizeName
     ('abd',    0.3, 'abd',    'ABTA'),  -- Arabic
     ('el',     0.3, 'el',     'ALE'),   -- Arabic, Spanish

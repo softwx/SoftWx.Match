@@ -1,0 +1,249 @@
+// Copyright © 2026 Steve Hatchett
+// SPDX-License-Identifier: MIT
+// Released under the MIT License. See the LICENSE file in the repository root.
+// <authors> Steve Hatchett
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Microsoft.Data.Sqlite;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SoftWx.Match.PersonSearch;
+using SoftWx.Match.PersonSearch.Sqlite;
+
+namespace SoftWx.Match.NameDatabase.Test {
+    /// <summary>Tests for what short words, sound-alikes, and generation suffixes can match, both when finding candidates and
+    /// when scoring them.</summary>
+    [TestClass]
+    public sealed class WordMatchingRulesTest {
+        private const string Reviewed = "2026-01-01";
+
+        [TestMethod]
+        // Two letters: name groups and spelling only.
+        [DataRow("li", "ly", WordMatchMethod.None)]
+        [DataRow("vu", "vo", WordMatchMethod.None)]
+        [DataRow("an", "ann", WordMatchMethod.Damerau)]
+        [DataRow("lu", "lou", WordMatchMethod.Damerau)]
+        [DataRow("ed", "edward", WordMatchMethod.NameGroup)]
+        [DataRow("wm", "william", WordMatchMethod.NameGroup)]
+        // Three letters: the same simplified key too, but not sound.
+        [DataRow("jon", "john", WordMatchMethod.SimplifiedName)]
+        [DataRow("lyn", "lynn", WordMatchMethod.SimplifiedName)]
+        [DataRow("ray", "rae", WordMatchMethod.SimplifiedName)]
+        [DataRow("mia", "mya", WordMatchMethod.SimplifiedName)]
+        [DataRow("lee", "liu", WordMatchMethod.None)]
+        [DataRow("sue", "zoe", WordMatchMethod.None)]
+        [DataRow("lee", "leigh", WordMatchMethod.None)]
+        [DataRow("dan", "tan", WordMatchMethod.Damerau)]
+        [DataRow("joe", "joy", WordMatchMethod.Damerau)]
+        // Four or more letters: sound too, if they are spelled alike.
+        [DataRow("stephen", "steven", WordMatchMethod.Amphone)]
+        [DataRow("dawn", "tony", WordMatchMethod.None)]
+        [DataRow("dean", "tina", WordMatchMethod.None)]
+        // Generation suffixes: only the same one.
+        [DataRow("ii", "ii", WordMatchMethod.Exact)]
+        [DataRow("ii", "iii", WordMatchMethod.None)]
+        [DataRow("iii", "iv", WordMatchMethod.None)]
+        [DataRow("jr", "sr", WordMatchMethod.None)]
+        [DataRow("yi", "ii", WordMatchMethod.None)]
+        // Initials.
+        [DataRow("j", "j", WordMatchMethod.Exact)]
+        [DataRow("j", "john", WordMatchMethod.Initial)]
+        [DataRow("j", "jr", WordMatchMethod.None)]
+        [DataRow("s", "sr", WordMatchMethod.None)]
+        [DataRow("i", "yi", WordMatchMethod.None)]
+        [DataRow("i", "ii", WordMatchMethod.None)]
+        public void TheShorterWordLimitsHowTwoWordsMatch(string first, string second, WordMatchMethod expected) {
+            var links = new Dictionary<(string, string), GroupLink>();
+            foreach ((string a, string b) in new[] { ("ed", "edward"), ("wm", "william") }) {
+                links[(Key(a), Key(b))] = links[(Key(b), Key(a))] = new GroupLink(0.90, SearchParameters.GroupReasonNickname);
+            }
+            var scorer = WordSimilarityScorer.CreateDefault(SearchParameters.CreateDefault(), links);
+            WordPairScore score = scorer.Score(NameWord.Create(first), NameWord.Create(second));
+            Assert.AreEqual(expected, score.Method);
+            Assert.AreEqual(score, scorer.Score(NameWord.Create(second), NameWord.Create(first)));
+        }
+
+        [TestMethod]
+        public void InitialToNameSimilarityAppliesOnlyToAnInitialAndAFullWord() {
+            SearchParameters p = SearchParameters.CreateDefault();
+            p.InitialToNameSimilarity = 0.65;
+            var scorer = WordSimilarityScorer.CreateDefault(p, null);
+            Assert.AreEqual(0.65, scorer.Score(NameWord.Create("j"), NameWord.Create("john")).Similarity);
+            Assert.AreEqual(1.0, scorer.Score(NameWord.Create("j"), NameWord.Create("j")).Similarity);
+            Assert.AreEqual(0.96, scorer.Score(NameWord.Create("jon"), NameWord.Create("john")).Similarity);
+
+            p.InitialToNameSimilarity = p.MinWordMatchSimilarity - 0.01;
+            scorer = WordSimilarityScorer.CreateDefault(p, null);
+            Assert.AreEqual(WordPairScore.None, scorer.Score(NameWord.Create("j"), NameWord.Create("john")));
+            Assert.AreEqual(1.0, scorer.Score(NameWord.Create("j"), NameWord.Create("j")).Similarity);
+        }
+
+        [TestMethod]
+        public void AmphoneMinDamerauAppliesToFindingAndScoring() {
+            WithDatabase(names => {
+                names.AddPerson(new DateOnly(1990, 4, 12), "Steven", "Miller");
+            }, dbPath => {
+                var search = new SearchQuery("Stephen", "Miller", null);
+                var nearMiss = new SearchQuery("Stephen", "Other", new DateOnly(1990, 4, 13));
+                SearchParameters p = TwoWordsNeeded();
+                Assert.AreEqual(1, PersonSearchTest.Block(dbPath, search, p).Candidates.Count);
+                Assert.AreEqual(1, PersonSearchTest.Block(dbPath, nearMiss, p).Candidates.Count);
+                Assert.AreEqual(WordMatchMethod.Amphone, StephenAndSteven(p));
+
+                p.AmphoneMinDamerau = 0.75; // their DamerauOSA similarity is 0.71
+                Assert.AreEqual(0, PersonSearchTest.Block(dbPath, search, p).Candidates.Count);
+                Assert.AreEqual(0, PersonSearchTest.Block(dbPath, nearMiss, p).Candidates.Count);
+                Assert.AreEqual(WordMatchMethod.Damerau, StephenAndSteven(p));
+            });
+
+            static WordMatchMethod StephenAndSteven(SearchParameters p) =>
+                WordSimilarityScorer.CreateDefault(p, null).Score(NameWord.Create("stephen"), NameWord.Create("steven")).Method;
+        }
+
+        [TestMethod]
+        public void CandidatesAreFoundOnlyThroughWordsTheRulesAllow() {
+            (string First, string Second, bool Related)[] pairs = [
+                ("Ed", "Edward", true), ("Wm", "William", true),
+                ("Jon", "John", true), ("Lyn", "Lynn", true), ("Ray", "Rae", true), ("Mia", "Mya", true), ("Stephen", "Steven", true),
+                ("Li", "Ly", false), ("Vu", "Vo", false), ("An", "Ann", false), ("Lu", "Lou", false), ("Yi", "II", false),
+                ("Lee", "Liu", false), ("Lee", "Leigh", false), ("Sue", "Zoe", false), ("Dan", "Tan", false), ("Joe", "Joy", false),
+                ("Dawn", "Tony", false), ("Dean", "Tina", false), ("II", "III", false),
+                ("Ivanna", "Anna", false), // not "iv" and "anna"
+            ];
+            var dob = new DateOnly(1990, 4, 12);
+            var ids = new Dictionary<string, int>();
+            WithDatabase(names => {
+                foreach (string word in pairs.SelectMany(pair => new[] { pair.First, pair.Second }).Distinct()) {
+                    ids[word] = names.AddPerson(dob, word, "Miller").PersonId;
+                }
+            }, dbPath => {
+                SearchParameters p = TwoWordsNeeded();
+                foreach ((string first, string second, bool related) in pairs) {
+                    foreach ((string word, string other) in new[] { (first, second), (second, first) }) {
+                        // Suffixes don't count as words of the search, so a name-only search with one is a search for "Miller".
+                        if (!WordMatchingRules.IsGenerationSuffix(word.ToLowerInvariant())) {
+                            Assert.AreEqual(related, Finds(new SearchQuery(word, "Miller", null), other), $"{word} finding {other} by name");
+                        }
+                        Assert.AreEqual(related, Finds(new SearchQuery(word, "Other", dob.AddDays(1)), other), $"{word} finding {other} on a near-miss date");
+                    }
+                }
+                bool Finds(SearchQuery query, string stored) =>
+                    PersonSearchTest.Block(dbPath, query, p).Candidates.Any(c => c.PersonId == ids[stored]);
+            });
+        }
+
+        [TestMethod]
+        public void OneSearchWordDoesNotUseTheRulesOfAnotherWithTheSameKey() {
+            WithDatabase(names => names.AddPerson(null, "Ann", "Anh"), dbPath => {
+                SearchParameters p = TwoWordsNeeded();
+                Assert.AreEqual(1, PersonSearchTest.Block(dbPath, new SearchQuery("Ahn", "Ann", null), p).Candidates.Count);
+                // "ann" matches either stored word, but "an" is too short to match the other one.
+                Assert.AreEqual(0, PersonSearchTest.Block(dbPath, new SearchQuery("An", "Ann", null), p).Candidates.Count);
+            });
+        }
+
+        [TestMethod]
+        [DataRow("Minh", "Vu", "Minh", "Vo", MatchTier.NoMatch)]
+        [DataRow("David", "Lee", "David", "Liu", MatchTier.NoMatch)]
+        [DataRow("Sue", "Miller", "Zoe", "Miller", MatchTier.NoMatch)]
+        [DataRow("Dawn", "Miller", "Tony", "Miller", MatchTier.NoMatch)]
+        [DataRow("Dean", "Miller", "Tina", "Miller", MatchTier.NoMatch)]
+        [DataRow("Dan", "Miller", "Tan", "Miller", MatchTier.Possible)] // one letter different
+        [DataRow("Joe", "Miller", "Joy", "Miller", MatchTier.Possible)]
+        [DataRow("Jon", "Miller", "John", "Miller", MatchTier.Solid)]
+        [DataRow("Stephen", "Miller", "Steven", "Miller", MatchTier.Solid)]
+        [DataRow("John", "Miller II", "John", "Miller III", MatchTier.Solid)] // like Jr. and Sr. with the same birthdate
+        public void PeopleWithTheSameBirthdateAreRatedByTheseRules(
+            string given, string family, string storedGiven, string storedFamily, MatchTier expected) {
+            var dob = new DateOnly(1990, 4, 12);
+            WithDatabase(names => names.AddPerson(dob, storedGiven, storedFamily), dbPath =>
+                Assert.AreEqual(expected, PersonSearchTest.Search(dbPath, new SearchQuery(given, family, dob), SearchParameters.CreateDefault())
+                    .Candidates.Single().Tier));
+        }
+
+        [TestMethod]
+        public void DifferentGenerationSuffixesScoreAlike() {
+            WithDatabase(names => {
+                foreach (string suffix in new[] { "SR", "III", "IV" }) names.AddPerson(null, "John", $"Smith {suffix}");
+            }, dbPath => {
+                Assert.AreEqual(ScoreAgainst("JR", "SR"), ScoreAgainst("II", "III"));
+                Assert.AreEqual(ScoreAgainst("JR", "SR"), ScoreAgainst("III", "IV"));
+                Assert.AreEqual(1.0, ScoreAgainst("IV", "IV"));
+
+                double ScoreAgainst(string suffix, string storedSuffix) => PersonSearchTest
+                    .Search(dbPath, new SearchQuery("John", $"Smith {suffix}", null), SearchParameters.CreateDefault())
+                    .Candidates.Single(c => c.BestName!.FamilyNames.EndsWith(" " + storedSuffix, StringComparison.Ordinal))
+                    .CompositeScore;
+            });
+        }
+
+        [TestMethod]
+        public void GenerationSuffixesAreNeverJoinedToTheNameBeforeThem() {
+            Assert.AreEqual(Key("daily"), Key("dailyii"), "The test needs these to have the same key.");
+            WithDatabase(names => names.AddPerson(null, "John", "Daily"), dbPath => {
+                ScoredCandidate match = PersonSearchTest
+                    .Search(dbPath, new SearchQuery("John", "Daily II", null), SearchParameters.CreateDefault()).Candidates.Single();
+                CollectionAssert.AreEqual(
+                    new[] { WordMatchMethod.Exact, WordMatchMethod.Exact },
+                    match.BestNameComparison!.Details!.Matches.Select(m => m.Method).ToArray());
+            });
+        }
+
+        [TestMethod]
+        public void SuffixesStoredAsFullWordsAreStillNotNames() {
+            var dob = new DateOnly(1990, 4, 12);
+            int idJohn = 0;
+            WithDatabase(names => {
+                (idJohn, _) = names.AddPerson(dob, "John IV", "Smith");
+                names.AddPerson(null, "John", "Taylor IV");
+            }, dbPath => {
+                using (var database = new SqliteSearchDatabase(dbPath)) {
+                    Assert.AreEqual(1.0, database.FindWords(["iv"])["iv"].Weight, "The test needs a database made without a low weight for this.");
+                }
+
+                // Two of the search's words must match, and "iv" isn't one of them.
+                BlockingResult byName = PersonSearchTest.Block(dbPath, new SearchQuery("John", "Smith IV", null), TwoWordsNeeded());
+                CollectionAssert.AreEqual(new[] { idJohn }, byName.Candidates.Select(c => c.PersonId).ToArray());
+
+                // It doesn't confirm that J is John either.
+                ScoredCandidate initial = PersonSearchTest
+                    .Search(dbPath, new SearchQuery("J IV", "Smith", dob), SearchParameters.CreateDefault()).Candidates.Single();
+                Assert.IsTrue(initial.BestNameComparison!.GivenNameUnconfirmed);
+                Assert.AreEqual(MatchTier.Possible, initial.Tier);
+            }, setupSql: "DELETE FROM NameWord WHERE Word = 'iv';");
+        }
+
+        private static string Key(string word) => PersonNameDatabase.SimplifiedKey(word);
+
+        // Turns off finding people by one rare word, because every word is rare in these small databases.
+        private static SearchParameters TwoWordsNeeded() {
+            SearchParameters p = SearchParameters.CreateDefault();
+            p.RareWordMaxFrequency = 0;
+            return p;
+        }
+
+        // Makes a temporary database, with Ed and Wm linked to Edward and William, and deletes it afterward.
+        private static void WithDatabase(
+            Action<PersonNameDatabase> addPeople, Action<string> test, string? setupSql = null) {
+            string dbPath = PersonSearchTest.CreateTempSqliteDb(out SqliteConnection connection);
+            try {
+                using (connection) {
+                    if (setupSql != null) PersonSearchTest.Execute(connection, setupSql);
+                    PersonSearchTest.Execute(connection, $"""
+                        INSERT INTO SimplifiedNameGroup (MainSimplified, MemberSimplified, Similarity, Reason, Reviewed) VALUES
+                            ('{Key("edward")}', '{Key("ed")}', 0.90, 'Nickname', '{Reviewed}'),
+                            ('{Key("william")}', '{Key("wm")}', 0.85, 'Abbreviation', '{Reviewed}');
+                        """);
+                    var names = new PersonNameDatabase(connection, DatabaseKind.Sqlite);
+                    addPeople(names);
+                    names.UpdateFrequencies();
+                }
+                test(dbPath);
+            } finally {
+                if (File.Exists(dbPath)) File.Delete(dbPath);
+            }
+        }
+    }
+}
