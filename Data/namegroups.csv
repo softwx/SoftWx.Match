@@ -265,6 +265,7 @@ kristina,tina,0.80,Nickname,christina,tina,,2026-12-10
 kristina,kris,0.80,Nickname,christina,chris,,2026-12-10
 kristina,kristy,0.85,Nickname,christina,christy,,2026-12-10
 ami,aimy,0.95,Cultural,amy,aimee,,2026-12-10
+ami,amy,0.95,Spelling,amy,amie,bucket for Amie includes Amey,2026-12-27
 jeorge,jorge,0.85,Cultural,george,jorge,,2026-12-10
 jeorge,jeorg,0.90,Cultural,george,georg,,2026-12-10
 jeorge,giorgio,0.85,Cultural,george,giorgio,,2026-12-10
@@ -770,3 +771,15 @@ rian,riane,0.85,Spelling,ryan,ryanne,,2026-12-16
 rian,rion,0.95,Spelling,ryan,ryon,,2026-12-16
 gioveny,jeoveny,1.00,Spelling,giovanni,geovanny,,2026-12-16
 maria,mariea,0.97,Spelling,maria,mariea,,2026-12-16
+faie,fai,0.95,Spelling,faye,fay,bucket for Faye includes Fahey,2026-12-27
+liegh,lea,0.85,Spelling,leigh,lea,bucket for Lea includes Leah,2026-12-27
+kai,kaie,0.95,Spelling,kay,kaye,bucket for Kay includes Kai,2026-12-27
+rai,raie,0.95,Spelling,ray,raye,bucket for Ray includes Rae,2026-12-27
+jai,jaie,0.95,Spelling,jay,jaye,,2026-12-27
+gai,gaie,0.95,Spelling,gay,gaye,,2026-12-27
+mai,maie,0.90,Spelling,mae,maye,bucket for Mae includes May; Maye is also a family name,2026-12-27
+dai,daie,0.85,Spelling,day,daye,mostly family names,2026-12-27
+zoe,zoy,0.97,Spelling,zoe,zoey,bucket for Zoey includes Zoie,2026-12-27
+sky,ski,0.95,Spelling,skye,sky,,2026-12-27
+try,tre,0.90,Spelling,trey,tre,,2026-12-27
+ti,tie,0.95,Spelling,ty,tye,,2026-12-27
