@@ -432,6 +432,8 @@ namespace SoftWx.Match.PersonBuilder {
             return CreateExtraOrMissingPair(anchorGiven, anchorFamily, source, random);
         }
 
+        // Replaces the first word that isn't a particle with a name-group partner or another spelling with the same simplified
+        // key. Names that only sound alike aren't used, because most of them are different names (Dawn and Tony).
         private string? CreateVariantInField(string rawField, bool isGiven, Random random) {
             string[] words = PersonNameDatabase.Standardize(rawField).Split(' ', StringSplitOptions.RemoveEmptyEntries);
             int target = Array.FindIndex(words, word => !NameUnits.IsParticle(word));
@@ -445,19 +447,10 @@ namespace SoftWx.Match.PersonBuilder {
                 && random.NextDouble() < NameGroupVariantChance) {
                 replacement = partners[random.Next(partners.Length)];
             }
-            if (replacement == null) {
+            if (replacement == null && WordMatchingRules.CanUseSimplified(targetWord)) {
                 Dictionary<string, WeightedWord[]> simpMap = isGiven ? sources.GivenBySimplified : sources.FamilyBySimplified;
                 if (simpMap.TryGetValue(simplified, out WeightedWord[]? simpBucket)) {
                     replacement = NameDataSources.SampleAlternative(simpBucket, targetWord, random);
-                }
-            }
-            if (replacement == null) {
-                string amphone = Amphone.Encode(targetWord);
-                if (amphone.Length > 0) {
-                    Dictionary<string, WeightedWord[]> ampMap = isGiven ? sources.GivenByAmphone : sources.FamilyByAmphone;
-                    if (ampMap.TryGetValue(amphone, out WeightedWord[]? ampBucket)) {
-                        replacement = NameDataSources.SampleAlternative(ampBucket, targetWord, random);
-                    }
                 }
             }
             if (replacement == null) return null;

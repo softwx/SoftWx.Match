@@ -11,6 +11,7 @@ using System.Linq;
 using System.Text;
 using SoftWx.Match.Examples;
 using SoftWx.Match.NameDatabase;
+using SoftWx.Match.PersonSearch;
 
 namespace SoftWx.Match.PersonBuilder {
     /// <summary>A single name word with its cumulative frequency weight for binary-search sampling.</summary>
@@ -35,17 +36,13 @@ namespace SoftWx.Match.PersonBuilder {
         /// <summary>Frequency-weighted family-name words from <c>NCnamewordcounts.csv</c>.</summary>
         public WeightedWord[] FamilyWords { get; }
 
-        /// <summary>NC given words grouped by <c>SimplifiedWord</c> (count at least <see cref="MinVariantWordCount"/>).</summary>
+        /// <summary>NC given words grouped by <c>SimplifiedWord</c> (count at least <see cref="MinVariantWordCount"/>, and long
+        /// enough for the search to match them that way).</summary>
         public Dictionary<string, WeightedWord[]> GivenBySimplified { get; }
 
-        /// <summary>NC family words grouped by <c>SimplifiedWord</c> (count at least <see cref="MinVariantWordCount"/>).</summary>
+        /// <summary>NC family words grouped by <c>SimplifiedWord</c> (count at least <see cref="MinVariantWordCount"/>, and long
+        /// enough for the search to match them that way).</summary>
         public Dictionary<string, WeightedWord[]> FamilyBySimplified { get; }
-
-        /// <summary>NC given words grouped by <c>Amphone</c> code (count at least <see cref="MinVariantWordCount"/>).</summary>
-        public Dictionary<string, WeightedWord[]> GivenByAmphone { get; }
-
-        /// <summary>NC family words grouped by <c>Amphone</c> code (count at least <see cref="MinVariantWordCount"/>).</summary>
-        public Dictionary<string, WeightedWord[]> FamilyByAmphone { get; }
 
         /// <summary>Raw given names from <c>WIKIDATAnames.csv</c>.</summary>
         public string[] WikidataGiven { get; }
@@ -63,8 +60,6 @@ namespace SoftWx.Match.PersonBuilder {
             WeightedWord[] familyWords,
             Dictionary<string, WeightedWord[]> givenBySimplified,
             Dictionary<string, WeightedWord[]> familyBySimplified,
-            Dictionary<string, WeightedWord[]> givenByAmphone,
-            Dictionary<string, WeightedWord[]> familyByAmphone,
             string[] wikidataGiven,
             string[] wikidataFamily,
             Dictionary<string, string[]> nameGroupPartners,
@@ -73,8 +68,6 @@ namespace SoftWx.Match.PersonBuilder {
             FamilyWords = familyWords;
             GivenBySimplified = givenBySimplified;
             FamilyBySimplified = familyBySimplified;
-            GivenByAmphone = givenByAmphone;
-            FamilyByAmphone = familyByAmphone;
             WikidataGiven = wikidataGiven;
             WikidataFamily = wikidataFamily;
             NameGroupPartnersBySimplified = nameGroupPartners;
@@ -90,15 +83,14 @@ namespace SoftWx.Match.PersonBuilder {
             if (!File.Exists(nameGroupsPath)) throw new FileNotFoundException($"{ExampleDatabase.NameGroupsFileName} was not found.", nameGroupsPath);
 
             (WeightedWord[] givenWords, WeightedWord[] familyWords,
-                Dictionary<string, WeightedWord[]> givenBySimp, Dictionary<string, WeightedWord[]> familyBySimp,
-                Dictionary<string, WeightedWord[]> givenByAmp, Dictionary<string, WeightedWord[]> familyByAmp) = LoadNcWordCounts(ncPath);
+                Dictionary<string, WeightedWord[]> givenBySimp, Dictionary<string, WeightedWord[]> familyBySimp) = LoadNcWordCounts(ncPath);
 
             string[] wikiGiven = LoadWikidataNames(wikidataPath, WikidataGivenField);
             string[] wikiFamily = LoadWikidataNames(wikidataPath, WikidataFamilyField);
             Dictionary<string, string[]> groupPartners = LoadNameGroupPartners(nameGroupsPath);
 
             return new NameDataSources(
-                givenWords, familyWords, givenBySimp, familyBySimp, givenByAmp, familyByAmp,
+                givenWords, familyWords, givenBySimp, familyBySimp,
                 wikiGiven, wikiFamily, groupPartners, nameGroupsPath);
         }
 
@@ -137,16 +129,12 @@ namespace SoftWx.Match.PersonBuilder {
             WeightedWord[] Given,
             WeightedWord[] Family,
             Dictionary<string, WeightedWord[]> GivenBySimp,
-            Dictionary<string, WeightedWord[]> FamilyBySimp,
-            Dictionary<string, WeightedWord[]> GivenByAmp,
-            Dictionary<string, WeightedWord[]> FamilyByAmp
+            Dictionary<string, WeightedWord[]> FamilyBySimp
         ) LoadNcWordCounts(string path) {
             var given = new List<WeightedWord>(250_000);
             var family = new List<WeightedWord>(400_000);
             var givenSimpBuckets = new Dictionary<string, List<(string Word, long Count)>>(StringComparer.Ordinal);
             var familySimpBuckets = new Dictionary<string, List<(string Word, long Count)>>(StringComparer.Ordinal);
-            var givenAmpBuckets = new Dictionary<string, List<(string Word, long Count)>>(StringComparer.Ordinal);
-            var familyAmpBuckets = new Dictionary<string, List<(string Word, long Count)>>(StringComparer.Ordinal);
             long givenCum = 0, familyCum = 0;
 
             using var reader = new StreamReader(path, Encoding.UTF8);
@@ -174,25 +162,17 @@ namespace SoftWx.Match.PersonBuilder {
                 }
 
                 if (givenCount < MinVariantWordCount && familyCount < MinVariantWordCount) continue;
+                if (!WordMatchingRules.CanUseSimplified(word)) continue;
                 string simplified = word.SimplifiedWord()!;
-                string amphone = Amphone.Encode(word);
-                if (givenCount >= MinVariantWordCount) {
-                    AddBucket(givenSimpBuckets, simplified, word, givenCount);
-                    if (amphone.Length > 0) AddBucket(givenAmpBuckets, amphone, word, givenCount);
-                }
-                if (familyCount >= MinVariantWordCount) {
-                    AddBucket(familySimpBuckets, simplified, word, familyCount);
-                    if (amphone.Length > 0) AddBucket(familyAmpBuckets, amphone, word, familyCount);
-                }
+                if (givenCount >= MinVariantWordCount) AddBucket(givenSimpBuckets, simplified, word, givenCount);
+                if (familyCount >= MinVariantWordCount) AddBucket(familySimpBuckets, simplified, word, familyCount);
             }
 
             return (
                 given.ToArray(),
                 family.ToArray(),
                 FinalizeBuckets(givenSimpBuckets),
-                FinalizeBuckets(familySimpBuckets),
-                FinalizeBuckets(givenAmpBuckets),
-                FinalizeBuckets(familyAmpBuckets));
+                FinalizeBuckets(familySimpBuckets));
         }
 
         private static void AddBucket(Dictionary<string, List<(string Word, long Count)>> map, string key, string word, long count) {
