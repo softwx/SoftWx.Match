@@ -148,7 +148,8 @@ jobs:
     environment: publish
     permissions:
       contents: write   # create the GitHub Release
-      id-token: write   # NuGet login
+      id-token: write   # NuGet login, and signing the attestations
+      attestations: write
 
     steps:
       - name: Checkout
@@ -220,6 +221,12 @@ jobs:
         with:
           path: ./artifacts/apps
           merge-multiple: true
+
+      # Records that this workflow built the archives from this commit. README.md says how to check a download.
+      - name: Attest app packages
+        uses: actions/attest@v4
+        with:
+          subject-path: ./artifacts/apps/*
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
