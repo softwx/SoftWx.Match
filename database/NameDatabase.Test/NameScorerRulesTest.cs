@@ -114,6 +114,21 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        [DataRow("maria", "dela cruz dela cruz", "maria", "delacruz dela cruz")]
+        [DataRow("maria", "dela cruz dela cruz", "maria", "dela cruz delacruz")]
+        [DataRow("abdul aziz", "ibn abdul aziz", "abdulaziz", "ibn abdul aziz")] // The son and the father have the same name.
+        [DataRow("abdul aziz", "ibn abdul aziz", "abdul aziz", "ibn abdulaziz")]
+        public void AJoinedWordJoinsOnlyThePairThatFitsItBest(string givenA, string familyA, string givenB, string familyB) {
+            foreach (NameComparison result in CompareBothWays(givenA, familyA, givenB, familyB)) {
+                NameMatchDetails details = result.Details!;
+                Assert.AreEqual(1, details.Matches.Count(m => m.IsSpacedFused));
+                Assert.AreEqual(0, details.UnmatchedQueryWords.Count + details.UnmatchedCandidateWords.Count);
+                Assert.IsFalse(details.Matches.Any(m => m.UsedPositionPenalty || m.QueryNameType != m.CandidateNameType));
+                Assert.IsTrue(result.Score > 0.97, $"{result.Score}");
+            }
+        }
+
+        [TestMethod]
         public void EachMissingSpaceLowersTheScoreALittle() {
             double same = Compare("cesar miguel", "dela rosa dela torre", "cesar miguel", "dela rosa dela torre").Score;
             double oneMissing = Compare("cesar miguel", "dela rosa dela torre", "cesar miguel", "delarosa dela torre").Score;
