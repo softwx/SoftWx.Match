@@ -238,7 +238,7 @@ A database of 1,000,000 people is about 250 MB.
 ### The people it makes
 
 - **Names:** about 95% of ordinary names use words from the North Carolina word counts, so common names are common here too. The rest are names from many cultures. Smaller numbers are full Hispanic and Arabic names, such as `María del Carmen García López` and `Sulaiman bin Rashid al Tikriti`. Names are written the way people enter them, with accents, apostrophes, hyphens, initials, and suffixes.
-- **Second names:** about 5% of people have two names on record.
+- **Second names:** about 4% of people have two names on record.
 - **Near-duplicates:** about a quarter of the people are altered copies of someone else, so that searches have difficult cases to find. They have a spelling variant or nickname, an extra or missing word, a conflicting word, joined words, or swapped names. Three quarters of them have the same birthdate as the original, and the rest have a mistyped one. The table `PersonBuilderTruth` records these pairs, so that you can check how well a search does.
 
 ### The data it uses
