@@ -115,7 +115,7 @@ Each row shows the score, the birthdate (DOB) score, the name score, and the per
 |---|---|
 | `DOB Day/Month swap` | How the birthdate differs |
 | `smith=smith` | The same word in both names |
-| `bill≈william (Nickname 0.85)` | Two different words that match, with the method and the similarity |
+| `bill≈william (Nickname 0.90)` | Two different words that match, with the method and the similarity |
 | `-ann` | A word that you searched for, but that isn't in the person's name |
 | `+lee` | A word in the person's name that you didn't search for |
 
@@ -196,7 +196,7 @@ The same rules apply to finding people, except that Initial and Damerau are used
 
 One result may be a surprise: `An` matches `Anna` (0.85) better than `Ann` (0.52), because only `Anna` has a link to it in a name group.
 
-[Word Match Visualizer](https://github.com/softwx/SoftWx.Match/blob/master/tools/README.md) uses the same name groups, but it has no rules for short words. Instead, it takes more off for short simplified keys, so it scores some pairs differently. For example, `Bill` and `William` get 0.85 there and 0.90 here.
+[Word Match Visualizer](https://github.com/softwx/SoftWx.Match/blob/master/tools/README.md) uses the same name groups, but it scores some pairs differently. It has no rules for short words, and takes more off for short simplified keys instead, so `Bill` and `William` get 0.85 there and 0.90 here. Its Simplified name, Name group, and Amphone similarities don't depend on how differently the words are spelled, so `Paul` and `Paula` get 0.78 there and 0.74 here.
 
 ### Changing the settings
 

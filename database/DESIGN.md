@@ -258,7 +258,7 @@ FROM #GroupCsv;
 
 Both load the columns by position, whatever their names are. For `BULK INSERT`, add `ROWTERMINATOR = '0x0a'` if the file has LF line endings, as it does when downloaded directly from GitHub or taken from a Linux download.
 
-To load a newer file, first delete the rows that came from the old one (`DELETE FROM SimplifiedNameGroup;` if you haven't added any of your own). The example search works best with the file from v5.1.0 or later. It has links for short names that the search no longer matches by sound, such as `Fay` and `Faye`.
+To load a newer file, first delete the rows that came from the old one (`DELETE FROM SimplifiedNameGroup;` if you haven't added any of your own). The example search works best with the file from v5.1.0 or later. It has links for short names that the search doesn't match by sound, such as `Fay` and `Faye`.
 
 ## Finding candidate people
 
@@ -425,18 +425,18 @@ For example, with 500,000 people, the default settings, and the same birthdate, 
 
 Without a birthdate, `examples/PersonSearch` finds people only through a word's exact spelling, simplified key, reviewed name group, or `Amphone` code, and through joined words. That keeps the search fast, but it misses words that differ by a prefix, or by a letter or two that change both the key and the code. A search for `Ballance` doesn't find `St. Ballance` (stored as `stballance`), and `Vanders` doesn't find `Vander`. Searches with a birthdate are less affected, because a person needs to share only one name word, or none on the exact date.
 
-In a test of 2,300 name-only searches with common data entry errors (other spellings, nicknames, missing or added words, and swapped, dropped, or doubled letters), the right person was missing from the candidates 5% of the time. Almost all of those names had a typo. In a harder test, one letter of the name was replaced with a random letter, such as `Btrber` for `Barber`. The right person was then missing 27% of the time.
+In a test of 4,600 name-only searches with common data entry errors (other spellings, nicknames, missing or added words, and swapped, dropped, or doubled letters), the right person was missing from the candidates 5% of the time. Almost all of those names had a typo. In a harder test, one letter of the name was replaced with a random letter, such as `Btrber` for `Barber`. The right person was then missing 26% of the time.
 
 This gap is left open on purpose. This is an example, not a production system, and the right fix depends on how many words you have and how your database is deployed. The gap exists because the simplified key and the `Amphone` code are both based on how a word sounds. To close it, a search must also find words by their spelling, for example with bigrams or `DamerauOSA`. Here are three ways to do that.
 
-The numbers were measured on a database of 500,000 people made by Person Builder (125,503 distinct words).
+The numbers were measured on a database of 500,000 people made by Person Builder (about 125,500 distinct words).
 
 | | Trigram keys in `NameWord` | `NameWordBigram` table | All of `NameWord` in memory |
 |---|---|---|---|
 | **How it works** | Five more columns in `NameWord` hold five of the word's trigrams (`^ba`, `bal`, …, `ce$`), chosen by a hash. Each column has a filtered index. The search looks up every trigram of its word in all five. | One row for each bigram of each word. The search counts the bigrams that each stored word shares with its word, and keeps those above a Dice threshold. | The application loads every word with its key, code, and weight, and compares the search words with them in memory. |
-| **Space** | +8.4 MB (+7.5%) | +7.9 MB (+7.1%), 766,768 rows | None in the database. About 20–40 MB for each process, which took about 0.3 s to load. |
+| **Space** | +8.4 MB (+7.5%) | +7.9 MB (+7.1%), about 767,000 rows | None in the database. About 20–40 MB for each process, which took about 0.3 s to load. |
 | **Database work for each search word** | About 3,100 index entries read (median; 95th percentile 6,900), and about 2,900 words returned for the application to filter | About 25,900 index entries read (median; 95th percentile 51,600) and grouped, and about 160 words returned at Dice ≥ 0.5, or 40 at ≥ 0.6 | None |
-| **Right person still missing** with common data entry errors, when only words with a `DamerauOSA` similarity of at least 0.75 are kept | 0.2% of the time | 1% at Dice ≥ 0.5, 2% at ≥ 0.6 | Less than 0.1%, because every word is compared |
+| **Right person still missing** with common data entry errors, when only words with a `DamerauOSA` similarity of at least 0.75 are kept | 0.2% of the time | 1% at Dice ≥ 0.5, 3% at ≥ 0.6 | Less than 0.1%, because every word is compared |
 | **Advantages** | Few index reads, and no new table | A familiar design. SQL can sort by Dice, so a limit drops the weakest words first. | No schema change, and every word is compared. Easy to add or remove. |
 | **Disadvantages** | A schema change, and five more values to work out for each new word. SQL can't sort the results by similarity. Can still miss a mistake in a word of 3 or 4 letters, such as the middle two letters swapped. | About 8 times the index reads of trigram keys, because bigrams such as `an` and `er` are each in more than 15,000 words | Each process needs its own copy, and must reload new words and weights. With millions of words, it needs an index in memory too. |
 
@@ -444,17 +444,17 @@ The numbers were measured on a database of 500,000 people made by Person Builder
 
 | Words added | Right person missing, common data entry errors | Right person missing, one letter replaced with a random letter | Increase in candidates returned |
 |---|---|---|---|
-| None (the current search) | 5% | 27% | |
-| `DamerauOSA` ≥ 0.85 | 3% | 17% | 7% |
-| `DamerauOSA` ≥ 0.80 | 0.5% | 3% | 21% |
-| `DamerauOSA` ≥ 0.75 | Less than 0.1% | Less than 0.1% | 34% |
-| `DamerauOSA` ≥ 0.70 | Less than 0.1% | Less than 0.1% | 53% |
+| None (the current search) | 5% | 26% | |
+| `DamerauOSA` ≥ 0.85 | 3% | 16% | 5% |
+| `DamerauOSA` ≥ 0.80 | 0.5% | 3% | 19% |
+| `DamerauOSA` ≥ 0.75 | Less than 0.1% | Less than 0.1% | 32% |
+| `DamerauOSA` ≥ 0.70 | Less than 0.1% | Less than 0.1% | 49% |
 
-The increases are averages for the common data entry errors, where the current search returns about 18 candidates. The table is for all of the words in memory. Trigram keys give nearly the same results, and a bigram table misses a few more people.
+The increases are averages for the common data entry errors, where the current search returns about 22 candidates. The table is for all of the words in memory. Trigram keys give nearly the same results, and a bigram table misses a few more people.
 
 0.75 is a good place to start, because one wrong letter in a four-letter name has a similarity of exactly 0.75. It also finds `stballance` for `ballance`, which is 0.80. Finding `ballancer` for `stballance` needs 0.70. Choose a filter that agrees with your scorer, so that you don't look up people whom it will reject. `WordSimilarityScorer` subtracts 0.15 from these similarities, so 0.75 becomes 0.60, which is still enough to count as a match.
 
-**Watch the limit on candidates.** More matching words mean more people, so a limit such as `MaxNameCandidates` is reached more often for common names. Only one of these test searches reached it, but it is easier to reach in a larger database. Whichever way you choose, check how often that happens.
+**Watch the limit on candidates.** More matching words mean more people, so a limit such as `MaxNameCandidates` is reached more often for common names. Very few of these test searches reached it, but it is easier to reach in a larger database. Whichever way you choose, check how often that happens.
 
 ## Bigram tables
 
