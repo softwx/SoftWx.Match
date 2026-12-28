@@ -12,9 +12,9 @@ namespace SoftWx.Match.PersonSearch {
     // NameScorer does this before it pairs the words.
     internal static class JoinedWords {
         // Returns the words of 'source' with neighbors in the same field joined, wherever the joined word equals a word in
-        // 'other', has the same simplified key, or is linked to it by a name group ("jo ann" and "joanne"). Neither half may
-        // equal another word in the same field as that one. Initials and generation suffixes are never joined, the same as in
-        // Stage 1. Returns 'source' itself if nothing was joined.
+        // 'other', has the same simplified key, or is linked to it by a name group ("jo ann" and "joanne"). They aren't joined
+        // if 'other' has a word that one of the halves should match instead (see IsNeededSeparately). Initials and generation
+        // suffixes are never joined, the same as in Stage 1. Returns 'source' itself if nothing was joined.
         // The other ways to match, such as sounding alike, aren't used here. In a long joined word, they can hide that one of
         // the two names is different ("mondock lopez" and "montaguelopez").
         public static List<ScoredToken> JoinNeighbors(
@@ -41,8 +41,8 @@ namespace SoftWx.Match.PersonSearch {
 
                     int matchIdx = FindFusedTargetIndex(other, fused, inSameNameGroup);
                     if (matchIdx >= 0
-                        && !HasOtherExactMatch(other, left.Word, matchIdx)
-                        && !HasOtherExactMatch(other, right.Word, matchIdx)) {
+                        && !IsNeededSeparately(left.Word, source, i, other, matchIdx)
+                        && !IsNeededSeparately(right.Word, source, i, other, matchIdx)) {
                         if (collapsed == null) {
                             collapsed = new List<ScoredToken>(source.Count - 1);
                             for (int k = 0; k < i; k++) collapsed.Add(source[k]);
@@ -93,17 +93,24 @@ namespace SoftWx.Match.PersonSearch {
             return simpIdx >= 0 ? simpIdx : groupIdx;
         }
 
+        // Whether 'other' has more copies of a half, besides the matched word, than 'source' has besides the two halves. Then
+        // the half matches better on its own, as Ann does in Mary Ann and Maryann Ann. But in Dela Rosa Dela Torre and
+        // Delarosa Dela Torre, the second Dela of each name matches the other, so the first one is free to be joined.
         // Only the field of the matched word counts. In Lewis Clemens | Lewis and Lewisclemens | Lewis, the family name is
         // no reason to keep the given names apart.
-        private static bool HasOtherExactMatch(List<ScoredToken> other, string word, int matchIdx) {
+        private static bool IsNeededSeparately(
+            string half, List<ScoredToken> source, int leftIdx, List<ScoredToken> other, int matchIdx) {
+            int otherCopies = 0, sourceCopies = 0;
             for (int j = 0; j < other.Count; j++) {
-                if (j != matchIdx
-                    && other[j].NameType == other[matchIdx].NameType
-                    && string.Equals(other[j].Word, word, StringComparison.Ordinal)) {
-                    return true;
-                }
+                if (j != matchIdx && IsCopy(other[j], other[matchIdx].NameType)) otherCopies++;
             }
-            return false;
+            for (int j = 0; j < source.Count; j++) {
+                if (j != leftIdx && j != leftIdx + 1 && IsCopy(source[j], source[leftIdx].NameType)) sourceCopies++;
+            }
+            return otherCopies > sourceCopies;
+
+            bool IsCopy(ScoredToken token, NameType nameType) =>
+                token.NameType == nameType && string.Equals(token.Word, half, StringComparison.Ordinal);
         }
     }
 }

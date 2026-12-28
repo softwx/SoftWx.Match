@@ -96,6 +96,33 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        [DataRow("cesar", "dela rosa dela torre", "cesar", "delarosa dela torre", 1)]
+        [DataRow("cesar", "dela rosa dela torre", "cesar", "dela rosa delatorre", 1)]
+        [DataRow("cesar", "dela rosa dela torre", "cesar", "delarosa delatorre", 2)]
+        [DataRow("cesar", "dela rosa dela torre", "cesar", "dela rosa dela torre", 0)]
+        [DataRow("mary ann ann", "smith", "maryann ann", "smith", 1)] // Each name has another Ann.
+        [DataRow("mary ann", "smith ann", "maryann ann", "smith", 0)] // The other Ann is in a different field.
+        public void ARepeatedWordDoesNotKeepNeighborsApart(
+            string givenA, string familyA, string givenB, string familyB, int expectedJoined) {
+            foreach (NameComparison result in CompareBothWays(givenA, familyA, givenB, familyB)) {
+                NameMatchDetails details = result.Details!;
+                Assert.AreEqual(expectedJoined, details.Matches.Count(m => m.IsSpacedFused));
+                if (expectedJoined == 0) continue;
+                Assert.AreEqual(0, result.ConflictCount);
+                Assert.AreEqual(0, details.UnmatchedQueryWords.Count + details.UnmatchedCandidateWords.Count);
+            }
+        }
+
+        [TestMethod]
+        public void EachMissingSpaceLowersTheScoreALittle() {
+            double same = Compare("cesar miguel", "dela rosa dela torre", "cesar miguel", "dela rosa dela torre").Score;
+            double oneMissing = Compare("cesar miguel", "dela rosa dela torre", "cesar miguel", "delarosa dela torre").Score;
+            double twoMissing = Compare("cesar miguel", "dela rosa dela torre", "cesar miguel", "delarosa delatorre").Score;
+            Assert.IsTrue(same > oneMissing && oneMissing > twoMissing, $"{same}, {oneMissing}, {twoMissing}");
+            Assert.AreEqual(0.975, twoMissing, Tolerance);
+        }
+
+        [TestMethod]
         [DataRow("jo ann", "joanne", SearchParameters.GroupReasonSpelling, 0.95, WordMatchMethod.NameGroup)]
         [DataRow("anna marie", "annemarie", SearchParameters.GroupReasonNickname, 0.60, WordMatchMethod.Amphone)] // The sound scores higher than the link.
         public void NeighborsAreJoinedToMatchAWordInTheSameNameGroup(
