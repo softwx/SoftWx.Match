@@ -143,6 +143,18 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        public void ConflictingCopiesAreMadeOnlyFromNamesWithAPartToReplace() {
+            // With one given name and one family name, there is nothing to replace that leaves the rest of the name the same.
+            // Abdul names and Arabic family names are different: part of the one name is replaced.
+            foreach (GeneratedPerson person in samplePeople.Where(person => person.Cohort == "ConflictingComponent")) {
+                (string given, string family) = samplePeople[person.AnchorIndex!.Value].Names[0];
+                if (AbdulNames.GetRoot(given) != null || ArabicNames.IsArabicFamilyName(family)) continue;
+                int partCount = NameUnits.Split(given, splitHyphens: false).Length + NameUnits.Split(family, splitHyphens: true).Length;
+                Assert.IsTrue(partCount > 2, $"'{given} | {family}' became '{person.Names[0].GivenNames} | {person.Names[0].FamilyNames}'.");
+            }
+        }
+
+        [TestMethod]
         public void AbdulIsCompletedByANameOfGodOrStandsAlone() {
             (string Given, string Family)[] names = samplePeople.SelectMany(person => person.Names).ToArray();
             foreach ((string given, string family) in names) {

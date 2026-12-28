@@ -521,8 +521,7 @@ namespace SoftWx.Match.PersonBuilder {
                 familyUnits[^1] = PickDifferent(PickFamily, familyUnits[^1], source, random);
                 return (anchorGiven, string.Join(' ', familyUnits));
             }
-            string middle = PickDifferent(PickGiven, anchorGiven, source, random);
-            return ($"{anchorGiven} {middle}", anchorFamily);
+            return (anchorGiven, anchorFamily); // Nothing to replace, so AddCohort tries another person.
         }
 
         private static (string Given, string Family) CreateSpacedFusedPair(string anchorGiven, string anchorFamily, NameSource source, Random random) {
