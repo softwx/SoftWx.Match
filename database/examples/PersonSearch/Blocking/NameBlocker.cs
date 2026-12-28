@@ -162,18 +162,24 @@ namespace SoftWx.Match.PersonSearch {
             RelatedWords related,
             SearchParameters parameters) {
             exactRows.TryGetValue(fused.Word, out NameWordRow? exactRow);
-            List<NameWordRow> otherRows = related.WithSameKey(fused.Simplified)
-                .Where(row => row.Id != exactRow?.Id)
-                .ToList();
+            List<NameWordRow> simplifiedRows = related.WithSameKey(fused.Simplified);
+            List<(NameWordRow Row, double GroupSim)> groupRows = related.InSameNameGroup(fused.Simplified);
 
-            IEnumerable<int> frequencies = otherRows.Select(row => row.Frequency);
-            if (exactRow != null) frequencies = frequencies.Append(exactRow.Frequency);
-            bool isRare = IsRare(frequencies, parameters);
+            var frequencyById = new Dictionary<int, int>();
+            if (exactRow != null) frequencyById[exactRow.Id] = exactRow.Frequency;
+            foreach (NameWordRow row in simplifiedRows) frequencyById[row.Id] = row.Frequency;
+            foreach ((NameWordRow row, _) in groupRows) frequencyById[row.Id] = row.Frequency;
+            bool isRare = IsRare(frequencyById.Values, parameters);
 
             if (exactRow != null) matches.Add(exactRow.Id, fused.PrimarySlot, 1.0, fused.NameType, isRare, fused.IsFullFused);
             double simplifiedScore = SimplifiedScore(parameters);
-            foreach (NameWordRow row in otherRows) {
-                matches.Add(row.Id, fused.PrimarySlot, simplifiedScore, fused.NameType, isRare, fused.IsFullFused);
+            foreach (NameWordRow row in simplifiedRows) {
+                if (row.Id != exactRow?.Id) matches.Add(row.Id, fused.PrimarySlot, simplifiedScore, fused.NameType, isRare, fused.IsFullFused);
+            }
+
+            foreach ((NameWordRow row, double groupSim) in groupRows) {
+                double groupScore = SearchParameters.ApplyPenalty(groupSim, parameters.NameGroupPenalty);
+                matches.Add(row.Id, fused.PrimarySlot, groupScore, fused.NameType, isRare, fused.IsFullFused);
             }
         }
 

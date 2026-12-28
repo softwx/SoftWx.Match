@@ -386,7 +386,22 @@ Here `damerau` is the `DamerauOSA` similarity of the two words. Many words that 
 
 Words that sound a little alike but are spelled very differently, such as `Dean` and `Tina`, end up below `MinWordMatchSimilarity` (0.50 by default), so they don't count as a match. Finding people uses the same similarity and the same minimum, so it doesn't leave out any word that `Amphone` would match when the person is scored.
 
+**Joining words.** Before the words are paired, `JoinedWords` joins two neighbors in the same field if the other name has them as one word: the same spelling, the same simplified key, or a link in a reviewed name group. So `Jo Ann` matches `Joanne` through the link between `Joann` and `Joanne`. Joined words don't match by `Amphone` or `DamerauOSA` alone. In a long word, one half that is the same can hide that the other half is a different name, as in `Mondock Lopez` and `Montaguelopez`. If a common name is missed because of that, add a link for it. Finding people uses the same rules when the search has the two words. When the search has the joined word, it looks only for its exact halves (`Annemarie` as `Anne` and `Marie`).
+
 **Pairing words.** `WordPairing` finds the best possible pairing of the words in the two names. For names of more than 12 words, it uses a faster way that can miss the best one.
+
+**Initials in the other field.** An initial can stand for a name in the other field, as the `G` does in `Maria G / Lopez` and `Maria / Garcia Lopez`. But it matches only if a full family name on either side matches too, and not just by an initial. Otherwise, the `R` in `Michael R / Spencer` would match `Resto` in `Michael / Resto`, which would hide that the family names are different. If an initial loses its match this way, the words are paired again without it.
+
+**Word order.** `MismatchedPositionPenalty` (0.10 by default) applies to a pair of words in the same field if another pair comes in the opposite order, reading the given names and then the family names:
+
+| Names | Out of order |
+|---|---|
+| `Maria Garcia / Lopez` and `Maria / Garcia Lopez` | none |
+| `Maria / Garcia Lopez` and `Maria / Lopez` | none |
+| `Maria / Garcia Lopez` and `Maria / Lopez Garcia` | both family names |
+| `Maria Garcia / Lopez` and `Maria / Lopez Garcia` | `Lopez` (`Garcia` already has the penalty for the wrong field) |
+
+A low-weight word never puts another word out of order, because a suffix is often entered after either the given names or the family names.
 
 **The name score.** `NameScorer` multiplies the similarity of each pair by the lower weight of its two words, adds these up, and divides by:
 
@@ -401,7 +416,7 @@ Here `min` and `max` are the total weights of the two names. The result stays cl
 
 Unmatched initials are penalized as much as full words, even though they have a lower weight (`InitialWeight`, 0.5 by default): `A` can't stand for `Robert`. Unmatched low-weight words such as `de` and `jr` aren't penalized, because they are often left out or entered differently for the same person.
 
-**Swapped names.** If all the given names match family names and the other way around, the penalties for a different position also apply, even though the words are in different fields.
+**Swapped names.** If all the given names match family names and the other way around, the penalties for a different order and for the first given name also apply, even though the words are in different fields. The order is then compared inside each field.
 
 ### Rare and common names
 

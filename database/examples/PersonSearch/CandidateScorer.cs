@@ -76,11 +76,13 @@ namespace SoftWx.Match.PersonSearch {
                 }
                 candidateWordsByNameId = database.GetNameWords(personNameIds);
 
+                // The words looked up include neighbors joined, which can match through a name group too.
                 var querySimplifiedKeys = new HashSet<string>(StringComparer.Ordinal);
-                foreach (NameWord word in queryGiven) AddSimplifiedKey(word);
-                foreach (NameWord word in queryFamily) AddSimplifiedKey(word);
-                void AddSimplifiedKey(NameWord word) {
-                    if (WordMatchingRules.CanUseNameGroup(word.Word)) querySimplifiedKeys.Add(word.Simplified);
+                foreach (string word in probeWords) {
+                    if (!WordMatchingRules.CanUseNameGroup(word)) continue;
+                    querySimplifiedKeys.Add(knownWords.TryGetValue(word, out NameWord known)
+                        ? known.Simplified
+                        : PersonNameDatabase.SimplifiedKey(word));
                 }
                 Dictionary<(string QuerySimplified, string CandidateSimplified), GroupLink> groupLinks =
                     database.GetGroupLinks(querySimplifiedKeys, parameters.GetEnabledGroupReasons());

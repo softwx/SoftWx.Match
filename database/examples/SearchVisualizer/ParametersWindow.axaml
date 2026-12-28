@@ -124,7 +124,7 @@
 
                 <TextBlock Grid.Row="1" Grid.Column="0" Text="Mismatched position penalty:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
                 <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding MismatchedPositionPenalty}" />
-                <TextBlock Grid.Row="1" Grid.Column="2" Text="Same field, different position (flat)" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="Same field, different word order (flat)" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />
 
                 <TextBlock Grid.Row="2" Grid.Column="0" Text="Mismatched 1st given penalty:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
                 <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding MismatchedFirstNamePenalty}" />

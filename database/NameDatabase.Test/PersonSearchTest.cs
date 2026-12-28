@@ -1117,13 +1117,13 @@ namespace SoftWx.Match.NameDatabase.Test {
                 Assert.AreEqual(reordTransFwd.NameScore, reordTransRev.NameScore, "Full transpose + reorder must be strictly symmetric.");
                 Assert.IsTrue(reordTransFwd.NameScore < cleanTransFwd.NameScore);
 
-                // Partial transpose symmetry: only type penalty on 'gomez' (no stacked position penalty on 'gomez').
+                // Partial transpose symmetry: only type penalty on 'gomez'. The words are in the same order, so neither gets a position penalty.
                 ScoredCandidate partFwd = Search(dbPath, new SearchQuery("Juan Gomez", "Portillo", dob), p)
                     .Candidates.Single(c => c.Candidate.PersonId == idJuanNormal);
                 ScoredCandidate partRev = Search(dbPath, new SearchQuery("Juan", "Gomez Portillo", dob), p)
                     .Candidates.Single(c => c.Candidate.PersonId == idJuanPartial);
                 Assert.AreEqual(partFwd.NameScore, partRev.NameScore, "Partial transpose must be strictly symmetric.");
-                Assert.AreEqual(0.883, Math.Round(partFwd.NameScore!.Value, 3));
+                Assert.AreEqual(0.917, Math.Round(partFwd.NameScore!.Value, 3));
             } finally {
                 if (File.Exists(dbPath)) File.Delete(dbPath);
             }

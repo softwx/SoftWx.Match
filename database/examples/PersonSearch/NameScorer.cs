@@ -11,8 +11,8 @@ namespace SoftWx.Match.PersonSearch {
     /// <summary>Computes how well two full names match, word by word, without needing a database.</summary>
     /// <remarks>
     /// <para>Each query word is paired with at most one candidate word so that the total similarity is as high as
-    /// possible. A pair loses some similarity when its words are in different fields (given vs. family), in different
-    /// positions, or when the first given name moves. The score is the paired similarity divided by a total that grows
+    /// possible. A pair loses some similarity when its words are in different fields (given vs. family), in a different
+    /// order, or when the first given name moves. The score is the paired similarity divided by a total that grows
     /// with unpaired words, minus a penalty for each unpaired full word or initial that conflicts with one on the
     /// other side. Low-weight words such as <c>"de"</c> count little and never conflict.</para>
     /// <para>When <see cref="SearchParameters.UseSpacedFusedBlocking"/> is on, two adjacent words on one side may be
@@ -95,8 +95,10 @@ namespace SoftWx.Match.PersonSearch {
             List<ScoredToken> qTokens = baseQueryTokens;
             List<ScoredToken> cTokens = baseCandTokens;
             if (parameters.UseSpacedFusedBlocking) {
-                qTokens = JoinedWords.JoinNeighbors(baseQueryTokens, baseCandTokens, knownWords);
-                cTokens = JoinedWords.JoinNeighbors(baseCandTokens, qTokens, knownWords);
+                qTokens = JoinedWords.JoinNeighbors(
+                    baseQueryTokens, baseCandTokens, knownWords, (joined, word) => wordScorer.InSameNameGroup(joined, word));
+                cTokens = JoinedWords.JoinNeighbors(
+                    baseCandTokens, qTokens, knownWords, (joined, word) => wordScorer.InSameNameGroup(word, joined));
             }
 
             int qCount = qTokens.Count;
@@ -107,6 +109,9 @@ namespace SoftWx.Match.PersonSearch {
 
             PairCandidate[,] matrix = BuildAlignmentMatrix(qTokens, cTokens, wordScorer, parameters.SpacedFusedPenalty, typeFactor, posFactor);
             List<(int QIdx, int CIdx)> chosen = WordPairing.FindBest(matrix, qCount, cCount);
+            if (!HasFamilyNameMatch(chosen, qTokens, cTokens, matrix) && RemoveCrossFieldInitials(matrix, qTokens, cTokens)) {
+                chosen = WordPairing.FindBest(matrix, qCount, cCount);
+            }
             bool isFullTranspose = IsFullFieldTranspose(chosen, qTokens, cTokens);
             int firstNamePenaltyIdx = PickFirstNamePenaltyIndex(chosen, qTokens, cTokens, matrix, isFullTranspose);
 
@@ -133,7 +138,9 @@ namespace SoftWx.Match.PersonSearch {
                 }
 
                 bool applyFirstPenalty = k == firstNamePenaltyIdx;
-                bool applyPosPenalty = !applyFirstPenalty && qt.Position != ct.Position && (qt.NameType == ct.NameType || isFullTranspose);
+                bool applyPosPenalty = !applyFirstPenalty
+                    && (qt.NameType == ct.NameType || isFullTranspose)
+                    && IsOutOfOrder(k, chosen, qTokens, cTokens, isFullTranspose);
                 double finalFactor = (qt.NameType != ct.NameType ? typeFactor : 1.0)
                     * (applyFirstPenalty ? firstFactor : applyPosPenalty ? posFactor : 1.0);
 
@@ -197,6 +204,56 @@ namespace SoftWx.Match.PersonSearch {
                 details);
         }
 
+        // Whether a full family name on either side is matched, and not just by an initial.
+        private static bool HasFamilyNameMatch(
+            List<(int QIdx, int CIdx)> chosen,
+            List<ScoredToken> qTokens,
+            List<ScoredToken> cTokens,
+            PairCandidate[,] matrix) {
+            foreach ((int qi, int ci) in chosen) {
+                if (matrix[qi, ci].Method == WordMatchMethod.Initial) continue;
+                if (IsFamilyName(qTokens[qi]) || IsFamilyName(cTokens[ci])) return true;
+            }
+            return false;
+
+            static bool IsFamilyName(ScoredToken token) => token.NameType == NameType.Family && token.IsFullName;
+        }
+
+        // Takes out the matches of an initial with a name in the other field, and returns whether there were any. The G in
+        // Maria G Lopez can stand for the family name in Maria Garcia Lopez, because Lopez matches too. But in Michael R Spencer
+        // and Michael Resto, matching the R would hide that the family names are different.
+        private static bool RemoveCrossFieldInitials(PairCandidate[,] matrix, List<ScoredToken> qTokens, List<ScoredToken> cTokens) {
+            bool removed = false;
+            for (int i = 0; i < qTokens.Count; i++) {
+                for (int j = 0; j < cTokens.Count; j++) {
+                    if (matrix[i, j].Method != WordMatchMethod.Initial || qTokens[i].NameType == cTokens[j].NameType) continue;
+                    matrix[i, j] = default;
+                    removed = true;
+                }
+            }
+            return removed;
+        }
+
+        // Whether a matched pair comes before another one in one name but after it in the other. A word isn't out of order
+        // just because one before it is missing, or is in the other field (Maria Garcia | Lopez, Maria | Garcia Lopez).
+        // Low-weight words don't count as the other pair, because a suffix is often put after either the given or family names.
+        private static bool IsOutOfOrder(
+            int pairIdx,
+            List<(int QIdx, int CIdx)> chosen,
+            List<ScoredToken> qTokens,
+            List<ScoredToken> cTokens,
+            bool isFullTranspose) {
+            (int qi, int ci) = chosen[pairIdx];
+            for (int k = 0; k < chosen.Count; k++) {
+                (int otherQ, int otherC) = chosen[k];
+                if ((otherQ < qi) == (otherC < ci)) continue;
+                // When the two fields are swapped, only the order inside each one means anything.
+                if (isFullTranspose && qTokens[otherQ].NameType != qTokens[qi].NameType) continue;
+                if (qTokens[otherQ].IsPenalizedWhenUnmatched && cTokens[otherC].IsPenalizedWhenUnmatched) return true;
+            }
+            return false;
+        }
+
         // Detects a full Given <-> Family transpose: every matched word crossed fields and both directions are present.
         private static bool IsFullFieldTranspose(
             List<(int QIdx, int CIdx)> chosen,
@@ -254,6 +311,8 @@ namespace SoftWx.Match.PersonSearch {
                         : raw.Similarity;
                     if (baseSim <= 0.0) continue;
 
+                    // This is only for choosing the pairs, so that words in the same position are preferred. The penalty itself
+                    // depends on the order of the pairs chosen (see IsOutOfOrder).
                     bool sameType = qt.NameType == ct.NameType;
                     int posDelta = sameType ? Math.Abs(qt.Position - ct.Position) : 0;
                     double alignFactor = !sameType

@@ -28,7 +28,7 @@ namespace SoftWx.Match.PersonSearch {
             // When a user enters only an initial or particle alongside a birthdate (e.g., "J." + DOB), keep exact token matching.
             List<QueryToken> activeTokens = substantive.Count > 0 ? substantive : tokens;
 
-            // Fused pairs match by the same word or simplified key only, never by name group or sound.
+            // Fused pairs match by the same word, simplified key, or name group, but never by sound.
             List<FusedQueryToken> fusedTokens = parameters.UseSpacedFusedBlocking
                 ? SearchWords.CollectAdjacentFusedTokens(tokens, t => t.IsSubstantive)
                 : [];
@@ -48,6 +48,7 @@ namespace SoftWx.Match.PersonSearch {
             foreach (FusedQueryToken fused in fusedTokens) {
                 if (exactRows.TryGetValue(fused.Word, out NameWordRow? exactRow)) matchedIds.Add(exactRow.Id);
                 foreach (NameWordRow row in related.WithSameKey(fused.Simplified)) matchedIds.Add(row.Id);
+                foreach ((NameWordRow row, _) in related.InSameNameGroup(fused.Simplified)) matchedIds.Add(row.Id);
             }
 
             if (parameters.UseSpacedFusedBlocking) {

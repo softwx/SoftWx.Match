@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SoftWx.Match.NameDatabase;
 
 namespace SoftWx.Match.PersonSearch {
@@ -54,6 +55,7 @@ namespace SoftWx.Match.PersonSearch {
     /// </remarks>
     public sealed class WordSimilarityScorer {
         private readonly IReadOnlyList<IWordComparer> comparers;
+        private readonly NameGroupComparer? nameGroupComparer;
         private readonly double initialToNameSimilarity;
         private readonly double minSimilarity;
         private readonly Dictionary<(string QueryWord, string CandidateWord), WordPairScore> pairCache = new();
@@ -67,6 +69,7 @@ namespace SoftWx.Match.PersonSearch {
             ArgumentNullException.ThrowIfNull(parameters);
             ArgumentNullException.ThrowIfNull(comparers);
             this.comparers = comparers;
+            nameGroupComparer = comparers.OfType<NameGroupComparer>().FirstOrDefault();
             initialToNameSimilarity = parameters.InitialToNameSimilarity;
             minSimilarity = parameters.MinWordMatchSimilarity;
         }
@@ -112,6 +115,10 @@ namespace SoftWx.Match.PersonSearch {
             }
             return score;
         }
+
+        // Whether a reviewed name group links the two words, even if another method gives them a higher similarity.
+        internal bool InSameNameGroup(NameWord query, NameWord candidate) =>
+            nameGroupComparer?.Compare(query, candidate, mustBeat: 0.0).Similarity >= minSimilarity;
 
         // An initial matches only a word that starts with it, never a letter inside the word.
         private WordPairScore CompareInitial(string query, string candidate) =>

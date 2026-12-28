@@ -12,12 +12,16 @@ namespace SoftWx.Match.PersonSearch {
     // NameScorer does this before it pairs the words.
     internal static class JoinedWords {
         // Returns the words of 'source' with neighbors in the same field joined, wherever the joined word equals a word in
-        // 'other' or has the same simplified key, and neither half equals a different word in 'other'. Initials and generation
-        // suffixes are never joined, the same as in Stage 1. Returns 'source' itself if nothing was joined.
+        // 'other', has the same simplified key, or is linked to it by a name group ("jo ann" and "joanne"). Neither half may
+        // equal another word in the same field as that one. Initials and generation suffixes are never joined, the same as in
+        // Stage 1. Returns 'source' itself if nothing was joined.
+        // The other ways to match, such as sounding alike, aren't used here. In a long joined word, they can hide that one of
+        // the two names is different ("mondock lopez" and "montaguelopez").
         public static List<ScoredToken> JoinNeighbors(
             List<ScoredToken> source,
             List<ScoredToken> other,
-            IReadOnlyDictionary<string, NameWord>? knownWords) {
+            IReadOnlyDictionary<string, NameWord>? knownWords,
+            Func<NameWord, NameWord, bool> inSameNameGroup) {
             if (source.Count < 2 || other.Count == 0) return source;
 
             List<ScoredToken>? collapsed = null;
@@ -31,10 +35,11 @@ namespace SoftWx.Match.PersonSearch {
                     ScoredToken right = source[i + 1];
 
                     string fusedWord = left.Word + right.Word;
-                    NameWord? fusedKnown = knownWords != null && knownWords.TryGetValue(fusedWord, out NameWord known) ? known : null;
-                    string fusedSimp = fusedKnown?.Simplified ?? PersonNameDatabase.SimplifiedKey(fusedWord);
+                    NameWord fused = default;
+                    bool isKnown = knownWords != null && knownWords.TryGetValue(fusedWord, out fused);
+                    if (!isKnown) fused = NameWord.Create(fusedWord);
 
-                    int matchIdx = FindFusedTargetIndex(other, fusedWord, fusedSimp);
+                    int matchIdx = FindFusedTargetIndex(other, fused, inSameNameGroup);
                     if (matchIdx >= 0
                         && !HasOtherExactMatch(other, left.Word, matchIdx)
                         && !HasOtherExactMatch(other, right.Word, matchIdx)) {
@@ -44,13 +49,12 @@ namespace SoftWx.Match.PersonSearch {
                         }
                         // Prefer the fused word's stored weight (from knownWords, else the matched target's, e.g. delos = 0.3).
                         ScoredToken target = other[matchIdx];
-                        double dbWeight = fusedKnown?.Weight ?? target.DbWeight;
-                        string? phonetic = fusedKnown?.PhoneticCode ?? PersonNameDatabase.PhoneticCode(fusedWord);
+                        double dbWeight = isKnown ? fused.Weight : target.DbWeight;
                         collapsed.Add(new ScoredToken(
                             left.NameType,
                             left.Position,
                             dbWeight,
-                            new NameWord(fusedWord, fusedSimp, phonetic, dbWeight, fusedKnown?.Frequency ?? 0),
+                            fused with { Weight = dbWeight },
                             new JoinedPair(left.Info, right.Info)));
                         i += 2;
                         continue;
@@ -74,20 +78,30 @@ namespace SoftWx.Match.PersonSearch {
             }
         }
 
-        private static int FindFusedTargetIndex(List<ScoredToken> other, string fusedWord, string fusedSimp) {
-            int simpIdx = -1;
+        // Prefers the same word, then one with the same simplified key, then one linked by a name group.
+        private static int FindFusedTargetIndex(
+            List<ScoredToken> other, NameWord fused, Func<NameWord, NameWord, bool> inSameNameGroup) {
+            int simpIdx = -1, groupIdx = -1;
             for (int j = 0; j < other.Count; j++) {
-                if (string.Equals(other[j].Word, fusedWord, StringComparison.Ordinal)) return j;
-                if (simpIdx < 0 && fusedSimp.Length > 0 && string.Equals(other[j].Simplified, fusedSimp, StringComparison.Ordinal)) {
+                if (string.Equals(other[j].Word, fused.Word, StringComparison.Ordinal)) return j;
+                if (simpIdx < 0 && fused.Simplified.Length > 0
+                    && string.Equals(other[j].Simplified, fused.Simplified, StringComparison.Ordinal)) {
                     simpIdx = j;
                 }
+                if (groupIdx < 0 && inSameNameGroup(fused, other[j].Info)) groupIdx = j;
             }
-            return simpIdx;
+            return simpIdx >= 0 ? simpIdx : groupIdx;
         }
 
-        private static bool HasOtherExactMatch(List<ScoredToken> other, string word, int excludedIdx) {
+        // Only the field of the matched word counts. In Lewis Clemens | Lewis and Lewisclemens | Lewis, the family name is
+        // no reason to keep the given names apart.
+        private static bool HasOtherExactMatch(List<ScoredToken> other, string word, int matchIdx) {
             for (int j = 0; j < other.Count; j++) {
-                if (j != excludedIdx && string.Equals(other[j].Word, word, StringComparison.Ordinal)) return true;
+                if (j != matchIdx
+                    && other[j].NameType == other[matchIdx].NameType
+                    && string.Equals(other[j].Word, word, StringComparison.Ordinal)) {
+                    return true;
+                }
             }
             return false;
         }

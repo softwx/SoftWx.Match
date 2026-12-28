@@ -162,14 +162,16 @@ A result below 0.50 doesn't count as a match. Short words and suffixes can't use
 
 | Difference | Effect |
 |---|---|
-| Two words were joined to match one, such as `Mary Ann` and `Maryann` | The similarity of the pair is 0.02 lower |
+| Two words were joined to match one with the same spelling, simplified key, or name group, such as `Mary Ann` and `Maryann` | The similarity of the pair is 0.02 lower |
 | A given name is paired with a family name | The pair counts 25% less |
-| The paired words are in different positions | The pair counts 10% less |
+| The words are in a different order, such as `Garcia Lopez` and `Lopez Garcia` | Each pair that is out of order counts 10% less. A pair is not out of order just because a word before it is missing or in the other field. |
 | The first given name is in a different position | The pair counts 50% less, instead of 10%. This happens only once for a name. |
 | A given name conflicts with a different given name, or a family name with a different family name | The score is 0.15 lower. An initial conflicts too, such as `A` with `Robert`. |
 | A word is only missing from the other name | The score is lower by 0.05 divided by the number of pairs |
 
 Low-weight words such as `de` and `jr` never count as conflicting or missing, but initials do.
+
+An initial can match a name in the other field only if a family name matches too. So the `G` in `Maria G Lopez` matches `Garcia` in `Maria Garcia Lopez`, but the `R` in `Michael R Spencer` doesn't match `Resto` in `Michael Resto`.
 
 **3. The scores are combined.** The birthdate is 60% of the total and the name 40%. If you entered only one of them, its score is used alone.
 

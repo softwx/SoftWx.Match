@@ -20,8 +20,8 @@ namespace SoftWx.Match.PersonSearch {
             this.amphonePenalty = amphonePenalty;
         }
 
-        // Finds the stored words related to 'tokens' by simplified key, name group, or sound, and those with the same
-        // simplified key as 'fusedTokens'.
+        // Finds the stored words related to 'tokens' by simplified key, name group, or sound, and those related to
+        // 'fusedTokens' by simplified key or name group. Joined words match in the same ways when they are scored.
         public static RelatedWords LookUp(
             ISearchDatabase database,
             IEnumerable<QueryToken> tokens,
@@ -39,7 +39,10 @@ namespace SoftWx.Match.PersonSearch {
                     phoneticQueries.Add((tok.PhoneticCode, tok.Simplified));
                 }
             }
-            foreach (FusedQueryToken fused in fusedTokens) simplifiedKeys.Add(fused.Simplified);
+            foreach (FusedQueryToken fused in fusedTokens) {
+                simplifiedKeys.Add(fused.Simplified);
+                if (groupReasons.Count > 0) groupKeys.Add(fused.Simplified);
+            }
 
             // There are no phonetic queries without simplified keys, because words need more letters for those.
             ExpandedWords expanded = simplifiedKeys.Count > 0 || groupKeys.Count > 0
@@ -61,10 +64,14 @@ namespace SoftWx.Match.PersonSearch {
                 .ToList();
 
         public List<(NameWordRow Row, double GroupSim)> InSameNameGroup(QueryToken tok) => WordMatchingRules.CanUseNameGroup(tok.Word)
-            ? (expanded.ByGroupKey.GetValueOrDefault(tok.Simplified) ?? [])
-                .Where(linked => WordMatchingRules.CanUseNameGroup(linked.Row.Word))
-                .ToList()
+            ? InSameNameGroup(tok.Simplified)
             : [];
+
+        // For two words of the search joined into one, which are always long enough.
+        public List<(NameWordRow Row, double GroupSim)> InSameNameGroup(string fusedKey) =>
+            (expanded.ByGroupKey.GetValueOrDefault(fusedKey) ?? [])
+                .Where(linked => WordMatchingRules.CanUseNameGroup(linked.Row.Word))
+                .ToList();
 
         // Leaves out words with the same simplified key. The similarity is the one scoring gives, after the penalty. The
         // caller must leave out words below SearchParameters.MinWordMatchSimilarity, because scoring won't match them.
