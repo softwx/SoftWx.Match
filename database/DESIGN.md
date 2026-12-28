@@ -342,7 +342,9 @@ The comparers for simplified names, name groups, and `Amphone` ask `WordMatching
 1 − (edits / length)² / length
 ```
 
-Here `edits` is the `DamerauOSA` distance, and `length` is the length of the longer word. The formula takes a little off the pairs most likely to be different names. In a hand-checked sample of common names, about half of the 3-letter pairs with the same key were different names, such as `Kay` and `Kai`, but only a tenth of the 5-letter pairs, and none with 8 letters or more. Squaring keeps the cost of a few edits small, and dividing by the length makes short words lose more. The reduction is small on purpose, because the key's value is that it finds variants whose spellings are far apart:
+Here `edits` is the `DamerauOSA` distance, and `length` is the length of the longer word. The formula takes a little off the pairs most likely to be different names, such as `Kay` and `Kai`. Squaring keeps the cost of a few edits small, and dividing by the length makes short words lose more, because the key is more reliable for longer words. In 13 buckets (words with the same key) with popular names, the spellings of 3-letter names belonged to 2 or 3 different name clusters per bucket, those of 5-letter names had 1 to 3 clusters, and those of 8-letter names nearly always had just 1, even though those had the most spellings on average.
+
+The reduction is small on purpose. Even the different names in a bucket are usually close, and the key's value is that it finds variants whose spellings are far apart:
 
 | Pair | Edits / length | Similarity after the penalty |
 |---|---|---|
