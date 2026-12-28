@@ -41,8 +41,8 @@ namespace SoftWx.Match.PersonSearch {
         /// <returns><see langword="true"/> if it can.</returns>
         public static bool CanUseSimplified(string word) => word.Length >= MinSimplifiedWordLength && !IsGenerationSuffix(word);
 
-        /// <summary>Whether a word can match by its <c>Amphone</c> code. The two words must also be spelled alike (see
-        /// <see cref="SearchParameters.AmphoneMinDamerau"/>).</summary>
+        /// <summary>Whether a word can match by its <c>Amphone</c> code. The two words can't be spelled too differently either
+        /// (see <see cref="AmphoneComparer"/>).</summary>
         /// <param name="word">A standardized word.</param>
         /// <returns><see langword="true"/> if it can.</returns>
         public static bool CanUseAmphone(string word) => word.Length >= MinAmphoneWordLength && !IsGenerationSuffix(word);

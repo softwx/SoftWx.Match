@@ -6,13 +6,12 @@
 using System;
 
 namespace SoftWx.Match.PersonSearch {
-    /// <summary>Matches words that sound alike and are spelled alike, such as Stephen and Steven: they have the same
-    /// <c>Amphone</c> code, and their <c>DamerauOSA</c> similarity is high enough. Without the second check, Dawn would match
-    /// Tony. The more alike the spellings, the higher the similarity. Words too short for this method, and generation
-    /// suffixes, never match (see <see cref="WordMatchingRules.CanUseAmphone"/>).</summary>
+    /// <summary>Matches words that have the same <c>Amphone</c> code, such as Stephen and Steven. The more alike the spellings,
+    /// the higher the similarity. Words that are spelled very differently, such as Dean and Tina, get less than
+    /// <see cref="SearchParameters.MinWordMatchSimilarity"/>, so they don't count as a match. Words too short for this method,
+    /// and generation suffixes, never match (see <see cref="WordMatchingRules.CanUseAmphone"/>).</summary>
     /// <param name="penalty">The amount subtracted from every match.</param>
-    /// <param name="minDamerau">The lowest <c>DamerauOSA</c> similarity (0..1) that counts as spelled alike.</param>
-    public sealed class AmphoneComparer(double penalty, double minDamerau) : IWordComparer {
+    public sealed class AmphoneComparer(double penalty) : IWordComparer {
         /// <inheritdoc/>
         public WordPairScore Compare(NameWord query, NameWord candidate, double mustBeat) {
             if (string.IsNullOrEmpty(query.PhoneticCode)
@@ -22,11 +21,8 @@ namespace SoftWx.Match.PersonSearch {
                 return WordPairScore.None;
             }
             // Even words spelled the same couldn't score more than this, so there may be no need to compare the spellings.
-            if (SearchParameters.ApplyPenalty(1.0, penalty) <= mustBeat) return WordPairScore.None;
-
-            double damerau = Similarity.DamerauOSA(query.Word, candidate.Word);
-            return damerau >= minDamerau
-                ? new WordPairScore(SearchParameters.ApplyPenalty(SameCodeSimilarity(damerau), penalty), WordMatchMethod.Amphone)
+            return SearchParameters.ApplyPenalty(1.0, penalty) > mustBeat
+                ? new WordPairScore(SameCodeSimilarity(query.Word, candidate.Word, penalty), WordMatchMethod.Amphone)
                 : WordPairScore.None;
         }
 
@@ -36,9 +32,11 @@ namespace SoftWx.Match.PersonSearch {
         // Why it works: editRatio is the number of edits divided by the length of the longer word. As a Damerau match, a pair
         // would lose all of it. Squaring it makes it smaller, so words that also sound alike lose less for the same spelling
         // difference. That is why Amphone nearly always scores higher than Damerau, even though its penalty is larger.
-        private static double SameCodeSimilarity(double damerau) {
-            double editRatio = 1.0 - damerau;
-            return 1.0 - (editRatio * editRatio);
+        //
+        // Finding candidates uses this too, so that it leaves out only words that scoring wouldn't match by sound.
+        internal static double SameCodeSimilarity(string word1, string word2, double penalty) {
+            double editRatio = 1.0 - Similarity.DamerauOSA(word1, word2);
+            return SearchParameters.ApplyPenalty(1.0 - (editRatio * editRatio), penalty);
         }
     }
 }

@@ -102,7 +102,7 @@
 
               <TextBlock Text="Finding Candidates by Name (used when no birthdate is entered)" Classes="sectionHeader"
                          ToolTip.Tip="This step is often called blocking." />
-              <CheckBox Content="Find names that sound alike with Amphone (see Word Similarity Penalties)" IsChecked="{Binding UseAmphoneBlocking}" />
+              <CheckBox Content="Find names that sound alike with Amphone" IsChecked="{Binding UseAmphoneBlocking}" />
               <CheckBox Content="Use spaced vs. fused word expansion (e.g. Mary Ann ↔ MaryAnn)" IsChecked="{Binding UseSpacedFusedBlocking}" />
               <Grid ColumnDefinitions="235,85,*" RowDefinitions="Auto,Auto" RowSpacing="6" Margin="0,4,0,0">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Rare-word max freq. (0 = off):" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
@@ -155,7 +155,7 @@
         </Border>
       </TabItem>
 
-      <!-- Tab 3: Word Similarity Confidence Penalties + how alike sound-alikes must be spelled + initials -->
+      <!-- Tab 3: Word Similarity Confidence Penalties + initials -->
       <TabItem Header="Word Similarity Penalties">
         <Border Classes="tabPage">
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
@@ -174,14 +174,6 @@
                 <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding NameGroupPenalty}" />
                 <TextBlock Grid.Row="1" Grid.Column="3" Text="Amphone:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
                 <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding AmphonePenalty}" />
-              </Grid>
-
-              <TextBlock Text="Names That Sound Alike (0–1.0)" Classes="sectionHeader" Margin="0,12,0,4" />
-              <TextBlock Text="How alike two names must be spelled for Amphone to match them, both when finding candidates and when scoring."
-                         Classes="dim" TextWrapping="Wrap" Margin="0,0,0,4" />
-              <Grid ColumnDefinitions="205,85">
-                <TextBlock Grid.Column="0" Text="Amphone min Damerau:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
-                <TextBox Grid.Column="1" Text="{Binding AmphoneMinDamerau}" />
               </Grid>
 
               <TextBlock Text="Initials (0–1.0)" Classes="sectionHeader" Margin="0,12,0,4" />

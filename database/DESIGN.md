@@ -325,7 +325,7 @@ The queries are `.sql` files in the `Sqlite` folder. They use `json_each` to pas
 A search without a birthdate runs up to three queries:
 
 1. **Look up the words of the search,** with their weights and frequencies, and the halves of any word that may be two joined.
-2. **Find the related words:** the same simplified key, a link in a reviewed name group (of the kinds that are turned on), or the same `Amphone` code. `WordMatchingRules` limits this for short words and suffixes, and words that share only a code need a `DamerauOSA` similarity of at least `AmphoneMinDamerau` (0.65 by default).
+2. **Find the related words:** the same simplified key, a link in a reviewed name group (of the kinds that are turned on), or the same `Amphone` code. `WordMatchingRules` limits this for short words and suffixes. A word that shares only a code is left out if it is spelled too differently to [match when it is scored](#scoring-a-name).
 3. **Find the people who have those words.** They need words that match at least two different words of the search, or one that is rare enough (`RareWordMaxFrequency`, 10 by default). The best `MaxNameCandidates` (1,000 by default) people are kept. `block_by_name.sql` does this, or the simpler `block_by_name_single.sql` when only one word is required.
 
 Low-weight words fill in when there are too few others. A search with only low-weight words requires its two heaviest. If a search with one ordinary word finds more than `MaxNameCandidates` people, it is repeated with its heaviest low-weight word required too.
@@ -374,6 +374,9 @@ Here `damerau` is the `DamerauOSA` similarity of the two words. Many words that 
 | `Michelle`, `Mitchell` | 0.75 | 0.72 | 0.60 |
 | `Brian`, `Brianna` | 0.71 | 0.70 | 0.56 |
 | `Allen`, `Aileen` | 0.67 | 0.67 | 0.52 |
+| `John`, `Joann` | 0.60 | 0.62 | 0.45 |
+
+Words that sound a little alike but are spelled very differently, such as `Dean` and `Tina`, end up below `MinWordMatchSimilarity` (0.50 by default), so they don't count as a match. Finding people uses the same similarity and the same minimum, so it doesn't leave out any word that `Amphone` would match when the person is scored.
 
 **Pairing words.** `WordPairing` finds the best possible pairing of the words in the two names. For names of more than 12 words, it uses a faster way that can miss the best one.
 

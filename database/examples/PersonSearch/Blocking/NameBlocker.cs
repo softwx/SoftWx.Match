@@ -21,9 +21,6 @@ namespace SoftWx.Match.PersonSearch {
         // Ranks a word stored as two ("mary ann" for "maryann") just below the same word stored as one.
         private const double SplitWordScore = 0.98;
 
-        // The least a sound-alike word can count when ranking people, however high the Amphone penalty is set.
-        private const double MinPhoneticScore = 0.05;
-
         // Finds the people for a search with no birthdate: looks up its words (Query 1), then calls BlockBySlots with the words
         // that must match.
         public static NameBlockOutput FindPeople(ISearchDatabase database, string stdGiven, string stdFamily, SearchParameters parameters) {
@@ -145,16 +142,14 @@ namespace SoftWx.Match.PersonSearch {
             }
 
             int filteredCount = 0;
-            foreach (NameWordRow row in related.ThatSoundAlike(tok)) {
+            foreach ((NameWordRow row, double similarity) in related.ThatSoundAlike(tok)) {
                 // Skips words the slot already matched above.
                 if (frequencyById.ContainsKey(row.Id)) continue;
-                double similarity = Similarity.DamerauOSA(tok.Word, row.Word);
-                if (similarity < parameters.AmphoneMinDamerau) {
+                if (similarity < parameters.MinWordMatchSimilarity) {
                     filteredCount++;
                     continue;
                 }
-                double score = Math.Max(MinPhoneticScore, SearchParameters.ApplyPenalty(similarity, parameters.AmphonePenalty));
-                matches.Add(row.Id, slotId, tok.Weight * score, tok.NameType, isRareSlot: false);
+                matches.Add(row.Id, slotId, tok.Weight * similarity, tok.NameType, isRareSlot: false);
             }
             return filteredCount;
         }

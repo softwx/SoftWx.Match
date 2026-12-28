@@ -85,7 +85,7 @@ namespace SoftWx.Match.PersonSearch {
             return new WordSimilarityScorer(parameters, [
                 new SimplifiedNameComparer(parameters.SimplifiedNamePenalty),
                 new NameGroupComparer(groupLinks, parameters.NameGroupPenalty),
-                new AmphoneComparer(parameters.AmphonePenalty, parameters.AmphoneMinDamerau),
+                new AmphoneComparer(parameters.AmphonePenalty),
                 new SimilarityComparer(WordMatchMethod.Damerau, Similarity.DamerauOSA, parameters.DamerauPenalty)
             ]);
         }

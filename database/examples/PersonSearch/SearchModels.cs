@@ -75,7 +75,7 @@ namespace SoftWx.Match.PersonSearch {
     /// <param name="Truncated">True when name blocking hit <see cref="SearchParameters.MaxNameCandidates"/>.</param>
     /// <param name="BirthdateVariantCount">Number of birthdate variants probed (0 for name-only mode).</param>
     /// <param name="ExpandedWordCount">How many different stored words were looked for: the search's words and related ones.</param>
-    /// <param name="FilteredPhoneticWordCount">Count of Amphone candidates rejected by the Damerau filter.</param>
+    /// <param name="FilteredPhoneticWordCount">How many words that sound alike were left out for being spelled too differently.</param>
     public sealed record BlockingResult(
         IReadOnlyList<CandidatePerson> Candidates,
         BlockingMode Mode,

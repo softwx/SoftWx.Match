@@ -13,9 +13,11 @@ namespace SoftWx.Match.PersonSearch {
     // won't match.
     internal sealed class RelatedWords {
         private readonly ExpandedWords expanded;
+        private readonly double amphonePenalty;
 
-        private RelatedWords(ExpandedWords expanded) {
+        private RelatedWords(ExpandedWords expanded, double amphonePenalty) {
             this.expanded = expanded;
+            this.amphonePenalty = amphonePenalty;
         }
 
         // Finds the stored words related to 'tokens' by simplified key, name group, or sound, and those with the same
@@ -40,9 +42,10 @@ namespace SoftWx.Match.PersonSearch {
             foreach (FusedQueryToken fused in fusedTokens) simplifiedKeys.Add(fused.Simplified);
 
             // There are no phonetic queries without simplified keys, because words need more letters for those.
-            return new RelatedWords(simplifiedKeys.Count > 0 || groupKeys.Count > 0
+            ExpandedWords expanded = simplifiedKeys.Count > 0 || groupKeys.Count > 0
                 ? database.ExpandWords(simplifiedKeys, groupKeys, groupReasons, phoneticQueries)
-                : new ExpandedWords([], [], []));
+                : new ExpandedWords([], [], []);
+            return new RelatedWords(expanded, parameters.AmphonePenalty);
         }
 
         // The rules are checked again for the token here, because another word of the search can have the same simplified
@@ -63,11 +66,12 @@ namespace SoftWx.Match.PersonSearch {
                 .ToList()
             : [];
 
-        // Leaves out words with the same simplified key. The caller must also check that the words are spelled alike (see
-        // SearchParameters.AmphoneMinDamerau).
-        public List<NameWordRow> ThatSoundAlike(QueryToken tok) => tok.PhoneticCode != null
+        // Leaves out words with the same simplified key. The similarity is the one scoring gives, after the penalty. The
+        // caller must leave out words below SearchParameters.MinWordMatchSimilarity, because scoring won't match them.
+        public List<(NameWordRow Row, double Similarity)> ThatSoundAlike(QueryToken tok) => tok.PhoneticCode != null
             ? (expanded.ByPhoneticQuery.GetValueOrDefault((tok.PhoneticCode, tok.Simplified)) ?? [])
                 .Where(row => WordMatchingRules.CanUseAmphone(row.Word))
+                .Select(row => (row, AmphoneComparer.SameCodeSimilarity(tok.Word, row.Word, amphonePenalty)))
                 .ToList()
             : [];
     }

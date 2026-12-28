@@ -105,14 +105,9 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Confidence penalty (0..1) subtracted from <c>DamerauOSA</c> matches.</summary>
         public double DamerauPenalty { get; set; } = 0.15;
 
-        /// <summary>Confidence penalty (0..1) subtracted from <c>Amphone</c> matches. When scoring,
-        /// <see cref="AmphoneComparer"/> also takes some off for words that are spelled differently.</summary>
+        /// <summary>Confidence penalty (0..1) subtracted from <c>Amphone</c> matches. <see cref="AmphoneComparer"/> also takes some
+        /// off for words that are spelled differently.</summary>
         public double AmphonePenalty { get; set; } = 0.22;
-
-        /// <summary>Minimum <c>DamerauOSA</c> similarity (0..1) for two words with the same <c>Amphone</c> code to match, both when
-        /// finding candidates and when scoring them. Without it, names that only sound a little alike, such as Dean and Tina,
-        /// would match.</summary>
-        public double AmphoneMinDamerau { get; set; } = 0.65;
 
         /// <summary>The similarity (0..1) of an initial and a longer word that starts with it (<c>J</c> ↔ <c>John</c>). Two equal
         /// initials match exactly instead. A value below <see cref="MinWordMatchSimilarity"/> turns these matches off.</summary>
@@ -130,8 +125,8 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Whether reviewed <c>Cultural</c> links in <c>SimplifiedNameGroup</c> are used.</summary>
         public bool UseCultureGroupings { get; set; } = true;
 
-        /// <summary>Whether words that sound alike (see <see cref="AmphoneMinDamerau"/>) are used to find candidates. Scoring compares
-        /// them either way.</summary>
+        /// <summary>Whether words that sound alike are used to find candidates, if they are similar enough to match when scored
+        /// (see <see cref="MinWordMatchSimilarity"/>). Scoring compares them either way.</summary>
         public bool UseAmphoneBlocking { get; set; } = true;
 
         /// <summary>Whether spaced-vs-fused word expansion (adjacent pair fusion and long-word splitting) is enabled during name blocking.</summary>
@@ -192,7 +187,6 @@ namespace SoftWx.Match.PersonSearch {
             CheckUnit(NameGroupPenalty, nameof(NameGroupPenalty), errors);
             CheckUnit(DamerauPenalty, nameof(DamerauPenalty), errors);
             CheckUnit(AmphonePenalty, nameof(AmphonePenalty), errors);
-            CheckUnit(AmphoneMinDamerau, nameof(AmphoneMinDamerau), errors);
             CheckUnit(InitialToNameSimilarity, nameof(InitialToNameSimilarity), errors);
             if (RareWordMaxFrequency < 0) errors.Add("Rare-word max frequency must be 0 or more.");
             if (MaxNameCandidates is < MaxNameCandidatesMin or > MaxNameCandidatesMax) {

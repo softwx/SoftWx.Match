@@ -49,7 +49,6 @@ namespace SoftWx.Match.SearchVisualizer {
         private string nameGroupPenalty = "";
         private string damerauPenalty = "";
         private string amphonePenalty = "";
-        private string amphoneMinDamerau = "";
         private string initialToNameSimilarity = "";
 
         private string nameWeightDisplay = "";
@@ -100,7 +99,6 @@ namespace SoftWx.Match.SearchVisualizer {
         public string NameGroupPenalty { get => nameGroupPenalty; set => SetField(ref nameGroupPenalty, value); }
         public string DamerauPenalty { get => damerauPenalty; set => SetField(ref damerauPenalty, value); }
         public string AmphonePenalty { get => amphonePenalty; set => SetField(ref amphonePenalty, value); }
-        public string AmphoneMinDamerau { get => amphoneMinDamerau; set => SetField(ref amphoneMinDamerau, value); }
         public string InitialToNameSimilarity { get => initialToNameSimilarity; set => SetField(ref initialToNameSimilarity, value); }
 
         /// <summary>Validation error summary (empty when all levers are valid).</summary>
@@ -150,7 +148,6 @@ namespace SoftWx.Match.SearchVisualizer {
             p.NameGroupPenalty = ParseUnit(NameGroupPenalty, "Name group penalty", errors);
             p.DamerauPenalty = ParseUnit(DamerauPenalty, "Damerau penalty", errors);
             p.AmphonePenalty = ParseUnit(AmphonePenalty, "Amphone penalty", errors);
-            p.AmphoneMinDamerau = ParseUnit(AmphoneMinDamerau, "Amphone min Damerau", errors);
             p.InitialToNameSimilarity = ParseUnit(InitialToNameSimilarity, "Initial to name similarity", errors);
 
             if (errors.Count == 0) {
@@ -200,7 +197,6 @@ namespace SoftWx.Match.SearchVisualizer {
             nameGroupPenalty = FormatDecimal(p.NameGroupPenalty);
             damerauPenalty = FormatDecimal(p.DamerauPenalty);
             amphonePenalty = FormatDecimal(p.AmphonePenalty);
-            amphoneMinDamerau = FormatDecimal(p.AmphoneMinDamerau);
             initialToNameSimilarity = FormatDecimal(p.InitialToNameSimilarity);
 
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));

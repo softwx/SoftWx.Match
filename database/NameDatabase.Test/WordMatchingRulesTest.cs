@@ -37,8 +37,10 @@ namespace SoftWx.Match.NameDatabase.Test {
         [DataRow("lee", "leigh", WordMatchMethod.None)]
         [DataRow("dan", "tan", WordMatchMethod.Damerau)]
         [DataRow("joe", "joy", WordMatchMethod.Damerau)]
-        // Four or more letters: sound too, if they are spelled alike.
+        // Four or more letters: sound too, unless they are spelled very differently.
         [DataRow("stephen", "steven", WordMatchMethod.Amphone)]
+        [DataRow("john", "joann", WordMatchMethod.Amphone)]
+        [DataRow("dean", "diane", WordMatchMethod.Amphone)]
         [DataRow("dawn", "tony", WordMatchMethod.None)]
         [DataRow("dean", "tina", WordMatchMethod.None)]
         // Generation suffixes: only the same one.
@@ -107,6 +109,7 @@ namespace SoftWx.Match.NameDatabase.Test {
         [DataRow("michelle", "mitchell", 2, 8)]
         [DataRow("brian", "brianna", 2, 7)]
         [DataRow("allen", "aileen", 2, 6)]
+        [DataRow("john", "joann", 2, 5)]
         public void AmphoneMatchesLoseTheirSquaredEditRatioAndStillBeatDamerau(
             string first, string second, int edits, int longerLength) {
             SearchParameters p = SearchParameters.CreateDefault();
@@ -133,25 +136,35 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
-        public void AmphoneMinDamerauAppliesToFindingAndScoring() {
+        [DataRow("Stephen", "Steven", 0.6984)]
+        [DataRow("John", "Joann", 0.62)]
+        [DataRow("Dean", "Tina", 0.2175)]
+        public void WordsThatSoundAlikeFindPeopleOnlyIfTheyMatchWhenScored(string given, string storedGiven, double similarity) {
             WithDatabase(names => {
-                names.AddPerson(new DateOnly(1990, 4, 12), "Steven", "Miller");
+                names.AddPerson(new DateOnly(1990, 4, 12), storedGiven, "Miller");
             }, dbPath => {
-                var search = new SearchQuery("Stephen", "Miller", null);
-                var nearMiss = new SearchQuery("Stephen", "Other", new DateOnly(1990, 4, 13));
                 SearchParameters p = TwoWordsNeeded();
-                Assert.AreEqual(1, PersonSearchTest.Block(dbPath, search, p).Candidates.Count);
-                Assert.AreEqual(1, PersonSearchTest.Block(dbPath, nearMiss, p).Candidates.Count);
-                Assert.AreEqual(WordMatchMethod.Amphone, StephenAndSteven(p));
+                foreach (double minimum in new[] { 0.21, 0.22, 0.50, 0.61, 0.63, 0.69, 0.70 }) {
+                    p.MinWordMatchSimilarity = minimum;
+                    WordPairScore score = WordSimilarityScorer.CreateDefault(p, null).Score(
+                        NameWord.Create(given.ToLowerInvariant()), NameWord.Create(storedGiven.ToLowerInvariant()));
+                    int expected = similarity >= minimum ? 1 : 0;
+                    Assert.AreEqual(expected == 1 ? WordMatchMethod.Amphone : WordMatchMethod.None, score.Method, $"scoring with {minimum}");
+                    Assert.AreEqual(expected, Found(new SearchQuery(given, "Miller", null)), $"by name with {minimum}");
+                    Assert.AreEqual(expected, Found(new SearchQuery(given, "Other", new DateOnly(1990, 4, 13))), $"on a near-miss date with {minimum}");
+                }
 
-                p.AmphoneMinDamerau = 0.75; // their DamerauOSA similarity is 0.71
-                Assert.AreEqual(0, PersonSearchTest.Block(dbPath, search, p).Candidates.Count);
-                Assert.AreEqual(0, PersonSearchTest.Block(dbPath, nearMiss, p).Candidates.Count);
-                Assert.AreEqual(WordMatchMethod.Damerau, StephenAndSteven(p));
+                int Found(SearchQuery query) => PersonSearchTest.Block(dbPath, query, p).Candidates.Count;
             });
+        }
 
-            static WordMatchMethod StephenAndSteven(SearchParameters p) =>
-                WordSimilarityScorer.CreateDefault(p, null).Score(NameWord.Create("stephen"), NameWord.Create("steven")).Method;
+        [TestMethod]
+        public void SoundAlikesThatScoreAsPossibleAreFoundByNameAlone() {
+            WithDatabase(names => names.AddPerson(null, "Joann", "Smith"), dbPath => {
+                ScoredCandidate match = PersonSearchTest.Search(dbPath, new SearchQuery("John", "Smith", null), TwoWordsNeeded()).Candidates.Single();
+                Assert.AreEqual(MatchTier.Possible, match.Tier);
+                Assert.AreEqual(0.81, match.CompositeScore, 1e-9);
+            });
         }
 
         [TestMethod]
@@ -159,6 +172,7 @@ namespace SoftWx.Match.NameDatabase.Test {
             (string First, string Second, bool Related)[] pairs = [
                 ("Ed", "Edward", true), ("Wm", "William", true),
                 ("Jon", "John", true), ("Lyn", "Lynn", true), ("Ray", "Rae", true), ("Mia", "Mya", true), ("Stephen", "Steven", true),
+                ("Dean", "Diane", true),
                 ("Li", "Ly", false), ("Vu", "Vo", false), ("An", "Ann", false), ("Lu", "Lou", false), ("Yi", "II", false),
                 ("Lee", "Liu", false), ("Lee", "Leigh", false), ("Sue", "Zoe", false), ("Dan", "Tan", false), ("Joe", "Joy", false),
                 ("Dawn", "Tony", false), ("Dean", "Tina", false), ("II", "III", false),
@@ -202,6 +216,7 @@ namespace SoftWx.Match.NameDatabase.Test {
         [DataRow("Sue", "Miller", "Zoe", "Miller", MatchTier.NoMatch)]
         [DataRow("Dawn", "Miller", "Tony", "Miller", MatchTier.NoMatch)]
         [DataRow("Dean", "Miller", "Tina", "Miller", MatchTier.NoMatch)]
+        [DataRow("Dean", "Miller", "Diane", "Miller", MatchTier.Possible)] // sound alike, and two letters of five different
         [DataRow("Dan", "Miller", "Tan", "Miller", MatchTier.Possible)] // one letter different
         [DataRow("Joe", "Miller", "Joy", "Miller", MatchTier.Possible)]
         [DataRow("Jon", "Miller", "John", "Miller", MatchTier.Solid)]

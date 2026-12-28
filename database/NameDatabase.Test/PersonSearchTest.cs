@@ -165,7 +165,6 @@ namespace SoftWx.Match.NameDatabase.Test {
             Assert.AreEqual(expected["Damerau"], p.DamerauPenalty);
             Assert.AreEqual(expected["Amphone"], p.AmphonePenalty);
             Assert.AreEqual(0.80, p.InitialToNameSimilarity);
-            Assert.AreEqual(0.65, p.AmphoneMinDamerau);
 
             // Alignment & structure levers all use the consistent penalty model (0 = none).
             Assert.AreEqual(0.25, p.MismatchedNameTypePenalty);
@@ -503,10 +502,11 @@ namespace SoftWx.Match.NameDatabase.Test {
                     (pAbbr, _) = namesDb.AddPerson(new DateOnly(1980, 1, 4), "Wm", "Anderson");
                     (pUnrev, _) = namesDb.AddPerson(new DateOnly(1980, 1, 5), "Unrevbill", "Anderson");
                     (pPhoneGood, _) = namesDb.AddPerson(new DateOnly(1980, 1, 6), "Steven", "Anderson");
-                    // Pick a distant word sharing the exact same Amphone code as "stephen" so the Damerau filter is truly exercised.
+                    // Pick a distant word sharing the exact same Amphone code as "stephen" so that only its spelling can rule it out.
                     const string phoneNoiseWord = "Steefveenee";
                     Assert.AreEqual(PersonNameDatabase.PhoneticCode("stephen"), PersonNameDatabase.PhoneticCode(phoneNoiseWord.ToLowerInvariant()));
-                    Assert.IsTrue(Similarity.DamerauOSA("stephen", phoneNoiseWord.ToLowerInvariant()) < 0.65);
+                    Assert.AreEqual(WordPairScore.None, WordSimilarityScorer.CreateDefault(SearchParameters.CreateDefault(), null)
+                        .Score(NameWord.Create("stephen"), NameWord.Create(phoneNoiseWord.ToLowerInvariant())));
                     (pPhoneNoise, _) = namesDb.AddPerson(new DateOnly(1980, 1, 7), phoneNoiseWord, "Anderson");
                     (pFused, _) = namesDb.AddPerson(new DateOnly(1980, 1, 8), "MaryAnn", "Parker");
                     (pFusedOther, _) = namesDb.AddPerson(new DateOnly(1980, 1, 9), "MaryAnn", "Ziegler");
@@ -554,7 +554,7 @@ namespace SoftWx.Match.NameDatabase.Test {
                 var withSpell = Block(dbPath, new SearchQuery("Catherine", "Anderson", null), p);
                 Assert.IsTrue(withSpell.Candidates.Any(c => c.PersonId == pSpell));
 
-                // 2. Amphone + DamerauOSA filter: "Stephen" -> "Steven" found when Amphone enabled, distant same-code word dropped.
+                // 2. Amphone: "Stephen" -> "Steven" found when Amphone enabled, distant same-code word dropped.
                 var withAmphone = Block(dbPath, new SearchQuery("Stephen", "Anderson", null), p);
                 Assert.IsTrue(withAmphone.Candidates.Any(c => c.PersonId == pPhoneGood));
                 Assert.IsFalse(withAmphone.Candidates.Any(c => c.PersonId == pPhoneNoise));

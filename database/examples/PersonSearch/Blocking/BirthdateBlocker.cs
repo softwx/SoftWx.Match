@@ -41,8 +41,8 @@ namespace SoftWx.Match.PersonSearch {
                 if (exactRows.TryGetValue(tok.Word, out NameWordRow? exactRow)) matchedIds.Add(exactRow.Id);
                 foreach (NameWordRow row in related.WithSameKey(tok)) matchedIds.Add(row.Id);
                 foreach ((NameWordRow row, _) in related.InSameNameGroup(tok)) matchedIds.Add(row.Id);
-                foreach (NameWordRow row in related.ThatSoundAlike(tok)) {
-                    if (Similarity.DamerauOSA(tok.Word, row.Word) >= parameters.AmphoneMinDamerau) matchedIds.Add(row.Id);
+                foreach ((NameWordRow row, double similarity) in related.ThatSoundAlike(tok)) {
+                    if (similarity >= parameters.MinWordMatchSimilarity) matchedIds.Add(row.Id);
                 }
             }
             foreach (FusedQueryToken fused in fusedTokens) {
