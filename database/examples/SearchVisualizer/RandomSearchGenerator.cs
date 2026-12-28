@@ -39,8 +39,8 @@ namespace SoftWx.Match.SearchVisualizer {
         private const int DbVariantLimit = 12;
 
         // What is mangled: the name, the birthdate, or both.
-        private const double NameOnlyChance = 0.65;
-        private const double BirthdateOnlyChance = 0.10;
+        private const double NameOnlyChance = 0.883;
+        private const double BirthdateOnlyChance = 0.033;
 
         private const double SecondNameErrorChance = 0.35;
 
