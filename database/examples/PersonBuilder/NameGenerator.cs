@@ -512,15 +512,14 @@ namespace SoftWx.Match.PersonBuilder {
                 givenUnits[1] = PickDifferent(PickGiven, givenUnits[1], source, random);
                 return (string.Join(' ', givenUnits), anchorFamily);
             }
+            string[] familyUnits = NameUnits.Split(anchorFamily, splitHyphens: true);
             if (ArabicNames.IsArabicFamilyName(anchorFamily)) {
-                string[] familyUnits = NameUnits.Split(anchorFamily, splitHyphens: true);
                 familyUnits[^1] = ArabicNames.ChangeFamilyNamePart(familyUnits[^1], random);
                 return (anchorGiven, string.Join(' ', familyUnits));
             }
-            string[] familyTokens = anchorFamily.Split([' ', '-'], StringSplitOptions.RemoveEmptyEntries);
-            if (familyTokens.Length >= 2) {
-                familyTokens[^1] = PickDifferent(PickFamily, familyTokens[^1], source, random);
-                return (anchorGiven, string.Join(' ', familyTokens));
+            if (familyUnits.Length >= 2) {
+                familyUnits[^1] = PickDifferent(PickFamily, familyUnits[^1], source, random);
+                return (anchorGiven, string.Join(' ', familyUnits));
             }
             string middle = PickDifferent(PickGiven, anchorGiven, source, random);
             return ($"{anchorGiven} {middle}", anchorFamily);

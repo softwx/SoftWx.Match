@@ -127,6 +127,22 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        public void ConflictingFamilyNamesReplaceTheWholeLastPart() {
+            // "St. Martin" is one part, so replacing only "Martin" would make up a name such as "St. Lopez".
+            int changedCount = 0;
+            foreach (GeneratedPerson person in samplePeople.Where(person => person.Cohort == "ConflictingComponent")) {
+                string family = person.Names[0].FamilyNames, originalFamily = samplePeople[person.AnchorIndex!.Value].Names[0].FamilyNames;
+                if (family == originalFamily || ArabicNames.IsArabicFamilyName(originalFamily)) continue;
+                string[] originalParts = NameUnits.Split(originalFamily, splitHyphens: true);
+                Assert.IsTrue(originalParts.Length >= 2, $"'{originalFamily}' is one part, but became '{family}'.");
+                string keptParts = string.Join(' ', originalParts[..^1]) + " ";
+                Assert.IsTrue(family.StartsWith(keptParts, StringComparison.Ordinal), $"'{originalFamily}' became '{family}'.");
+                changedCount++;
+            }
+            Assert.IsTrue(changedCount > 0, "No family name was changed.");
+        }
+
+        [TestMethod]
         public void AbdulIsCompletedByANameOfGodOrStandsAlone() {
             (string Given, string Family)[] names = samplePeople.SelectMany(person => person.Names).ToArray();
             foreach ((string given, string family) in names) {
