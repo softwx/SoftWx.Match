@@ -105,7 +105,8 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Confidence penalty (0..1) subtracted from <c>DamerauOSA</c> matches.</summary>
         public double DamerauPenalty { get; set; } = 0.15;
 
-        /// <summary>Confidence penalty (0..1) subtracted from <c>Amphone</c> matches.</summary>
+        /// <summary>Confidence penalty (0..1) subtracted from <c>Amphone</c> matches. When scoring,
+        /// <see cref="AmphoneComparer"/> also takes some off for words that are spelled differently.</summary>
         public double AmphonePenalty { get; set; } = 0.22;
 
         /// <summary>Minimum <c>DamerauOSA</c> similarity (0..1) for two words with the same <c>Amphone</c> code to match, both when

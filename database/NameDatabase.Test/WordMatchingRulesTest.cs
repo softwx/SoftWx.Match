@@ -101,6 +101,23 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        [DataRow("robert", "roberta", 1, 7)]
+        [DataRow("andrew", "andrea", 1, 6)]
+        [DataRow("paul", "paula", 1, 5)]
+        [DataRow("michelle", "mitchell", 2, 8)]
+        [DataRow("brian", "brianna", 2, 7)]
+        [DataRow("allen", "aileen", 2, 6)]
+        public void AmphoneMatchesLoseTheirSquaredEditRatioAndStillBeatDamerau(
+            string first, string second, int edits, int longerLength) {
+            SearchParameters p = SearchParameters.CreateDefault();
+            WordPairScore score = WordSimilarityScorer.CreateDefault(p, null).Score(NameWord.Create(first), NameWord.Create(second));
+            double editRatio = (double)edits / longerLength;
+            Assert.AreEqual(WordMatchMethod.Amphone, score.Method);
+            Assert.AreEqual(1.0 - (editRatio * editRatio) - p.AmphonePenalty, score.Similarity, 1e-9);
+            Assert.IsTrue(score.Similarity > 1.0 - editRatio - p.DamerauPenalty);
+        }
+
+        [TestMethod]
         public void InitialToNameSimilarityAppliesOnlyToAnInitialAndAFullWord() {
             SearchParameters p = SearchParameters.CreateDefault();
             p.InitialToNameSimilarity = 0.65;
@@ -188,7 +205,9 @@ namespace SoftWx.Match.NameDatabase.Test {
         [DataRow("Dan", "Miller", "Tan", "Miller", MatchTier.Possible)] // one letter different
         [DataRow("Joe", "Miller", "Joy", "Miller", MatchTier.Possible)]
         [DataRow("Jon", "Miller", "John", "Miller", MatchTier.Solid)]
-        [DataRow("Stephen", "Miller", "Steven", "Miller", MatchTier.Solid)]
+        [DataRow("Andrew", "Miller", "Andrea", "Miller", MatchTier.Solid)] // sound alike, and one letter of six different
+        [DataRow("Paul", "Miller", "Paula", "Miller", MatchTier.Possible)] // one of five
+        [DataRow("Stephen", "Miller", "Steven", "Miller", MatchTier.Possible)] // Solid with their link in Data/namegroups.csv
         [DataRow("John", "Miller II", "John", "Miller III", MatchTier.Solid)] // like Jr. and Sr. with the same birthdate
         public void PeopleWithTheSameBirthdateAreRatedByTheseRules(
             string given, string family, string storedGiven, string storedFamily, MatchTier expected) {

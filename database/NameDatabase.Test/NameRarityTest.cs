@@ -29,7 +29,8 @@ namespace SoftWx.Match.NameDatabase.Test {
         [TestMethod]
         [DataRow("john", "smith", "john albert", "smith", 0.959, 0.948, MatchTier.Possible)]
         [DataRow("shanikqua", "pinklewaite", "shanikqua marie", "pinklewaite", 0.959, 0.980, MatchTier.Solid)]
-        [DataRow("shanikwa", "pinklewaite", "shanikqua marie", "pinklewaite", 0.919, 0.954, MatchTier.Solid)]
+        [DataRow("shanikwa", "pinklewaite", "shanikqua", "pinklewaite", 0.946, 0.973, MatchTier.Solid)]
+        [DataRow("shanikwa", "pinklewaite", "shanikqua marie", "pinklewaite", 0.909, 0.944, MatchTier.Possible)]
         [DataRow("jackwalen", "miller", "jackwalen marie", "miller", 0.959, 0.978, MatchTier.Solid)]
         public void RareNamesRaiseTheCombinedScoreAndCommonNamesLowerIt(
             string queryGiven, string queryFamily, string candidateGiven, string candidateFamily,

@@ -358,6 +358,23 @@ The reduction is small on purpose. Even the different names in a bucket are usua
 
 This applies only to scoring. Finding people treats all words with the same key alike.
 
+**Words with the same `Amphone` code** also lose some similarity when their spellings differ. `AmphoneComparer` uses this, before its penalty:
+
+```text
+1 − (1 − damerau)²
+```
+
+Here `damerau` is the `DamerauOSA` similarity of the two words. Many words that share a code are different names, so a shared code counts for more when the spellings are close. Squaring makes the same spelling difference cost less than it does in a `DamerauOSA` match. So for words that also sound alike, `Amphone` nearly always gives the higher score, even though its penalty is larger:
+
+| Pair | `DamerauOSA` similarity | `Amphone` after its penalty | `DamerauOSA` after its penalty |
+|---|---|---|---|
+| `Robert`, `Roberta` | 0.86 | 0.76 | 0.71 |
+| `Andrew`, `Andrea` | 0.83 | 0.75 | 0.68 |
+| `Paul`, `Paula` | 0.80 | 0.74 | 0.65 |
+| `Michelle`, `Mitchell` | 0.75 | 0.72 | 0.60 |
+| `Brian`, `Brianna` | 0.71 | 0.70 | 0.56 |
+| `Allen`, `Aileen` | 0.67 | 0.67 | 0.52 |
+
 **Pairing words.** `WordPairing` finds the best possible pairing of the words in the two names. For names of more than 12 words, it uses a faster way that can miss the best one.
 
 **The name score.** `NameScorer` multiplies the similarity of each pair by the lower weight of its two words, adds these up, and divides by:
@@ -391,7 +408,7 @@ NameWeight × 0.0175 × log10(people / (500 × count)) × similarity
 - The total is limited to ±0.05. A perfect match always stays 1, and otherwise a boost closes at most half of the gap to 1, so an imperfect match can never reach 1.
 - It is used only when the database has at least `MinPeopleForRarity` people (100,000 by default), and it needs current frequencies.
 
-For example, with 500,000 people, the default settings, and the same birthdate, `John Smith` and `John Albert Smith` drop from Solid to Possible, while `Shanikwa Pinklewaite` and `Shanikqua Marie Pinklewaite` rise from Possible to Solid, even though the first name is spelled differently.
+For example, with 500,000 people, the default settings, and the same birthdate, `John Smith` and `John Albert Smith` drop from Solid to Possible, while `Shanikwa Pinklewaite` and `Shanikqua Pinklewaite` rise from Possible to Solid, even though the first name is spelled differently.
 
 ## Extending name-only blocking
 
