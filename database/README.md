@@ -162,7 +162,7 @@ A result below 0.50 doesn't count as a match. Short words and suffixes can't use
 
 | Difference | Effect |
 |---|---|
-| Two words were joined to match one with the same spelling, simplified key, or name group, such as `Mary Ann` and `Maryann` | The similarity of the pair is 0.02 lower |
+| Two words were joined to match one with the same spelling, simplified key, or name group, such as `Mary Ann` and `Maryann` | The similarity of the pair is 0.05 lower |
 | A given name is paired with a family name | The pair counts 25% less |
 | The words are in a different order, such as `Garcia Lopez` and `Lopez Garcia` | Each pair that is out of order counts 10% less. A pair is not out of order just because a word before it is missing or in the other field. |
 | The first given name is in a different position | The pair counts 50% less, instead of 10%. This happens only once for a name. |

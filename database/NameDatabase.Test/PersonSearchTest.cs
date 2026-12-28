@@ -174,7 +174,7 @@ namespace SoftWx.Match.NameDatabase.Test {
             Assert.AreEqual(0.05, p.UnmatchedWordPenalty);
             Assert.AreEqual(0.50, p.MinWordMatchSimilarity);
             Assert.AreEqual(0.50, p.InitialWeight);
-            Assert.AreEqual(0.02, p.SpacedFusedPenalty);
+            Assert.AreEqual(0.05, p.SpacedFusedPenalty);
         }
 
         [TestMethod]
@@ -920,13 +920,13 @@ namespace SoftWx.Match.NameDatabase.Test {
                 Assert.AreEqual(0.933, Math.Round(dualSwapCand.NameScore!.Value, 3));
                 Assert.AreEqual(MatchTier.Solid, dualSwapCand.Tier);
 
-                // 3. Spaced vs. fused: exact "Mary Ann" > fused "Maryann" (SpacedFusedPenalty = 0.02); "Maryann Ann" does not steal exact "ann".
+                // 3. Spaced vs. fused: exact "Mary Ann" > fused "Maryann" (SpacedFusedPenalty = 0.05); "Maryann Ann" does not steal exact "ann".
                 ScoredSearchResult fusedRes = Search(dbPath, new SearchQuery("Mary Ann", "Wilson", null), p);
                 ScoredCandidate exactMa = fusedRes.Candidates.Single(c => c.Candidate.PersonId == idMaryAnnExact);
                 ScoredCandidate fusedMa = fusedRes.Candidates.Single(c => c.Candidate.PersonId == idMaryannFused);
                 ScoredCandidate stealGuard = fusedRes.Candidates.Single(c => c.Candidate.PersonId == idMaryannAnn);
                 Assert.AreEqual(1.000, exactMa.NameScore!.Value);
-                Assert.IsTrue(fusedMa.NameScore!.Value < exactMa.NameScore.Value && fusedMa.NameScore.Value >= 0.98);
+                Assert.AreEqual(0.975, fusedMa.NameScore!.Value, 1e-9); // (0.95 + 1.00) / 2
                 Assert.IsTrue(stealGuard.BestNameComparison!.Details!.Matches.Any(m => m.QueryWord == "ann" && m.CandidateWord == "ann" && !m.IsSpacedFused));
 
                 // "De Los Santos" vs "Delos Santos": fused token inherits "delos" DB weight (0.3), scoring ~0.99+.

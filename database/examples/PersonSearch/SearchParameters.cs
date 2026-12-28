@@ -88,7 +88,7 @@ namespace SoftWx.Match.PersonSearch {
         public double InitialWeight { get; set; } = 0.50;
 
         /// <summary>Penalty (0..1) subtracted from a word match when adjacent words were fused or split to match (e.g. <c>Mary Ann</c> ↔ <c>MaryAnn</c>).</summary>
-        public double SpacedFusedPenalty { get; set; } = 0.02;
+        public double SpacedFusedPenalty { get; set; } = 0.05;
 
         // Word comparison settings. The defaults of the four method penalties match Data/matchadjustments.csv. The short-key
         // penalties there aren't used, because WordMatchingRules limits what short words can match instead.
