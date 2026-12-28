@@ -38,7 +38,9 @@ namespace SoftWx.Match.PersonSearch {
         //   long one.
         //
         // Neither part needs a tuned number, and the reduction can never be more than 1 / length.
-        private static double SameKeySimilarity(string word1, string word2) {
+        //
+        // NameGroupComparer uses this too, for keys joined by a spelling link.
+        internal static double SameKeySimilarity(string word1, string word2) {
             double editRatio = 1.0 - Similarity.DamerauOSA(word1, word2);
             int longerLength = Math.Max(word1.Length, word2.Length);
             return 1.0 - (editRatio * editRatio / longerLength);

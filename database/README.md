@@ -152,7 +152,7 @@ Words count as shared if they are the same, or if they have the same simplified 
 | Exact | 1.0 when the words are the same | none |
 | Initial | 0.80 when one is an initial and the other starts with it | none |
 | Simplified name | Nearly 1.0 when the simplified keys are the same: a little lower when the spellings differ, most of all for short words | 0.04 |
-| Name group | The similarity of the link in a reviewed name group | 0.05 |
+| Name group | The similarity of the link in a reviewed name group. For spelling links, it is a little lower when the spellings differ. | 0.05 |
 | Amphone | Up to 1.0 when the `Amphone` codes are the same: the more the spellings differ, the lower it is | 0.22 |
 | Damerau | `Similarity.DamerauOSA` | 0.15 |
 
@@ -194,7 +194,7 @@ Unrelated short names often look or sound alike, such as `Li` and `Ly`, or `Dan`
 
 The same rules apply to finding people, except that Initial and Damerau are used only for scoring.
 
-One result may be a surprise: `An` matches `Anna` (0.91) better than `Ann` (0.52), because only `Anna` has a link to it in a name group.
+One result may be a surprise: `An` matches `Anna` (0.85) better than `Ann` (0.52), because only `Anna` has a link to it in a name group.
 
 [Word Match Visualizer](https://github.com/softwx/SoftWx.Match/blob/master/tools/README.md) uses the same name groups, but it has no rules for short words. Instead, it takes more off for short simplified keys, so it scores some pairs differently. For example, `Bill` and `William` get 0.85 there and 0.90 here.
 

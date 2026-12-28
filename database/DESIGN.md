@@ -356,7 +356,15 @@ The reduction is small on purpose. Even the different names in a bucket are usua
 | `Cruz`, `Kraus` | 3 / 5 | 0.89 |
 | `Casey`, `Kacie` | 4 / 5 | 0.83 |
 
-This applies only to scoring. Finding people treats all words with the same key alike.
+**Words joined by a spelling link** in a name group use the same formula, multiplied by the similarity of the link:
+
+```text
+link × (1 − (edits / length)² / length)
+```
+
+The link says how sure it is that the two keys hold the same name, and the formula allows for how far apart the two spellings are. Without it, a word could match one with a linked key better than a closer spelling with its own key. For example, `Lin` would match `Lynne` (0.92) better than `Lynn` (0.90). With it, `Lynne` gets 0.85. Two members of a group are treated this way if both are spelling links to the main name. Nickname, cultural, and abbreviation links don't depend on spelling, because they join names that often aren't spelled alike, such as `Bill` and `William`.
+
+These two formulas apply only to scoring. Finding people treats all words with the same key, or the same link, alike.
 
 **Words with the same `Amphone` code** also lose some similarity when their spellings differ. `AmphoneComparer` uses this, before its penalty:
 

@@ -103,6 +103,59 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        [DataRow("steven", "stephen", 0.98, 2, 7)]
+        [DataRow("catherine", "kathryn", 1.0, 4, 9)]
+        [DataRow("lee", "leigh", 0.95, 3, 5)]
+        public void SpellingLinksLoseTheSameShareAsSimplifiedNames(string first, string second, double link, int edits, int longerLength) {
+            SearchParameters p = SearchParameters.CreateDefault();
+            WordPairScore score = ScorerWithLink(p, first, second, link, SearchParameters.GroupReasonSpelling)
+                .Score(NameWord.Create(first), NameWord.Create(second));
+            double editRatio = (double)edits / longerLength;
+            Assert.AreEqual(WordMatchMethod.NameGroup, score.Method);
+            Assert.AreEqual(link * (1.0 - (editRatio * editRatio / longerLength)) - p.NameGroupPenalty, score.Similarity, 1e-9);
+        }
+
+        [TestMethod]
+        [DataRow("bill", "william", SearchParameters.GroupReasonNickname)]
+        [DataRow("guillermo", "william", SearchParameters.GroupReasonCultural)]
+        [DataRow("wm", "william", SearchParameters.GroupReasonAbbreviation)]
+        public void OtherLinksDoNotDependOnSpelling(string first, string second, string reason) {
+            SearchParameters p = SearchParameters.CreateDefault();
+            WordPairScore score = ScorerWithLink(p, first, second, 0.90, reason).Score(NameWord.Create(first), NameWord.Create(second));
+            Assert.AreEqual(new WordPairScore(0.85, WordMatchMethod.NameGroup, reason), score);
+        }
+
+        [TestMethod]
+        public void ALinkedSpellingDoesNotBeatACloserOneWithTheSameKey() {
+            var scorer = ScorerWithLink(SearchParameters.CreateDefault(), "lin", "lynne", 1.0, SearchParameters.GroupReasonSpelling);
+            WordPairScore sameKey = scorer.Score(NameWord.Create("lin"), NameWord.Create("lynn"));
+            WordPairScore linked = scorer.Score(NameWord.Create("lin"), NameWord.Create("lynne"));
+            Assert.AreEqual((WordMatchMethod.SimplifiedName, WordMatchMethod.NameGroup), (sameKey.Method, linked.Method));
+            Assert.IsTrue(sameKey.Similarity > linked.Similarity);
+        }
+
+        [TestMethod]
+        public void MemberToMemberLinksDependOnSpellingOnlyIfBothAreSpellingLinks() {
+            WithDatabase(names => {
+                names.AddPerson(null, "Nacole", "Miller");
+                names.AddPerson(null, "Nikki", "Miller");
+            }, dbPath => {
+                SearchParameters p = SearchParameters.CreateDefault();
+                var similarities = PersonSearchTest.Search(dbPath, new SearchQuery("Necole", "Miller", null), p).Candidates.ToDictionary(
+                    c => c.BestName!.GivenNames,
+                    c => c.BestNameComparison!.Details!.Matches.Single(m => m.Method == WordMatchMethod.NameGroup).BaseSimilarity);
+                double editRatio = 1.0 / 6.0; // necole and nacole
+                Assert.AreEqual(0.98 * 0.96 * (1.0 - (editRatio * editRatio / 6.0)) - p.NameGroupPenalty, similarities["Nacole"], 1e-9);
+                Assert.AreEqual(0.98 * 0.90 - p.NameGroupPenalty, similarities["Nikki"], 1e-9);
+            }, setupSql: $"""
+                INSERT INTO SimplifiedNameGroup (MainSimplified, MemberSimplified, Similarity, Reason, Reviewed) VALUES
+                    ('{Key("nicole")}', '{Key("necole")}', 0.98, 'Spelling', '{Reviewed}'),
+                    ('{Key("nicole")}', '{Key("nacole")}', 0.96, 'Spelling', '{Reviewed}'),
+                    ('{Key("nicole")}', '{Key("nikki")}', 0.90, 'Nickname', '{Reviewed}');
+                """);
+        }
+
+        [TestMethod]
         [DataRow("robert", "roberta", 1, 7)]
         [DataRow("andrew", "andrea", 1, 6)]
         [DataRow("paul", "paula", 1, 5)]
@@ -285,6 +338,13 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         private static string Key(string word) => PersonNameDatabase.SimplifiedKey(word);
+
+        private static WordSimilarityScorer ScorerWithLink(SearchParameters p, string first, string second, double similarity, string reason) {
+            var link = new GroupLink(similarity, reason);
+            return WordSimilarityScorer.CreateDefault(p, new Dictionary<(string, string), GroupLink> {
+                [(Key(first), Key(second))] = link, [(Key(second), Key(first))] = link
+            });
+        }
 
         // Turns off finding people by one rare word, because every word is rare in these small databases.
         private static SearchParameters TwoWordsNeeded() {
