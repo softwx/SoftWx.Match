@@ -150,7 +150,7 @@ Words count as shared if they are the same, or if they have the same simplified 
 | Method | Similarity | Penalty |
 |---|---|---|
 | Exact | 1.0 when the words are the same | none |
-| Initial | 0.80 when one is an initial and the other starts with it | none |
+| Initial | 0.88 when one is an initial and the other starts with it | none |
 | Simplified name | Nearly 1.0 when the simplified keys are the same: a little lower when the spellings differ, most of all for short words | 0.04 |
 | Name group | The similarity of the link in a reviewed name group. For spelling links, it is a little lower when the spellings differ. | 0.05 |
 | Amphone | Up to 1.0 when the `Amphone` codes are the same: the more the spellings differ, the lower it is | 0.22 |
@@ -167,7 +167,7 @@ A result below 0.50 doesn't count as a match. Short words and suffixes can't use
 | The words are in a different order, such as `Garcia Lopez` and `Lopez Garcia` | Each pair that is out of order counts 10% less. A pair is not out of order just because a word before it is missing or in the other field. |
 | The first given name is in a different position | The pair counts 50% less, instead of 10%. This happens only once for a name. |
 | A given name conflicts with a different given name, or a family name with a different family name | The score is 0.15 lower. An initial conflicts too, such as `A` with `Robert`. |
-| A word is only missing from the other name | The score is lower by 0.05 divided by the number of pairs |
+| A word is only missing from the other name | The score is lower by 0.07 divided by the number of pairs |
 
 Low-weight words such as `de` and `jr` never count as conflicting or missing, but initials do.
 

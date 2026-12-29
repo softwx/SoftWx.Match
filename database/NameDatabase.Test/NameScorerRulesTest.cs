@@ -52,15 +52,29 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        [DataRow("john", "adam", "smith")]
+        [DataRow("quynh", "adalmar", "van heule")]
+        [DataRow("maria", "ana", "garcia lopez")]
+        [DataRow("maria elena", "ana", "garcia lopez")]
+        [DataRow("maria", "ana", "de la cruz garcia")]
+        public void AMatchingMiddleInitialScoresHigherThanAMissingOne(string given, string middle, string family) {
+            string withInitial = $"{given} {middle[0]}", withMiddle = $"{given} {middle}";
+            double matching = CompareBothWays(withInitial, family, withMiddle, family)[0].Score;
+            double initialMissing = CompareBothWays(withInitial, family, given, family)[0].Score;
+            double middleMissing = CompareBothWays(withMiddle, family, given, family)[0].Score;
+            Assert.IsTrue(matching > initialMissing && initialMissing > middleMissing, $"{matching}, {initialMissing}, {middleMissing}");
+        }
+
+        [TestMethod]
         [DataRow("maria garcia", "lopez", "maria", "garcia lopez", "", 0.917)] // the same order, split differently
         [DataRow("maria garcia", "lopez", "maria", "lopez garcia", "lopez", 0.883)]
         [DataRow("maria", "garcia lopez", "maria", "lopez garcia", "garcia lopez", 0.933)]
-        [DataRow("maria", "garcia lopez", "maria", "garcia", "", 0.898)]
-        [DataRow("maria", "garcia lopez", "maria", "lopez", "", 0.898)] // Garcia is only missing.
-        [DataRow("james robert lee", "smith", "james lee", "smith", "", 0.956)]
+        [DataRow("maria", "garcia lopez", "maria", "garcia", "", 0.888)]
+        [DataRow("maria", "garcia lopez", "maria", "lopez", "", 0.888)] // Garcia is only missing.
+        [DataRow("james robert lee", "smith", "james lee", "smith", "", 0.950)]
         [DataRow("james robert lee", "smith", "james lee robert", "smith", "robert lee", 0.950)]
         [DataRow("maria", "de cruz", "maria", "cruz", "", 0.988)]
-        [DataRow("smith", "john henry lee", "john lee", "smith", "", 0.713)] // swapped fields, and Henry is missing
+        [DataRow("smith", "john henry lee", "john lee", "smith", "", 0.706)] // swapped fields, and Henry is missing
         [DataRow("smith", "john henry lee", "john lee henry", "smith", "henry lee", 0.713)]
         public void WordsLoseSimilarityForTheirPositionOnlyIfTheOrderIsDifferent(
             string givenA, string familyA, string givenB, string familyB, string expectedWords, double expectedScore) {
@@ -218,7 +232,7 @@ namespace SoftWx.Match.NameDatabase.Test {
             return NameScorer.Score(Words(queryGiven), Words(queryFamily), Words(candidateGiven), Words(candidateFamily),
                 WordSimilarityScorer.CreateDefault(p, groupLinks), p, includeWordDetails: true);
 
-            static NameWord[] Words(string names) => [.. names.Split(' ').Select(w => NameWord.Create(w, w is "jr" or "de" ? 0.1 : 1.0))];
+            static NameWord[] Words(string names) => [.. names.Split(' ').Select(w => NameWord.Create(w, w switch { "jr" or "de" => 0.1, "van" or "la" => 0.5, _ => 1.0 }))];
         }
     }
 }

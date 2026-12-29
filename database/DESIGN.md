@@ -412,9 +412,11 @@ min + (max(1, max) − max(1, min)) / (max(1, min) × max(1, max))
 Here `min` and `max` are the total weights of the two names. The result stays close to the smaller total, because the extra words of a longer name are usually just missing from the other one, not wrong. Then it subtracts:
 
 - **For conflicting words:** `MismatchedWordPenalty` (0.15 by default) for each conflict. Unmatched words conflict when both names have one in the same field.
-- **For missing words:** `UnmatchedWordPenalty` (0.05 by default) divided by the number of pairs, for each word that only one name has.
+- **For missing words:** `UnmatchedWordPenalty` (0.07 by default) divided by the number of pairs, for each word that only one name has.
 
 Unmatched initials are penalized as much as full words, even though they have a lower weight (`InitialWeight`, 0.5 by default): `A` can't stand for `Robert`. Unmatched low-weight words such as `de` and `jr` aren't penalized, because they are often left out or entered differently for the same person.
+
+A matching initial should score higher than a missing one. For example, `Quynh A van Heule` should match `Quynh Adalmar van Heule` better than `Quynh van Heule`. A matching initial takes `InitialWeight × (1 − InitialToNameSimilarity)` off the sum of the similarities, before it is divided: 0.5 × 0.12 = 0.06 by default. As a rule of thumb, keep that below `UnmatchedWordPenalty` if you change these settings. The order can still be slightly wrong for a name with many low-weight words, such as `Maria A de la Cruz de los Santos`.
 
 **Swapped names.** If all the given names match family names and the other way around, the penalties for a different order and for the first given name also apply, even though the words are in different fields. The order is then compared inside each field.
 

@@ -79,7 +79,7 @@ namespace SoftWx.Match.PersonSearch {
 
         /// <summary>Penalty (0..1) for each word that is only missing from the other name, not mismatched. It is divided
         /// by the number of matched words, and low-weight words don't count.</summary>
-        public double UnmatchedWordPenalty { get; set; } = 0.05;
+        public double UnmatchedWordPenalty { get; set; } = 0.07;
 
         /// <summary>Minimum adjusted word-pair similarity (0..1) required for two words to count as a match; lower scores are treated as unmatched.</summary>
         public double MinWordMatchSimilarity { get; set; } = 0.50;
@@ -113,7 +113,9 @@ namespace SoftWx.Match.PersonSearch {
 
         /// <summary>The similarity (0..1) of an initial and a longer word that starts with it (<c>J</c> ↔ <c>John</c>). Two equal
         /// initials match exactly instead. A value below <see cref="MinWordMatchSimilarity"/> turns these matches off.</summary>
-        public double InitialToNameSimilarity { get; set; } = 0.80;
+        /// <remarks>A matching initial should cost less than a missing one, so keep <see cref="InitialWeight"/> × (1 − this value)
+        /// below <see cref="UnmatchedWordPenalty"/>.</remarks>
+        public double InitialToNameSimilarity { get; set; } = 0.88;
 
         /// <summary>Whether reviewed <c>Spelling</c> links in <c>SimplifiedNameGroup</c> are used.</summary>
         public bool UseSpellingGroupings { get; set; } = true;

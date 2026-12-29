@@ -164,14 +164,14 @@ namespace SoftWx.Match.NameDatabase.Test {
             Assert.AreEqual(expected["NameGroup"], p.NameGroupPenalty);
             Assert.AreEqual(expected["Damerau"], p.DamerauPenalty);
             Assert.AreEqual(expected["Amphone"], p.AmphonePenalty);
-            Assert.AreEqual(0.80, p.InitialToNameSimilarity);
+            Assert.AreEqual(0.88, p.InitialToNameSimilarity);
 
             // Alignment & structure levers all use the consistent penalty model (0 = none).
             Assert.AreEqual(0.25, p.MismatchedNameTypePenalty);
             Assert.AreEqual(0.10, p.MismatchedPositionPenalty);
             Assert.AreEqual(0.50, p.MismatchedFirstNamePenalty);
             Assert.AreEqual(0.15, p.MismatchedWordPenalty);
-            Assert.AreEqual(0.05, p.UnmatchedWordPenalty);
+            Assert.AreEqual(0.07, p.UnmatchedWordPenalty);
             Assert.AreEqual(0.50, p.MinWordMatchSimilarity);
             Assert.AreEqual(0.50, p.InitialWeight);
             Assert.AreEqual(0.05, p.SpacedFusedPenalty);
@@ -820,7 +820,7 @@ namespace SoftWx.Match.NameDatabase.Test {
             Assert.AreEqual(WordMatchMethod.Exact, exact.Method);
 
             WordPairScore initMatch = scorer.Score(Info("a"), Info("alan"));
-            Assert.AreEqual(0.80, initMatch.Similarity);
+            Assert.AreEqual(0.88, initMatch.Similarity);
             Assert.AreEqual(WordMatchMethod.Initial, initMatch.Method);
 
             WordPairScore initFalse = scorer.Score(Info("a"), Info("mary"));
@@ -865,7 +865,7 @@ namespace SoftWx.Match.NameDatabase.Test {
             // Exact matches, initials, and the minimum similarity don't depend on the list.
             var empty = new WordSimilarityScorer(p, []);
             Assert.AreEqual(new WordPairScore(1.0, WordMatchMethod.Exact), empty.Score(smith, smith));
-            Assert.AreEqual(new WordPairScore(0.8, WordMatchMethod.Initial), empty.Score(NameWord.Create("s"), smith));
+            Assert.AreEqual(new WordPairScore(0.88, WordMatchMethod.Initial), empty.Score(NameWord.Create("s"), smith));
             Assert.AreEqual(WordPairScore.None, empty.Score(smith, smyth));
             Assert.AreEqual(WordPairScore.None, new WordSimilarityScorer(p, [Fixed(WordMatchMethod.Damerau, 0.49)]).Score(smith, smyth));
         }
@@ -1411,12 +1411,12 @@ namespace SoftWx.Match.NameDatabase.Test {
 
         // Expected totals assume an exact birthdate: 0.6 for the birthdate plus 0.4 times the name score.
         [TestMethod]
-        [DataRow("j", "smith", "john", "smith", 0.936, MatchTier.Possible)]
-        [DataRow("j", "smith", "james robert", "smith", 0.895, MatchTier.Possible)]
-        [DataRow("c b", "mccaskill", "chendle b draco", "mccaskill", 0.937, MatchTier.Possible)]
-        [DataRow("mary j", "smith", "mary jane", "smith", 0.974, MatchTier.Solid)]
-        [DataRow("mary", "smith", "mary jane", "smith", 0.959, MatchTier.Solid)]
-        [DataRow("mary", "smith", "mary jane ann", "smith", 0.936, MatchTier.Possible)]
+        [DataRow("j", "smith", "john", "smith", 0.946, MatchTier.Possible)]
+        [DataRow("j", "smith", "james robert", "smith", 0.900, MatchTier.Possible)]
+        [DataRow("c b", "mccaskill", "chendle b draco", "mccaskill", 0.941, MatchTier.Possible)]
+        [DataRow("mary j", "smith", "mary jane", "smith", 0.980, MatchTier.Solid)]
+        [DataRow("mary", "smith", "mary jane", "smith", 0.955, MatchTier.Solid)]
+        [DataRow("mary", "smith", "mary jane ann", "smith", 0.928, MatchTier.Possible)]
         public void NameScorerCountsTheFullWeightOfEveryWordInBothNames(
             string givenA, string familyA, string givenB, string familyB, double expectedTotal, MatchTier expectedTier) {
             SearchParameters p = SearchParameters.CreateDefault();
@@ -1448,7 +1448,7 @@ namespace SoftWx.Match.NameDatabase.Test {
                 NameComparison result = CompareNames(qg, qf, cg, cf, p);
                 Assert.AreEqual(expectedConflicts, result.ConflictCount);
                 Assert.AreEqual(expectedConflicts * 0.15, result.MismatchedPenalty, 1e-9);
-                double expectedPenalty = expectedMissing * 0.05 / result.Details!.Matches.Count;
+                double expectedPenalty = expectedMissing * 0.07 / result.Details!.Matches.Count;
                 Assert.AreEqual(expectedPenalty, result.UnmatchedPenalty, 1e-9);
                 Assert.AreEqual(CompareNames(qg, qf, cg, cf, noPenalty).Score - expectedPenalty, result.Score, 0.0001);
             }
