@@ -101,8 +101,7 @@ namespace SoftWx.Match.PersonSearch {
             List<(QueryToken Left, QueryToken Right)> neighbors) {
             var tokenByWord = new Dictionary<string, QueryToken>(fieldWords.Length, StringComparer.Ordinal);
             QueryToken? previous = null;
-            for (int i = 0; i < fieldWords.Length; i++) {
-                string word = fieldWords[i];
+            foreach (string word in fieldWords) {
                 if (!tokenByWord.TryGetValue(word, out QueryToken? token)) {
                     double weight = exactRows.TryGetValue(word, out NameWordRow? row) ? row.Weight : SearchConstants.FullWordWeight;
                     bool isSubstantive = word.Length > 1
@@ -110,7 +109,7 @@ namespace SoftWx.Match.PersonSearch {
                         && !WordMatchingRules.IsGenerationSuffix(word);
                     string simplified = PersonNameDatabase.SimplifiedKey(word);
                     string? phonetic = WordMatchingRules.CanUseAmphone(word) ? PersonNameDatabase.PhoneticCode(word) : null;
-                    token = new QueryToken(tokens.Count, word, simplified, phonetic, nameType, i + 1, weight, isSubstantive);
+                    token = new QueryToken(tokens.Count, word, simplified, phonetic, nameType, weight, isSubstantive);
                     tokens.Add(token);
                     tokenByWord.Add(word, token);
                 }
@@ -140,7 +139,6 @@ namespace SoftWx.Match.PersonSearch {
         string Simplified,
         string? PhoneticCode,
         NameType NameType,
-        int Position,
         double Weight,
         bool IsSubstantive);
 
