@@ -20,8 +20,7 @@ namespace SoftWx.Match.PersonSearch {
             string stdGiven,
             string stdFamily,
             SearchParameters parameters) {
-            (List<QueryToken> tokens, Dictionary<string, NameWordRow> exactRows) =
-                SearchWords.LookUp(database, stdGiven, stdFamily, parameters);
+            var (tokens, neighbors, exactRows) = SearchWords.LookUp(database, stdGiven, stdFamily, parameters);
             if (tokens.Count == 0) return [];
 
             var substantive = tokens.Where(t => t.IsSubstantive).ToList();
@@ -30,7 +29,7 @@ namespace SoftWx.Match.PersonSearch {
 
             // Fused pairs match by the same word, simplified key, or name group, but never by sound.
             List<FusedQueryToken> fusedTokens = parameters.UseSpacedFusedBlocking
-                ? SearchWords.CollectAdjacentFusedTokens(tokens, t => t.IsSubstantive)
+                ? SearchWords.JoinNeighbors(neighbors, t => t.IsSubstantive)
                 : [];
 
             // Query 2: find the stored words related to these by simplified key, name group, or sound.

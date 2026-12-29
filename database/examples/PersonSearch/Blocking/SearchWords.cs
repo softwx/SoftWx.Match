@@ -21,18 +21,27 @@ namespace SoftWx.Match.PersonSearch {
 
         // Splits a search into its words and looks them up (Query 1). The same query looks up the neighboring words joined and
         // the long words split, if the parameters allow those. There are no tokens if the search has no name.
-        public static (List<QueryToken> Tokens, Dictionary<string, NameWordRow> ExactRows) LookUp(
+        // A word repeated in a field is one token, but Neighbors has every two neighbors of the full name. So Van Dyke Van Horn
+        // has only one Van, and it is a neighbor of both Dyke and Horn.
+        public static (
+            List<QueryToken> Tokens,
+            List<(QueryToken Left, QueryToken Right)> Neighbors,
+            Dictionary<string, NameWordRow> ExactRows) LookUp(
             ISearchDatabase database,
             string stdGiven,
             string stdFamily,
             SearchParameters parameters) {
-            string[] rawGiven = DeduplicateFieldWords(PersonNameDatabase.SplitWords(stdGiven));
-            string[] rawFamily = DeduplicateFieldWords(PersonNameDatabase.SplitWords(stdFamily));
-            if (rawGiven.Length == 0 && rawFamily.Length == 0) return ([], []);
+            string[] rawGiven = PersonNameDatabase.SplitWords(stdGiven);
+            string[] rawFamily = PersonNameDatabase.SplitWords(stdFamily);
+            if (rawGiven.Length == 0 && rawFamily.Length == 0) return ([], [], []);
 
             HashSet<string> exactProbe = CollectExactProbeWords(rawGiven, rawFamily, parameters.UseSpacedFusedBlocking);
             Dictionary<string, NameWordRow> exactRows = database.FindWords(exactProbe);
-            return (BuildTokens(rawGiven, rawFamily, exactRows), exactRows);
+            var tokens = new List<QueryToken>(rawGiven.Length + rawFamily.Length);
+            var neighbors = new List<(QueryToken Left, QueryToken Right)>(rawGiven.Length + rawFamily.Length);
+            AddFieldWords(rawGiven, NameType.Given, exactRows, tokens, neighbors);
+            AddFieldWords(rawFamily, NameType.Family, exactRows, tokens, neighbors);
+            return (tokens, neighbors, exactRows);
         }
 
         // Collects raw query words, within-field adjacent fused pairs, and candidate split halves for a single exact lookup.
@@ -80,48 +89,40 @@ namespace SoftWx.Match.PersonSearch {
             }
         }
 
-        // Removes duplicate tokens within a single name field while keeping first-occurrence order.
-        private static string[] DeduplicateFieldWords(string[] words) {
-            if (words.Length <= 1) return words;
-            var seen = new HashSet<string>(words.Length, StringComparer.Ordinal);
-            var unique = new List<string>(words.Length);
-            foreach (string w in words) {
-                if (seen.Add(w)) unique.Add(w);
-            }
-            return unique.ToArray();
-        }
-
-        private static List<QueryToken> BuildTokens(string[] rawGiven, string[] rawFamily, Dictionary<string, NameWordRow> exactRows) {
-            var tokens = new List<QueryToken>(rawGiven.Length + rawFamily.Length);
-            AddFieldTokens(rawGiven, NameType.Given, exactRows, tokens);
-            AddFieldTokens(rawFamily, NameType.Family, exactRows, tokens);
-            return tokens;
-        }
-
-        // Appends classified tokens for one name field (unseen words count as ordinary full-weight words). PhoneticCode is
-        // null for words that aren't looked up by sound. A generation suffix is never substantive, even if the database was
-        // made without a low weight for it.
-        private static void AddFieldTokens(string[] fieldWords, NameType nameType, Dictionary<string, NameWordRow> exactRows, List<QueryToken> target) {
+        // Adds the words of one name field to 'tokens', keeping only the first copy of a repeated word, and every two
+        // neighbors to 'neighbors'. A word not in the database counts as an ordinary full-weight word. PhoneticCode is null
+        // for words that aren't looked up by sound. A generation suffix is never substantive, even if the database was made
+        // without a low weight for it.
+        private static void AddFieldWords(
+            string[] fieldWords,
+            NameType nameType,
+            Dictionary<string, NameWordRow> exactRows,
+            List<QueryToken> tokens,
+            List<(QueryToken Left, QueryToken Right)> neighbors) {
+            var tokenByWord = new Dictionary<string, QueryToken>(fieldWords.Length, StringComparer.Ordinal);
+            QueryToken? previous = null;
             for (int i = 0; i < fieldWords.Length; i++) {
                 string word = fieldWords[i];
-                double weight = exactRows.TryGetValue(word, out NameWordRow? row) ? row.Weight : SearchConstants.FullWordWeight;
-                bool isSubstantive = word.Length > 1
-                    && weight >= SearchConstants.FullWordWeight
-                    && !WordMatchingRules.IsGenerationSuffix(word);
-                string simplified = PersonNameDatabase.SimplifiedKey(word);
-                string? phonetic = WordMatchingRules.CanUseAmphone(word) ? PersonNameDatabase.PhoneticCode(word) : null;
-                target.Add(new QueryToken(target.Count, word, simplified, phonetic, nameType, i + 1, weight, isSubstantive));
+                if (!tokenByWord.TryGetValue(word, out QueryToken? token)) {
+                    double weight = exactRows.TryGetValue(word, out NameWordRow? row) ? row.Weight : SearchConstants.FullWordWeight;
+                    bool isSubstantive = word.Length > 1
+                        && weight >= SearchConstants.FullWordWeight
+                        && !WordMatchingRules.IsGenerationSuffix(word);
+                    string simplified = PersonNameDatabase.SimplifiedKey(word);
+                    string? phonetic = WordMatchingRules.CanUseAmphone(word) ? PersonNameDatabase.PhoneticCode(word) : null;
+                    token = new QueryToken(tokens.Count, word, simplified, phonetic, nameType, i + 1, weight, isSubstantive);
+                    tokens.Add(token);
+                    tokenByWord.Add(word, token);
+                }
+                if (previous != null) neighbors.Add((previous, token));
+                previous = token;
             }
         }
 
-        // Generates adjacent 2-word fused tokens strictly within one NameType (never crossing Given/Family), where at least
-        // one of the two words is an anchor (a substantive word, or a word filling a slot).
-        public static List<FusedQueryToken> CollectAdjacentFusedTokens(List<QueryToken> allTokens, Func<QueryToken, bool> isAnchor) {
+        // Joins each two neighbors where at least one is an anchor (a substantive word, or a word filling a slot).
+        public static List<FusedQueryToken> JoinNeighbors(List<(QueryToken Left, QueryToken Right)> neighbors, Func<QueryToken, bool> isAnchor) {
             var result = new List<FusedQueryToken>();
-            for (int i = 0; i < allTokens.Count - 1; i++) {
-                QueryToken left = allTokens[i];
-                QueryToken right = allTokens[i + 1];
-                if (left.NameType != right.NameType) continue;
+            foreach ((QueryToken left, QueryToken right) in neighbors) {
                 if (!WordMatchingRules.CanBeJoined(left.Word) || !WordMatchingRules.CanBeJoined(right.Word)) continue;
                 if (!isAnchor(left) && !isAnchor(right)) continue;
                 string fused = left.Word + right.Word;

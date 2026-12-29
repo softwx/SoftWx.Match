@@ -24,8 +24,7 @@ namespace SoftWx.Match.PersonSearch {
         // Finds the people for a search with no birthdate: looks up its words (Query 1), then calls BlockBySlots with the words
         // that must match.
         public static NameBlockOutput FindPeople(ISearchDatabase database, string stdGiven, string stdFamily, SearchParameters parameters) {
-            (List<QueryToken> tokens, Dictionary<string, NameWordRow> exactRows) =
-                SearchWords.LookUp(database, stdGiven, stdFamily, parameters);
+            var (tokens, neighbors, exactRows) = SearchWords.LookUp(database, stdGiven, stdFamily, parameters);
             if (tokens.Count == 0) return NameBlockOutput.Empty("Enter a name or birthdate to search.");
 
             var substantiveTokens = tokens.Where(t => t.IsSubstantive).ToList();
@@ -41,14 +40,14 @@ namespace SoftWx.Match.PersonSearch {
                 if (lowWeightTokens.Count < MinMatchedSlots) {
                     return NameBlockOutput.Empty("Enter at least one non-particle name word or two particles (2+ letters), or a birthdate.");
                 }
-                return BlockBySlots(database, tokens, lowWeightTokens.GetRange(0, MinMatchedSlots), exactRows, parameters);
+                return BlockBySlots(database, neighbors, lowWeightTokens.GetRange(0, MinMatchedSlots), exactRows, parameters);
             }
 
-            NameBlockOutput output = BlockBySlots(database, tokens, substantiveTokens, exactRows, parameters);
+            NameBlockOutput output = BlockBySlots(database, neighbors, substantiveTokens, exactRows, parameters);
             if (output.Truncated && substantiveTokens.Count == 1 && lowWeightTokens.Count > 0) {
                 // The one-word search hit the candidate cap, so narrow it by also requiring the heaviest low-weight word
                 // ("Bin Vander"). Searches under the cap keep people stored without that word.
-                output = BlockBySlots(database, tokens, [substantiveTokens[0], lowWeightTokens[0]], exactRows, parameters);
+                output = BlockBySlots(database, neighbors, [substantiveTokens[0], lowWeightTokens[0]], exactRows, parameters);
             }
             return output;
         }
@@ -57,7 +56,7 @@ namespace SoftWx.Match.PersonSearch {
         // missing ones. It looks up the related words (Query 2), rates them, and then finds the people (Query 3).
         private static NameBlockOutput BlockBySlots(
             ISearchDatabase database,
-            List<QueryToken> tokens,
+            List<(QueryToken Left, QueryToken Right)> neighbors,
             List<QueryToken> slotTokens,
             Dictionary<string, NameWordRow> exactRows,
             SearchParameters parameters) {
@@ -68,7 +67,7 @@ namespace SoftWx.Match.PersonSearch {
             }
 
             List<FusedQueryToken> fusedTokens = parameters.UseSpacedFusedBlocking
-                ? SearchWords.CollectAdjacentFusedTokens(tokens, t => slotByTokenIndex.ContainsKey(t.TokenIndex))
+                ? SearchWords.JoinNeighbors(neighbors, t => slotByTokenIndex.ContainsKey(t.TokenIndex))
                 : [];
             List<ResolvedFusedToken> resolvedFused = ResolveFusedTokens(slotTokens, fusedTokens, slotByTokenIndex);
             int minRequiredSlots = Math.Min(slotTokens.Count, MinMatchedSlots);
@@ -203,7 +202,8 @@ namespace SoftWx.Match.PersonSearch {
                 int rightSlot = slotByTokenIndex.TryGetValue(ft.RightTokenIndex, out int r) ? r : -1;
                 int primarySlot = leftSlot >= 0 ? leftSlot : rightSlot;
                 if (primarySlot < 0) continue;
-                bool isFullFused = slotTokens.Count == 2 && leftSlot >= 0 && rightSlot >= 0;
+                // A repeated word has only one slot, so "cruz cruz" joined never covers both.
+                bool isFullFused = slotTokens.Count == 2 && leftSlot >= 0 && rightSlot >= 0 && leftSlot != rightSlot;
                 resolvedFused.Add(new ResolvedFusedToken(ft.Word, ft.Simplified, ft.NameType, primarySlot, isFullFused));
             }
             return resolvedFused;

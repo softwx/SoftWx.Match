@@ -645,6 +645,41 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        public void ARepeatedWordOfTheSearchIsJoinedWithEachNeighbor() {
+            DateOnly dob = new(1980, 3, 4), nearMissDob = new(1980, 4, 3);
+            string dbPath = CreateTempSqliteDb(out SqliteConnection setupConn);
+            int idJoined, idCruz;
+            try {
+                using (setupConn) {
+                    var db = new PersonNameDatabase(setupConn, DatabaseKind.Sqlite);
+                    idJoined = db.AddPerson(dob, "Lena", "Vandyke Vanhorn").PersonId;
+                    idCruz = db.AddPerson(dob, "Tomas", "Cruzcruz").PersonId;
+                    db.AddPerson(dob, "Peter", "Dykehorn"); // Dyke and Horn aren't neighbors in the search.
+                    db.AddPerson(dob, "Paul", "Vanhorn");
+                    db.UpdateFrequencies();
+                }
+                SearchParameters p = SearchParameters.CreateDefault();
+                p.RareWordMaxFrequency = 0;
+
+                CollectionAssert.AreEqual(new[] { idJoined }, Found("", "Van Dyke Van Horn", null));
+                ScoredCandidate match = Search(dbPath, new SearchQuery("", "Van Dyke Van Horn", null), p).Candidates.Single();
+                Assert.AreEqual(2, match.BestNameComparison!.Details!.Matches.Count(m => m.IsSpacedFused));
+
+                // With the day and month swapped, sharing a joined word is enough.
+                Assert.AreEqual(2, Found("Anna", "Van Bergen Van Horn", nearMissDob).Length);
+
+                // The joined word is one word of the search, not both of them.
+                CollectionAssert.AreEqual(new[] { idCruz }, Found("", "Cruz Cruz", null));
+                Assert.AreEqual(0, Found("Maria", "Cruz Cruz", null).Length);
+
+                int[] Found(string given, string family, DateOnly? birthdate) =>
+                    [.. Block(dbPath, new SearchQuery(given, family, birthdate), p).Candidates.Select(c => c.PersonId)];
+            } finally {
+                if (File.Exists(dbPath)) File.Delete(dbPath);
+            }
+        }
+
+        [TestMethod]
         public void NameBlockingLetsLowWeightWordsFillMissingSlots() {
             string dbPath = CreateTempSqliteDb(out SqliteConnection setupConn);
             int pAlBin, pAlOnly, pBinOnly, pAlbinFused, pCruzNoDe, pDeCruz, pBinSmith;
