@@ -2,28 +2,29 @@
 
 [![NuGet](https://img.shields.io/nuget/v/SoftWx.Match.svg)](https://www.nuget.org/packages/SoftWx.Match/)
 [![CI](https://github.com/softwx/SoftWx.Match/actions/workflows/ci.yml/badge.svg)](https://github.com/softwx/SoftWx.Match/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/softwx/SoftWx.Match/blob/master/LICENSE)
 
-C# library to support text and person name fuzzy matching, targeting `.NET 8` and `.NET 10` (with nullable annotations, Source Link, and NativeAOT/trimming compatibility).
+SoftWx.Match is a C# library for fuzzy matching of text, especially person names. This repository has three parts: the library, tools for working with name words and seeing how the library's functions treat them, and an example person-matching database with a working demonstration app. Only the library is in the NuGet package.
+
+The **[Core Library](#core-library)** (`SoftWx.Match` on NuGet) provides string distance, similarity, phonetic encoding, and person-name transform functions optimized for short strings such as names. It targets `.NET 8` and `.NET 10`, avoids steady-state heap allocations, and supports trimming and NativeAOT. It has no external dependencies, so you can copy individual source files directly into your own project if you don't want to use the NuGet package.
+
+The **[Library Tools](#library-tools)** are Windows and Linux apps for working with names: the Simplified Name Grouper, Word Match Visualizer, and `transform` command-line tool, together with name word counts and a starter set of name groups. They are ready to run, with nothing to install: download them for [Windows](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-win-x64.zip) or [Linux](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-linux-x64.tar.gz). See [tools/README.md](https://github.com/softwx/SoftWx.Match/blob/master/tools/README.md) for instructions.
+
+The **[Database Example](#database-example)** shows how to store person names in SQLite or SQL Server using this library, and how to search them by name, birthdate, or both (the search is for SQLite). It includes the Search Visualizer demonstration app, Person Builder, and a sample database of 10,000 made-up people. The apps are ready to run, with nothing to install: download them for [Windows](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.DatabaseExample-win-x64.zip) or [Linux](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.DatabaseExample-linux-x64.tar.gz). See [database/README.md](https://github.com/softwx/SoftWx.Match/blob/master/database/README.md) for instructions.
 
 [LESSONS.md](https://github.com/softwx/SoftWx.Match/blob/master/LESSONS.md) describes many of the issues — some beyond the scope of this repository — that I encountered while developing and running a production person-matching system.
 
-> **Breaking changes in v5.0.0**
-> - **`StandardizeName` no longer has an `isFamilyName` parameter.** The same rules now apply to given, family, and full names.
-> - **Surname particles no longer join the root word:** `"de la cruz"` gives `"dela cruz"` and `"van dyke"` stays `"van dyke"`. To match joined spellings such as `"vandyke"`, compare adjacent words too; see [StandardizeName](#standardizename) for an example.
-> - **Rebuild stored `StandardizeName` values** (`Transform.OutputVersion` is now `5`).
->
-> See the [Release Notes](#release-notes) for details, including the v4.0.0 and v3.3.0 changes if you are upgrading from an earlier version.
+Going forward, breaking changes to the library (including changes to `Transform` output) are made only in major versions. See the [Release Notes](#release-notes) for version history and upgrade details from earlier versions.
 
-## Installation
+## Core Library
+
+### Installation
 
 ```bash
 dotnet add package SoftWx.Match
 ```
 
-To try the name matching functions without writing code, download the [companion tools](#companion-tools) for [Windows](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-win-x64.zip) or [Linux](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-linux-x64.tar.gz). The tools can be run after unzipping. No install required.
-
-### Copying Source Files Directly
+#### Copying Source Files Directly
 
 SoftWx.Match has no external dependencies, and minimal internal dependencies. Each source file carries its MIT license so you can copy only the files you need directly into your project:
 
@@ -31,7 +32,7 @@ SoftWx.Match has no external dependencies, and minimal internal dependencies. Ea
 - **`Transform` (`NormalizeString`, `StandardizeName`, `SimplifiedWord`):** copy `Transform.cs` alone (zero internal dependencies).
 - **`DoubleMetaphone` or `Amphone`:** copy `DoubleMetaphone.cs` or `Amphone.cs` alone (zero internal dependencies).
 
-## Overview
+### Overview
 
 This project started as a place to publish code from a series of blog posts on optimizing the Levenshtein and Damerau-Levenshtein algorithms:
 
@@ -42,13 +43,13 @@ A primary goal of the library is to provide string distance and similarity metho
 
 SoftWx.Match is a 100% safe managed C# implementation of Wagner-Fischer Levenshtein, Damerau-Levenshtein OSA, Editex phonetic edit distance, Jaro-Winkler similarity, bigram (Sørensen-Dice) similarity, and Double Metaphone and Amphone phonetic codes — ideal for short strings (person names, words, identifiers), with zero steady-state allocations. The edit distances also exit early for bounded `maxDistance` / `minSimilarity` filtering, and bigram similarity with `minSimilarity` skips pairs whose lengths alone rule out a match. For unbounded edit distance on long strings (or bulk 1-to-many ASCII searches against a fixed query), bit-parallel algorithms such as Myers/Hyyrö are asymptotically faster.
 
-## Distance
+### Distance
 
 Classes implementing `IDistance` compute the edit distance between two strings (`0` for equivalent strings, positive values as difference increases, or `-1` when exceeding `maxDistance`).
 
 Comparisons operate ordinally on UTF-16 code units (case-sensitive, without Unicode normalization — e.g. `"Fred"` vs. `"fred"` has distance `1`), except that `Editex` ignores the case of `A`–`Z`. If your use case calls for case-insensitive matching, folding diacritics, or canonical Unicode equivalence (such as NFC), normalize your strings as a preprocessing step before comparing them.
 
-### Levenshtein
+#### Levenshtein
 
 Computes the Levenshtein edit distance (insertions, deletions, and substitutions) between two strings or character spans.
 
@@ -70,7 +71,7 @@ staticDist = "flintstone".Levenshtein("hanson");                    // 6
 staticDist = "fred flintstone".AsSpan(5).Levenshtein("hanson".AsSpan(), 2); // -1
 ```
 
-### Damerau-Levenshtein OSA
+#### Damerau-Levenshtein OSA
 
 Computes the Damerau-Levenshtein optimal string alignment (OSA) edit distance, which also counts an adjacent character transposition (such as `"to"` → `"ot"`) as a single edit.
 
@@ -93,7 +94,7 @@ staticDist = "flintstone".DamerauOSA("flintsotne");                 // 1
 staticDist = "fred flintstone".AsSpan(5).DamerauOSA("flintsotne".AsSpan()); // 1
 ```
 
-### Editex
+#### Editex
 
 Computes Justin Zobel and Philip Dart's Editex distance (["Phonetic String Matching: Lessons from Information Retrieval"](https://doi.org/10.1145/243199.243258), SIGIR 1996), an edit distance that knows which letters can sound alike. Unlike a phonetic code such as Double Metaphone, which puts words in buckets that either match or don't, it gives a graded score, so a close sound-alike scores better than a distant one.
 
@@ -119,11 +120,11 @@ int staticDist = Distance.Editex("catherine", "kathryn"); // 5
 staticDist = "stephen".Editex("steven", 2);               // -1 (distance 3)
 ```
 
-## Similarity
+### Similarity
 
 Classes implementing `ISimilarity` compute a normalized measure of similarity between two strings from `0.0` (no similarity) to `1.0` (equivalent strings), or `-1` when below `minSimilarity`. For `Levenshtein` and `DamerauOSA`, similarity is `1 - (edit distance / length of longer string)`; for `Editex`, whose costs go up to `2` per letter, it is `1 - (distance / (2 × length of longer string))`, where the lengths count each run of the same letter once.
 
-### Levenshtein
+#### Levenshtein
 
 ```csharp
 using SoftWx.Match;
@@ -141,7 +142,7 @@ sim = Similarity.Levenshtein("flintstone", "hanson", 0.75); // -1
 sim = Similarity.Levenshtein("fred flintstone".AsSpan(5), "hanson".AsSpan(), 0.4); // 0.4
 ```
 
-### Damerau-Levenshtein OSA
+#### Damerau-Levenshtein OSA
 
 ```csharp
 using SoftWx.Match;
@@ -159,7 +160,7 @@ sim = Similarity.DamerauOSA("flintstone", "hanson", 0.75); // -1
 sim = Similarity.DamerauOSA("fred flintstone".AsSpan(5), "flintsotne".AsSpan(), 0.75); // 0.9
 ```
 
-### Editex
+#### Editex
 
 ```csharp
 using SoftWx.Match;
@@ -174,7 +175,7 @@ sim = Similarity.Editex("bama", "llamma");                // 0.75 (1 - 2/8: llam
 
 Because repeated letters are free to insert or delete, the lengths used for `Editex` similarity count each run of the same letter once (`"llamma"` counts as 4, `"hannah"` as 5). Otherwise repeats would raise the similarity of words that have nothing in common, such as `"dddddddddddd"` and `"sim"` (0.75 rather than 0). Other implementations, such as `textdistance`, count every letter, so they give higher similarities for words with repeated letters; the distances are the same.
 
-### Jaro-Winkler
+#### Jaro-Winkler
 
 Computes William Winkler's Jaro-Winkler similarity (`strcmp95`), designed for short strings such as person names, with zero steady-state heap allocations. The prefix boost (up to 4 leading characters, ending at the first digit, default scale `0.1`) applies when the Jaro similarity is above `0.7`. Comparison is ordinal and case-sensitive, and `strcmp95`'s optional adjustments for similar characters and long strings are not applied.
 
@@ -196,7 +197,7 @@ sim = Similarity.JaroWinkler("MARTHA", "MARHTA");         // ~0.961
 sim = Similarity.JaroWinkler("MARTHA", "HANSON", 0.75);   // -1
 ```
 
-### Bigram (Sørensen-Dice)
+#### Bigram (Sørensen-Dice)
 
 Computes the Sørensen-Dice coefficient over bigrams (pairs of adjacent characters), with zero steady-state heap allocations: twice the number of bigrams two strings share, divided by the total number in both. Repeated bigrams count each time. Because only the bigrams matter and not where they appear, it handles words or parts of words that have moved better than edit distance does, but different strings made of the same bigrams score `1.0`. Comparison is ordinal and case-sensitive.
 
@@ -229,7 +230,7 @@ sim = Similarity.BigramDice("katherine", "catherine");       // 0.875
 
 If you need the Jaccard index, it is `dice / (2 - dice)` for the standard coefficient (with repeated bigrams counted each time), and ranks pairs in the same order.
 
-## Double Metaphone
+### Double Metaphone
 
 `DoubleMetaphone` encodes words with Lawrence Philips' Double Metaphone phonetic algorithm, so that words that may sound alike get a code in common. Each word gets a primary code for its most likely pronunciation and an alternate code for another one, such as a non-English pronunciation of a name. When a word has only one pronunciation, its alternate code is the same as its primary code. Codes use the letters `A F H J K L M N P R S T X`, with `0` (zero) for the th sound and `X` for the sh and ch sounds. Vowels are left out, except at the start of the word, where they all become `A`.
 
@@ -263,7 +264,7 @@ Span<char> p = stackalloc char[4], a = stackalloc char[4];
 DoubleMetaphone.Encode("schneider".AsSpan(), p, a, out int pLength, out int aLength); // XNTR, SNTR
 ```
 
-## Amphone
+### Amphone
 
 `Amphone` (American phonetic) encodes name words so that spellings that sound alike in American English get the same code. It was designed for this library, for names collected in an English-language setting in the United States, including the Spanish, German, Arabic, and other names common there. It may also work well in other English-speaking countries, but is likely to be less useful the further a setting is from that.
 
@@ -301,15 +302,15 @@ Span<char> buffer = stackalloc char[Amphone.DefaultMaxLength];
 int length = Amphone.Encode("schneider".AsSpan(), buffer); // XNTRE
 ```
 
-## Transform
+### Transform
 
 Static and extension methods on `Transform` prepare and simplify strings and words for fuzzy matching without requiring instance state.
 
-For person names, a typical pipeline runs `NormalizeString` on the raw text (with digit handling suited to names, such as `DigitHandling.CommonTypos`), then `StandardizeName` on each normalized name field, then `SimplifiedWord` on each resulting word. The simplified words can serve as blocking (bucket) keys, or as inputs to `DamerauOSA` and `Similarity` comparisons. See [Background](#background) for how these transforms were used in practice.
+For person names, a typical pipeline runs `NormalizeString` on the raw text (with digit handling suited to names, such as `DigitHandling.CommonTypos`), then `StandardizeName` on each normalized name field, then `SimplifiedWord` on each resulting word. The simplified words can serve as blocking (bucket) keys, or as inputs to `DamerauOSA` and `Similarity` comparisons. See [LESSONS.md](https://github.com/softwx/SoftWx.Match/blob/master/LESSONS.md) and the [Database Example](#database-example) for how these transforms are used in practice.
 
 `Transform` output can change between major versions as the rules improve. `Transform.OutputVersion` is the major version in which any `Transform` output last changed (currently `5`), so if you store values built from `Transform` output, store the `OutputVersion` used to produce them: when you move to a new major version with a different `OutputVersion`, you must rebuild those stored values. Operating system or .NET updates can also change output for very recently encoded characters; see [NormalizeString](#normalizestring).
 
-### NormalizeString
+#### NormalizeString
 
 Normalizes text such as person names and addresses into lowercase words, as preprocessing before `StandardizeName`, `SimplifiedWord`, `Levenshtein`, or `DamerauOSA`.
 
@@ -339,7 +340,7 @@ if (Transform.TryNormalizeString("  St. John O'Brien  ".AsSpan(), normBuf, out i
 
 The `foldToEnglishChars` parameter was removed in v4.0.0. Letters of other scripts are now always kept, as `false` did; to keep Latin accents too, see [Comparing text that keeps accents](#comparing-text-that-keeps-accents) at the end of the Transform section.
 
-### StandardizeName
+#### StandardizeName
 
 Standardizes multi-word and compound person-name prefix variants on pre-normalized lowercase space-separated text (typically output of `NormalizeString`); its rules match only ASCII words, so words in other scripts pass through unchanged. Rules are **context-free** (the same rules apply to given, family, and full names) and **strictly idempotent** (calling `StandardizeName` a second time on its own output never changes it). Like `SimplifiedWord`, it is primarily intended for person names (tuned for English-language data entry, while also working well for non-English names such as Hispanic and transliterated Arabic names entered by English speakers).
 
@@ -393,7 +394,7 @@ static double BestWordOrPairSimilarity(string[] words, string target) {
 }
 ```
 
-### SimplifiedWord
+#### SimplifiedWord
 
 Produces a high-precision, pseudo-phonetic simplified form of a single pre-normalized lowercase word to collapse spelling variants into cohesive buckets while keeping distinct words separate (e.g., `"ashley"` and `"ashleigh"` both become `"ashly"`, `"schneider"` and `"schnider"` both become `"shnider"`, while `"carl"` and `"carol"` stay distinct as `"karl"` and `"karel"`). It is primarily intended for person names, though it may be applicable to other domains. The rules are tuned for English-language data entry, while also working well for non-English names (such as Hispanic and transliterated Arabic names) in the context of English-speaker data entry. Its rules are for ASCII letters (`a`–`z`); words in other scripts pass through unchanged, except that repeated characters are collapsed to one.
 
@@ -414,7 +415,7 @@ if (Transform.TrySimplifiedWord("jacqueline".AsSpan(), buffer, out int written))
 }
 ```
 
-### Comparing text that keeps accents
+#### Comparing text that keeps accents
 
 Before v4.0.0, `NormalizeString` took a `foldToEnglishChars` parameter. Passing `false` kept every letter as it was, lowercased and in Unicode Form C. `NormalizeString` now always keeps the letters of non-Latin scripts, so for most text the default does what `false` did. The difference is accents: Latin letters are always folded to ASCII (`"é"` → `"e"`), and combining marks (such as accents and optional vowel marks) are stripped from Greek, Cyrillic, Armenian, Hebrew, and Arabic letters.
 
@@ -445,44 +446,11 @@ string b = NormalizeForComparison("JOSÉ O'BRIEN MUÑOZ");        // "josé obri
 double similarity = Similarity.DamerauOSA(a, b);                 // 1
 ```
 
-## Benchmarks
+### Name Groups
 
-Benchmarks use [BenchmarkDotNet](https://benchmarkdotnet.org/) and can be run with:
+`SimplifiedWord` puts many spellings of a name in one bucket, but not all of them, and it can't know that Bill is William. Name groups link those buckets: spelling variants of the same canonical name that land in different buckets, nicknames, non-English names translated to English (Guillermo → William), and name abbreviations. Linking buckets instead of individual spellings lets variant spellings of a nickname match variant spellings of the canonical name automatically.
 
-```bash
-dotnet run --project SoftWx.Match.Benchmark -c Release
-```
-
-## Companion Tools
-
-The [`tools/`](https://github.com/softwx/SoftWx.Match/tree/master/tools) folder holds two desktop apps and a command-line tool for working with name words (.NET 10,
-Windows and Linux; the desktop apps use Avalonia UI). They have their own solution and are not part of the NuGet package.
-
-- **Simplified Name Grouper** edits name groups: links between `SimplifiedWord` keys that are spellings,
-  nicknames, cultural forms or abbreviations of the same name, each with a similarity.
-- **Word Match Visualizer** shows the words that best match a typed name word, and how similar each method finds them.
-- **Name Transform** (`transform`) shows what the Transform functions make of a name: its normalized and
-  standardized forms, and each word with its `SimplifiedWord` key.
-
-Their data is in the shared [`Data/`](https://github.com/softwx/SoftWx.Match/tree/master/Data) folder, also used by the library tests: name word counts based on
-US Census and North Carolina voter names (word, given-name and family-name counts), and the name groups.
-See [tools/README.md](https://github.com/softwx/SoftWx.Match/blob/master/tools/README.md) for details.
-
-To run the apps without building them, download the apps and their data for your system from the
-[latest release](https://github.com/softwx/SoftWx.Match/releases/latest), then unpack it and run any of them.
-No install required.
-
-- Windows: [SoftWx.Match.Tools-win-x64.zip](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-win-x64.zip)
-- Linux: [SoftWx.Match.Tools-linux-x64.tar.gz](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-linux-x64.tar.gz)
-  (unpack with `tar -xzf SoftWx.Match.Tools-linux-x64.tar.gz`)
-
-From v5.1.0 on, you can check that GitHub Actions built a download from the source code in this repository. With the
-[GitHub CLI](https://cli.github.com/), run `gh attestation verify <downloaded file> --repo softwx/SoftWx.Match`. This
-also works for the [database example](#database-example) downloads.
-
-## Name Groups
-
-`SimplifiedWord` puts many spellings of a name in one bucket, but not all of them, and it can't know that Bill is William. Name groups link those buckets. [`Data/namegroups.csv`](https://github.com/softwx/SoftWx.Match/blob/master/Data/namegroups.csv) is a starter set, also included in the [companion tools](#companion-tools) download. It is meant as source data rather than a production file: a serious application would normally load it into its own database and maintain it there. The source of the Simplified Name Grouper is a good starting point for an editor that works with your database instead of a CSV file.
+[`Data/namegroups.csv`](https://github.com/softwx/SoftWx.Match/blob/master/Data/namegroups.csv) is a starter set (in the repository and [Library Tools](#library-tools) download, not the NuGet package). It is meant as source data rather than a production file: a serious application would normally load it into its own database and maintain it there. The **Simplified Name Grouper** desktop app edits and reviews `namegroups.csv` and ingests bulk candidate links from an AI agent or your own algorithm; see [tools/README.md](https://github.com/softwx/SoftWx.Match/blob/master/tools/README.md#simplified-name-grouper) and [Proposing new mappings](https://github.com/softwx/SoftWx.Match/blob/master/tools/README.md#proposing-new-mappings).
 
 Each row links a group's main key to one member:
 
@@ -494,8 +462,6 @@ Each row links a group's main key to one member:
 | `main_example`, `example` | A common name word for each key |
 | `note` | Optional comment |
 | `reviewed` | The date a person last reviewed the row, or empty if no one has |
-
-### Using the groups in your code
 
 A main key and its member have the member's similarity. Two members of the same group have the product of their similarities. Don't follow links from one group into another, because unrelated names soon end up connected. If two keys are linked in more than one way, use the highest similarity.
 
@@ -529,53 +495,41 @@ double GroupSimilarity(string word1, string word2) {
 }
 ```
 
-These are raw similarities. The Visualizer shows lower ones because it subtracts a confidence penalty for each method, and more for short keys: william and bill have 0.81 there (0.95 − 0.09 for a name group − 0.05 for the 3-letter key `bil`). If you combine group similarities with other methods, you will probably want similar penalties.
+These are raw similarities. The Word Match Visualizer shows lower ones because it subtracts a confidence penalty for each method, and more for short keys: william and bill have 0.81 there (0.95 − 0.09 for a name group − 0.05 for the 3-letter key `bil`). If you combine group similarities with other methods, you will probably want similar penalties.
 
-The same key, main and similarity rows work as a database table, joined to itself on the main key. The keys depend on the `SimplifiedWord` rules, so use the `namegroups.csv` from the same release as your version of the library.
+The same key, main and similarity rows work as a database table, joined to itself on the main key. When you load `namegroups.csv` into your own system, you can use `reviewed` to take only the links a person has approved. The keys depend on the `SimplifiedWord` rules, so use the `namegroups.csv` from the same release as your version of the library.
 
-### Adding and reviewing groups
+### Benchmarks
 
-You can add links one at a time in the Simplified Name Grouper, or have an AI agent or your own algorithm propose them in bulk for a person to check:
+Benchmarks use [BenchmarkDotNet](https://benchmarkdotnet.org/) and can be run with:
 
-1. The agent or algorithm writes its candidates to `namegroups.new.csv`, beside `namegroups.csv`. See [Proposing new mappings](https://github.com/softwx/SoftWx.Match/blob/master/tools/README.md#proposing-new-mappings) for the format.
-2. The Grouper adds them to `namegroups.csv` with `reviewed` empty. If a candidate would change an existing link, it asks first.
-3. **View > Review List** lists the links not yet reviewed. For each one, accept it with **Reviewed** (Ctrl+Enter), adjust it and save, or delete it. The Grouper records the date and moves to the next, so a long list goes quickly.
+```bash
+dotnet run --project SoftWx.Match.Benchmark -c Release
+```
 
-The Visualizer uses all the links, reviewed or not, so you can see the effect of a candidate before approving it. When you load the file into your own system, you can use `reviewed` to take only the links a person has approved.
+## Library Tools
 
-### Finding gaps in your own data
+The [`tools/`](https://github.com/softwx/SoftWx.Match/tree/master/tools) folder (not part of the NuGet package) holds `.NET 10` apps for working with name words on Windows and Linux:
 
-The groups most worth adding are those for the names your data contains most often:
+- **Simplified Name Grouper:** desktop app for editing and reviewing [`Data/namegroups.csv`](https://github.com/softwx/SoftWx.Match/blob/master/Data/namegroups.csv)
+- **Word Match Visualizer:** desktop app for comparing matching methods and tuning penalties
+- **Name Transform** (`transform`): command-line tool for inspecting `Transform` output
+- **WordCountsBuilder:** command-line tool that counts the name words in a file of your own names (source only)
+- **Downloads:** [Windows](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-win-x64.zip) or [Linux](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-linux-x64.tar.gz)
 
-1. Build a word counts file from your names with [`WordCountsBuilder`](https://github.com/softwx/SoftWx.Match/blob/master/tools/README.md#building-a-word-counts-file) (run from the source code). It lists the most common words first. Open it in both apps with **File > Open Word Counts**.
-2. Working down from the top, type each word in the Word Match Visualizer. Look for variants and nicknames you know that are missing from the list or have a low similarity, and for ones found only by a method such as Damerau-Levenshtein rather than by simplified name or name group.
-3. Add the missing links in the Grouper, then choose **File > Reload** in the Visualizer to see the effect.
-
-Pairs of records you already know are the same person are another good source: look for name words that differ between the two and aren't linked yet.
+They share the [`Data/`](https://github.com/softwx/SoftWx.Match/tree/master/Data) folder of name word counts (based on North Carolina voter names and US Census names) and starter name groups. See [tools/README.md](https://github.com/softwx/SoftWx.Match/blob/master/tools/README.md) for usage and building from source.
 
 ## Database Example
 
-The [`database/`](https://github.com/softwx/SoftWx.Match/tree/master/database) folder shows how to store person names
-so that they can be searched and compared with this library: tables for SQLite and SQL Server, a small SQLite example
-database, and a C# class that keeps the tables up to date. It is not part of the NuGet package. See
-[database/README.md](https://github.com/softwx/SoftWx.Match/blob/master/database/README.md) for the apps and the code,
-[database/DESIGN.md](https://github.com/softwx/SoftWx.Match/blob/master/database/DESIGN.md) for the design of the tables, and
-[LESSONS.md](https://github.com/softwx/SoftWx.Match/blob/master/LESSONS.md) for lessons from a production person-matching system.
+The [`database/`](https://github.com/softwx/SoftWx.Match/tree/master/database) folder (not part of the NuGet package) shows how to store person names and search them by name, birthdate, or both, using this library's transforms, simplified words, name groups, `Amphone`, and `DamerauOSA`:
 
-To try searching a sample database of 10,000 made-up people, download it with its two apps (Search Visualizer, and
-Person Builder, which makes larger databases). There is nothing to install: unpack it and run `SearchVisualizer`.
+- **Tables:** the same tables for SQLite and SQL Server, and `PersonNameDatabase`, a C# class that keeps them up to date in either one
+- **Search:** [`examples/PersonSearch`](https://github.com/softwx/SoftWx.Match/tree/master/database/examples/PersonSearch) finds and scores candidate people in a SQLite database
+- **Search Visualizer:** desktop app that runs the search and shows how each match was scored
+- **Person Builder:** command-line tool that makes sample databases of made-up people
+- **Downloads:** both apps and a sample database of 10,000 people, for [Windows](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.DatabaseExample-win-x64.zip) or [Linux](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.DatabaseExample-linux-x64.tar.gz); unpack it and run `SearchVisualizer`
 
-- Windows: [SoftWx.Match.DatabaseExample-win-x64.zip](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.DatabaseExample-win-x64.zip)
-- Linux: [SoftWx.Match.DatabaseExample-linux-x64.tar.gz](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.DatabaseExample-linux-x64.tar.gz)
-  (unpack with `tar -xzf SoftWx.Match.DatabaseExample-linux-x64.tar.gz`)
-
-## Background
-
-Years ago, I developed a complete person-matching algorithm for lookup and record linkage in a large system. It stored each person's name in two fields, givenNames and familyNames, each of which could hold multiple name words. I found that normalizing and standardizing names made name matching much more successful. The matching itself used a combination of simplified names (an improved version of that function is included here as `SimplifiedWord`), Damerau-Levenshtein distance, sorted bigrams, and a more traditional phonetic algorithm (not Soundex). Simplified names were also paired with a weighted grouping mechanism that connected buckets: spelling variants of the same canonical name that were spread across more than one bucket, nicknames, non-English names translated to English (Guillermo → William), and name abbreviations. This grouping made it easy to link variant spellings of a nickname to the variant spellings of the canonical name. This worked much better than a simple nickname lookup table, which typically only considers the most common spelling. This focus on name variants was needed because it seems common for people to be given extremely creative spellings of common given names. For example, our database held over 100 legal name spellings of Jacqueline, and many of them did not match well at all using distance functions like Damerau-Levenshtein or phonetic algorithms like Double Metaphone.
-
-This library includes the normalization, standardization, and word simplification transforms, Damerau-Levenshtein distance, bigram similarity (the `sortPairs` option of `BigramDice` ignores letter order within each bigram, as that system did), and the Double Metaphone and Amphone phonetic algorithms.
-
-Name grouping is supported by a data file and the [companion tools](#companion-tools) rather than by the NuGet package. `Data/namegroups.csv` is a starter set of groups covering spelling variants, nicknames, names translated from other languages, and abbreviations. Use it as is, or extend it with the Simplified Name Grouper to suit your own names. See [Name Groups](#name-groups) for how to use it in your own code.
+See [database/README.md](https://github.com/softwx/SoftWx.Match/blob/master/database/README.md) for the apps and reusable code, [database/DESIGN.md](https://github.com/softwx/SoftWx.Match/blob/master/database/DESIGN.md) for the table and search design, and [LESSONS.md](https://github.com/softwx/SoftWx.Match/blob/master/LESSONS.md) for lessons from a production person-matching system.
 
 ## Release Notes
 
@@ -603,7 +557,7 @@ Name grouping is supported by a data file and the [companion tools](#companion-t
 - **Breaking:** `Transform.OutputVersion` is now `5`: rebuild stored `StandardizeName` values
 - Added [`Amphone`](#amphone), a new phonetic algorithm for names in the United States, with one code per word, `Match`, configurable code length, `ReadOnlySpan<char>` overloads, and no allocations beyond the returned strings. Names that share a code are about 2.5 times as likely to be variants of one name as with Double Metaphone's primary codes
 - The Word Match Visualizer also matches by `Amphone` codes, with its own confidence penalty and code length
-- The [companion tools](#companion-tools) and the North Carolina word counts use the new `StandardizeName` rules
+- The [companion tools](#library-tools) and the North Carolina word counts use the new `StandardizeName` rules
 - Added a [database example](https://github.com/softwx/SoftWx.Match/blob/master/database/README.md) for SQLite and SQL Server, with C# code that keeps its tables up to date
 - The companion tools say "similarity" where they said "strength" or "score", and the `strength` column of `namegroups.csv` is now `similarity`. The tools still read files with the old column name
 - Added 206 reviewed links to the starter set of [name groups](#name-groups), which now has 771
@@ -613,7 +567,7 @@ Name grouping is supported by a data file and the [companion tools](#companion-t
 - Added `BigramDice` (`ISimilarity`) and `Similarity.BigramDice`, bigram similarity (Sørensen-Dice coefficient), with an option that is more forgiving of swapped letters, `ReadOnlySpan<char>` and `minSimilarity` overloads, and zero steady-state heap allocations (on `.NET 10`, about 8–10× as fast on person names, and 6–18× as fast on longer strings, as a straightforward C# implementation that collects the bigrams as strings in a list or dictionary, whichever is faster)
 - Added `Editex` (`IDistance`, `ISimilarity`), `Distance.Editex`, and `Similarity.Editex`, Zobel and Dart's phonetic edit distance, which scores letters that can sound alike as closer, with `ReadOnlySpan<char>`, `maxDistance`, and `minSimilarity` overloads, similarity that repeated letters can't inflate, and zero steady-state heap allocations (on `.NET 10`, about 40–45× as fast on person names, and about 45× as fast on longer strings, as a direct C# port of the `textdistance` Python implementation)
 - Added `DoubleMetaphone`, Lawrence Philips' Double Metaphone phonetic codes (the same codes as his original C++ code and most other implementations), with configurable code length, `Match` at Philips' strong, normal, and minimal levels, `ReadOnlySpan<char>` overloads, and no allocations beyond the returned strings (on `.NET 10`, about 2.2–2.7× as fast as a direct C# port of Philips' C++ code on person names, and 2.3–4.4× as fast on longer names)
-- Added the [companion tools](#companion-tools) (not part of the NuGet package): the Simplified Name Grouper and Word Match Visualizer desktop apps and the Name Transform command-line tool for Windows and Linux, with name word counts and name groups, downloadable from each GitHub Release
+- Added the [companion tools](#library-tools) (not part of the NuGet package): the Simplified Name Grouper and Word Match Visualizer desktop apps and the Name Transform command-line tool for Windows and Linux, with name word counts and name groups, downloadable from each GitHub Release
 
 **v4.0.0**
 - **Breaking:** Dropped the `netstandard2.0` target (including .NET Framework support); the library now targets `.NET 8` and `.NET 10`. Use v3.3.0 for older targets

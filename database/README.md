@@ -52,6 +52,10 @@ On a minimal Linux system, Search Visualizer may first need these packages (the 
 sudo apt-get install --no-install-recommends libx11-6 libice6 libsm6 libfontconfig1 libicu74 fonts-dejavu-core
 ```
 
+### Verifying a download
+
+You can verify that GitHub Actions built the download from this repository's source by running `gh attestation verify <downloaded file> --repo softwx/SoftWx.Match` with the [GitHub CLI](https://cli.github.com/).
+
 ## Building and running from source
 
 You need the .NET 10 SDK and a copy of this repository. Run these commands from the `database` folder.

@@ -52,6 +52,10 @@ On a minimal Linux system, the desktop apps may first need these packages (the n
 sudo apt-get install --no-install-recommends libx11-6 libice6 libsm6 libfontconfig1 libicu74 fonts-dejavu-core
 ```
 
+### Verifying a download
+
+From v5.1.0 on, you can verify that GitHub Actions built the download from this repository's source by running `gh attestation verify <downloaded file> --repo softwx/SoftWx.Match` with the [GitHub CLI](https://cli.github.com/).
+
 ## Building and running from source
 
 You need the .NET 10 SDK and a copy of this repository. Run these commands from the `tools` folder.
@@ -203,7 +207,7 @@ Type a **Name Word**. It is normalized and standardized the same way as the word
 
 If the word is in the word counts, it comes first, with a similarity of 1 and the method *Exact*. Penalties and checkboxes don't affect it. **Show up to** sets how many results are listed, including that one: 1 to 10,000, with a default of 100. The app remembers it. An invalid number is outlined in red, and the last valid one stays in use.
 
-The Visualizer only reads the groupings file. To change the groupings, edit them in the Grouper, then press `F5` (**File > Reload**) in the Visualizer. The theme works as in the Grouper.
+The Visualizer only reads the groupings file, and uses all of its links, reviewed or not, so you can see the effect of a candidate before approving it. To change the groupings, edit them in the Grouper, then press `F5` (**File > Reload**) in the Visualizer. The theme works as in the Grouper.
 
 ### How similarity is worked out
 
@@ -308,6 +312,16 @@ The output has the columns `word,given,family`, with the most popular words firs
 
 `Data/NCnamewordcounts.csv` is based on this command's output, with no minimum, for 8,946,803 North Carolina voters.
 
+### Finding gaps in your own data
+
+The name groups most worth adding are those for the names your data contains most often. Once you have built a word counts file from your names (which lists the most common words first):
+
+1. Open it in both desktop apps with **File > Open Word Counts**.
+2. Working down from the top, type each word in the Word Match Visualizer. Look for variants and nicknames you know that are missing or have a low similarity, or that match only by a method such as Damerau rather than by simplified name or name group.
+3. Add the missing links in the Simplified Name Grouper, then press `F5` (**File > Reload**) in the Visualizer to see the effect.
+
+Pairs of records you already know are the same person are another good source: look for name words that differ between the two and aren't linked yet.
+
 ## Data files and settings
 
 Both desktop apps use the same `Data` folder. In the download, it is beside the apps. In the repository, it is at the root, beside `tools`. The apps use the files where they are, so the Grouper saves its changes to the `namegroups.csv` in that folder.
@@ -365,6 +379,8 @@ Two folders in `NameTools.Core` could be useful in your own app. They have no UI
 |---|---|---|
 | `Data/` | Reads, edits, and writes groupings files such as `namegroups.csv`. Loads word counts files, and finds the words that share a simplified key, most popular first. Builds word counts from your own names. Reads and writes other CSV files. | |
 | `Matching/` | Finds the words that best match a word, using all nine methods and their penalties, and explains each similarity. Finds how two simplified keys are linked by name groups. | `Data/` |
+
+If your system stores name groups in a database rather than a CSV file, the Simplified Name Grouper source is also a good starting point for building an editor backed by your database.
 
 The code has the same MIT license as the library, so keep the header in each file and include a copy of the [license](https://github.com/softwx/SoftWx.Match/blob/master/LICENSE).
 

@@ -222,7 +222,7 @@ jobs:
           path: ./artifacts/apps
           merge-multiple: true
 
-      # Records that this workflow built the archives from this commit. README.md says how to check a download.
+      # Records that this workflow built the archives from this commit. The tools and database READMEs say how to check a download.
       - name: Attest app packages
         uses: actions/attest@v4
         with:
