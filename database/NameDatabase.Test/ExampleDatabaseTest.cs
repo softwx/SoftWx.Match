@@ -29,7 +29,7 @@ namespace SoftWx.Match.NameDatabase.Test {
                 using var example = Open(FindExampleDb(), SqliteOpenMode.ReadOnly);
                 List<string> committed = Contents(example);
                 CollectionAssert.AreEqual(built, committed,
-                    "Rebuild sqlite/example.db from sqlite/schema.sql, lowweightwords.sql and sqlite/example.sql (see database/README.md).");
+                    "Rebuild sqlite/example.db from sqlite/schema.sql, lowweightwords.sql and sqlite/example.sql (see database/DESIGN.md).");
                 CollectionAssert.Contains(committed, "PersonName|1|1|María de los Ángeles|Portillo-Gómez|maria delos angeles|portillo gomez|4.3|0");
             } finally {
                 File.Delete(path);

@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using Microsoft.Data.Sqlite;
@@ -174,6 +175,16 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        [DataRow(double.NaN)]
+        [DataRow(-0.1)]
+        [DataRow(5.0)]
+        public void ScoringWordsDirectlyRejectsSettingsOutOfRange(double minimum) {
+            SearchParameters p = SearchParameters.CreateDefault();
+            p.MinWordMatchSimilarity = minimum;
+            Assert.ThrowsExactly<ArgumentException>(() => WordSimilarityScorer.CreateDefault(p, null));
+        }
+
+        [TestMethod]
         public void InitialToNameSimilarityAppliesOnlyToAnInitialAndAFullWord() {
             SearchParameters p = SearchParameters.CreateDefault();
             p.InitialToNameSimilarity = 0.65;
@@ -209,6 +220,24 @@ namespace SoftWx.Match.NameDatabase.Test {
 
                 int Found(SearchQuery query) => PersonSearchTest.Block(dbPath, query, p).Candidates.Count;
             });
+        }
+
+        [TestMethod]
+        public void NameGroupLinksTooWeakToMatchStillFindPeople() {
+            const double weakLink = 0.55;
+            WithDatabase(names => names.AddPerson(null, "Ivan", "Miller"), dbPath => {
+                SearchParameters p = TwoWordsNeeded();
+                Assert.IsTrue(weakLink - p.NameGroupPenalty < p.MinWordMatchSimilarity);
+                // Ian matches Ivan by its spelling, which isn't used to find people, so the link is what finds this one.
+                Assert.AreEqual(WordMatchMethod.Damerau, ScorerWithLink(p, "ian", "ivan", weakLink, SearchParameters.GroupReasonCultural)
+                    .Score(NameWord.Create("ian"), NameWord.Create("ivan")).Method);
+                Assert.AreEqual(1, PersonSearchTest.Block(dbPath, new SearchQuery("Ian", "Miller", null), p).Candidates.Count);
+                p.UseCulturalGroups = false;
+                Assert.AreEqual(0, PersonSearchTest.Block(dbPath, new SearchQuery("Ian", "Miller", null), p).Candidates.Count);
+            }, setupSql: $"""
+                INSERT INTO SimplifiedNameGroup (MainSimplified, MemberSimplified, Similarity, Reason, Reviewed) VALUES
+                    ('{Key("ivan")}', '{Key("ian")}', {weakLink.ToString(CultureInfo.InvariantCulture)}, 'Cultural', '{Reviewed}');
+                """);
         }
 
         [TestMethod]

@@ -15,7 +15,7 @@ namespace SoftWx.Match.PersonSearch {
     /// order, or when the first given name moves. The score is the paired similarity divided by a total that grows
     /// with unpaired words, minus a penalty for each unpaired full word or initial that conflicts with one on the
     /// other side. Low-weight words such as <c>"de"</c> count little and never conflict.</para>
-    /// <para>When <see cref="SearchParameters.UseSpacedFusedBlocking"/> is on, two adjacent words on one side may be
+    /// <para>When <see cref="SearchParameters.UseSpacedFusedMatching"/> is on, two adjacent words on one side may be
     /// joined to match one word on the other (<c>"mary ann"</c> and <c>"maryann"</c>).</para>
     /// </remarks>
     public static class NameScorer {
@@ -94,7 +94,7 @@ namespace SoftWx.Match.PersonSearch {
 
             List<ScoredToken> qTokens = baseQueryTokens;
             List<ScoredToken> cTokens = baseCandTokens;
-            if (parameters.UseSpacedFusedBlocking) {
+            if (parameters.UseSpacedFusedMatching) {
                 qTokens = JoinedWords.JoinNeighbors(
                     baseQueryTokens, baseCandTokens, knownWords, (joined, word) => wordScorer.InSameNameGroup(joined, word));
                 cTokens = JoinedWords.JoinNeighbors(

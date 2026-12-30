@@ -9,8 +9,8 @@ using System.Linq;
 
 namespace SoftWx.Match.PersonSearch {
     // The stored words related to the words of a search (Query 2), for BirthdateBlocker and NameBlocker. Looks up and
-    // returns only what WordMatchingRules allows for both words, so that people aren't found by a word that scoring
-    // won't match.
+    // returns only what WordMatchingRules allows for both words. Name-group links too weak to match when scored are
+    // kept, because the two words may be spelled alike enough to match anyway (Ian and Ivan).
     internal sealed class RelatedWords {
         private readonly ExpandedWords expanded;
         private readonly double amphonePenalty;

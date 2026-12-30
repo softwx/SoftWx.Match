@@ -35,7 +35,7 @@ namespace SoftWx.Match.PersonSearch {
             string[] rawFamily = PersonNameDatabase.SplitWords(stdFamily);
             if (rawGiven.Length == 0 && rawFamily.Length == 0) return ([], [], []);
 
-            HashSet<string> exactProbe = CollectExactProbeWords(rawGiven, rawFamily, parameters.UseSpacedFusedBlocking);
+            HashSet<string> exactProbe = CollectExactProbeWords(rawGiven, rawFamily, parameters.UseSpacedFusedMatching);
             Dictionary<string, NameWordRow> exactRows = database.FindWords(exactProbe);
             var tokens = new List<QueryToken>(rawGiven.Length + rawFamily.Length);
             var neighbors = new List<(QueryToken Left, QueryToken Right)>(rawGiven.Length + rawFamily.Length);

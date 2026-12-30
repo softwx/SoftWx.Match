@@ -102,7 +102,7 @@ namespace SoftWx.Match.PersonSearch {
     /// <param name="Word">The standardized word.</param>
     /// <param name="Simplified">The word's simplified key.</param>
     /// <param name="Weight">How much the word counts in a name.</param>
-    /// <param name="Frequency">How many times the word is used in names.</param>
+    /// <param name="Frequency">The number of people who have the word in a name.</param>
     /// <param name="PhoneticCode">The word's phonetic code, or <see langword="null"/> if it has none or it wasn't
     /// asked for (only <see cref="ISearchDatabase.FindWords"/> returns it).</param>
     public sealed record NameWordRow(

@@ -94,17 +94,18 @@
             <StackPanel Spacing="6">
               <TextBlock Text="Reviewed Name Group Categories (always reviewed-only)" Classes="sectionHeader" Margin="0,0,0,4" />
               <Grid ColumnDefinitions="*,*,*,*" Margin="0,0,0,6">
-                <CheckBox Grid.Column="0" Content="Spelling" IsChecked="{Binding UseSpellingGroupings}" />
-                <CheckBox Grid.Column="1" Content="Nickname" IsChecked="{Binding UseNicknames}" />
-                <CheckBox Grid.Column="2" Content="Abbreviation" IsChecked="{Binding UseAbbreviationGroupings}" />
-                <CheckBox Grid.Column="3" Content="Cultural" IsChecked="{Binding UseCultureGroupings}" />
+                <CheckBox Grid.Column="0" Content="Spelling" IsChecked="{Binding UseSpellingGroups}" />
+                <CheckBox Grid.Column="1" Content="Nickname" IsChecked="{Binding UseNicknameGroups}" />
+                <CheckBox Grid.Column="2" Content="Abbreviation" IsChecked="{Binding UseAbbreviationGroups}" />
+                <CheckBox Grid.Column="3" Content="Cultural" IsChecked="{Binding UseCulturalGroups}" />
               </Grid>
 
-              <TextBlock Text="Finding Candidates by Name (used when no birthdate is entered)" Classes="sectionHeader"
+              <TextBlock Text="Finding Candidates by Name" Classes="sectionHeader"
                          ToolTip.Tip="This step is often called blocking." />
               <CheckBox Content="Find names that sound alike with Amphone" IsChecked="{Binding UseAmphoneBlocking}" />
-              <CheckBox Content="Use spaced vs. fused word expansion (e.g. Mary Ann ↔ MaryAnn)" IsChecked="{Binding UseSpacedFusedBlocking}" />
-              <Grid ColumnDefinitions="235,85,*" RowDefinitions="Auto,Auto" RowSpacing="6" Margin="0,4,0,0">
+              <CheckBox Content="Match spaced and fused words (Mary Ann ↔ MaryAnn), also when scoring" IsChecked="{Binding UseSpacedFusedMatching}" />
+              <TextBlock Text="Used only when no birthdate is entered:" Classes="dim" Margin="0,4,0,0" />
+              <Grid ColumnDefinitions="235,85,*" RowDefinitions="Auto,Auto" RowSpacing="6">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Rare-word max freq. (0 = off):" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
                 <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding RareWordMaxFrequency}" />
                 <TextBlock Grid.Row="0" Grid.Column="2" Text="Per query slot total frequency" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" />

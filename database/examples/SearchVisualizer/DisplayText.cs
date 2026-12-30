@@ -58,7 +58,7 @@ namespace SoftWx.Match.SearchVisualizer {
             _ => match.Method.ToString()
         };
 
-        // One word pair, such as "smith=smith" or "bill≈william (Nickname 0.85 [1st])".
+        // One word pair, such as "smith=smith" or "bill≈william (Nickname 0.43 [1st])".
         public static string WordMatch(WordAlignmentDetail match) {
             bool swappedType = match.QueryNameType != match.CandidateNameType;
             string alignTag = (swappedType, match.UsedFirstNamePenalty, match.UsedPositionPenalty) switch {

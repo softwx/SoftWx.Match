@@ -197,7 +197,7 @@ namespace SoftWx.Match.NameDatabase.Test {
                 ScoredCandidate best = PersonSearchTest.Search(dbPath, new SearchQuery("Jo Ann", "Smith", dob), p).Candidates[0];
                 Assert.AreEqual((idJoanne, MatchTier.Solid), (best.Candidate.PersonId, best.Tier));
 
-                p.UseSpellingGroupings = false;
+                p.UseSpellingGroups = false;
                 Assert.AreEqual(0, FoundBy(new SearchQuery("Jo Ann", "Smith", null)).Length);
 
                 int[] FoundBy(SearchQuery query) =>

@@ -118,23 +118,24 @@ namespace SoftWx.Match.PersonSearch {
         public double InitialToNameSimilarity { get; set; } = 0.88;
 
         /// <summary>Whether reviewed <c>Spelling</c> links in <c>SimplifiedNameGroup</c> are used.</summary>
-        public bool UseSpellingGroupings { get; set; } = true;
+        public bool UseSpellingGroups { get; set; } = true;
 
         /// <summary>Whether reviewed <c>Nickname</c> links in <c>SimplifiedNameGroup</c> are used.</summary>
-        public bool UseNicknames { get; set; } = true;
+        public bool UseNicknameGroups { get; set; } = true;
 
         /// <summary>Whether reviewed <c>Abbreviation</c> links in <c>SimplifiedNameGroup</c> are used.</summary>
-        public bool UseAbbreviationGroupings { get; set; } = true;
+        public bool UseAbbreviationGroups { get; set; } = true;
 
         /// <summary>Whether reviewed <c>Cultural</c> links in <c>SimplifiedNameGroup</c> are used.</summary>
-        public bool UseCultureGroupings { get; set; } = true;
+        public bool UseCulturalGroups { get; set; } = true;
 
         /// <summary>Whether words that sound alike are used to find candidates, if they are similar enough to match when scored
         /// (see <see cref="MinWordMatchSimilarity"/>). Scoring compares them either way.</summary>
         public bool UseAmphoneBlocking { get; set; } = true;
 
-        /// <summary>Whether spaced-vs-fused word expansion (adjacent pair fusion and long-word splitting) is enabled during name blocking.</summary>
-        public bool UseSpacedFusedBlocking { get; set; } = true;
+        /// <summary>Whether two neighboring words can match one joined word (<c>Mary Ann</c> ↔ <c>Maryann</c>), both when finding
+        /// candidates and when scoring them.</summary>
+        public bool UseSpacedFusedMatching { get; set; } = true;
 
         /// <summary>How often a search word can appear in the database and still count as rare. A name-only search of two
         /// or more words normally needs two of them to match, but one rare word is enough. The count includes the word's
@@ -145,8 +146,10 @@ namespace SoftWx.Match.PersonSearch {
         /// <see cref="MaxNameCandidatesMax"/>.</summary>
         public int MaxNameCandidates { get; set; } = 1000;
 
+        /// <summary>Creates settings with the default values.</summary>
         public static SearchParameters CreateDefault() => new();
 
+        /// <summary>Copies the settings, so that changing one copy doesn't change the other.</summary>
         public SearchParameters Clone() => (SearchParameters)MemberwiseClone();
 
         // Subtracts a penalty from a similarity and rounds the result, which is never below 0.
@@ -156,10 +159,10 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Returns the list of enabled <c>SimplifiedNameGroup.Reason</c> values.</summary>
         public List<string> GetEnabledGroupReasons() {
             var reasons = new List<string>(4);
-            if (UseSpellingGroupings) reasons.Add(GroupReasonSpelling);
-            if (UseNicknames) reasons.Add(GroupReasonNickname);
-            if (UseAbbreviationGroupings) reasons.Add(GroupReasonAbbreviation);
-            if (UseCultureGroupings) reasons.Add(GroupReasonCultural);
+            if (UseSpellingGroups) reasons.Add(GroupReasonSpelling);
+            if (UseNicknameGroups) reasons.Add(GroupReasonNickname);
+            if (UseAbbreviationGroups) reasons.Add(GroupReasonAbbreviation);
+            if (UseCulturalGroups) reasons.Add(GroupReasonCultural);
             return reasons;
         }
 

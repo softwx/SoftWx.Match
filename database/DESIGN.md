@@ -335,7 +335,7 @@ Low-weight words fill in when there are too few others. A search with only low-w
 
 **Comparing words.** `WordSimilarityScorer` handles exact matches, initials, and suffixes itself. For two other words, it keeps the best result from a list of comparers, after each one's penalty. Each comparer is a small class in `WordComparers`. To try another method, add it to the list in `WordSimilarityScorer.CreateDefault`, for example a `SimilarityComparer` that calls `JaroWinkler`, `Editex`, or `BigramDice`. `DoubleMetaphone` isn't used because it matches too many unrelated names, such as Ann and John.
 
-The comparers for simplified names, name groups, and `Amphone` ask `WordMatchingRules` whether both words are long enough. Finding people uses the same rules, so that nobody is found by a word that scoring won't match. The [README](https://github.com/softwx/SoftWx.Match/blob/master/database/README.md#short-words-and-suffixes) lists them.
+The comparers for simplified names, name groups, and `Amphone` ask `WordMatchingRules` whether both words are long enough. Finding people uses the same rules. It also uses the name group links that are too weak to match when scored, because the two words may still match another way. For example, the link between Ian and Ivan is too weak, but they are spelled alike enough to match by `DamerauOSA`. The [README](https://github.com/softwx/SoftWx.Match/blob/master/database/README.md#short-words-and-suffixes) lists them.
 
 **Words with the same simplified key** don't all get the same similarity. `SimplifiedNameComparer` uses this, before its penalty:
 

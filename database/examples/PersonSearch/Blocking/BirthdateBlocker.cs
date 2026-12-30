@@ -28,7 +28,7 @@ namespace SoftWx.Match.PersonSearch {
             List<QueryToken> activeTokens = substantive.Count > 0 ? substantive : tokens;
 
             // Fused pairs match by the same word, simplified key, or name group, but never by sound.
-            List<FusedQueryToken> fusedTokens = parameters.UseSpacedFusedBlocking
+            List<FusedQueryToken> fusedTokens = parameters.UseSpacedFusedMatching
                 ? SearchWords.JoinNeighbors(neighbors, t => t.IsSubstantive)
                 : [];
 
@@ -50,7 +50,7 @@ namespace SoftWx.Match.PersonSearch {
                 foreach ((NameWordRow row, _) in related.InSameNameGroup(fused.Simplified)) matchedIds.Add(row.Id);
             }
 
-            if (parameters.UseSpacedFusedBlocking) {
+            if (parameters.UseSpacedFusedMatching) {
                 // For a word that may be two joined, such as "kathleenjoseph", include only the rarer of the two. Everyone with
                 // both has it, and it brings in the fewest others. After a particle, as in "vanderberg", include the other part.
                 foreach (QueryToken tok in activeTokens) {

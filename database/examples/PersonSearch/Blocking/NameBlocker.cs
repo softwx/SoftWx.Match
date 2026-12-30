@@ -66,7 +66,7 @@ namespace SoftWx.Match.PersonSearch {
                 slotByTokenIndex[slotTokens[i].TokenIndex] = i;
             }
 
-            List<FusedQueryToken> fusedTokens = parameters.UseSpacedFusedBlocking
+            List<FusedQueryToken> fusedTokens = parameters.UseSpacedFusedMatching
                 ? SearchWords.JoinNeighbors(neighbors, t => slotByTokenIndex.ContainsKey(t.TokenIndex))
                 : [];
             List<ResolvedFusedToken> resolvedFused = ResolveFusedTokens(slotTokens, fusedTokens, slotByTokenIndex);
@@ -86,7 +86,7 @@ namespace SoftWx.Match.PersonSearch {
             }
 
             // Query 1 already looked up the two parts of any word that may be two joined.
-            List<SplitWordMatch> splitPairs = parameters.UseSpacedFusedBlocking
+            List<SplitWordMatch> splitPairs = parameters.UseSpacedFusedMatching
                 ? BuildSplitPairs(exactRows, slotTokens, slotByTokenIndex)
                 : [];
 

@@ -65,9 +65,11 @@ namespace SoftWx.Match.PersonSearch {
         /// <param name="comparers">The ways to compare two full words. The best result wins, and the earlier comparer
         /// wins a tie. Put the fastest first, so that slower ones can stop early.</param>
         /// <exception cref="ArgumentNullException">Any argument is <see langword="null"/>.</exception>
+        /// <exception cref="ArgumentException">A setting is out of range.</exception>
         public WordSimilarityScorer(SearchParameters parameters, IReadOnlyList<IWordComparer> comparers) {
             ArgumentNullException.ThrowIfNull(parameters);
             ArgumentNullException.ThrowIfNull(comparers);
+            parameters.EnsureValid();
             this.comparers = comparers;
             nameGroupComparer = comparers.OfType<NameGroupComparer>().FirstOrDefault();
             initialToNameSimilarity = parameters.InitialToNameSimilarity;
@@ -81,6 +83,7 @@ namespace SoftWx.Match.PersonSearch {
         /// keys (see <see cref="ISearchDatabase.GetGroupLinks"/>), or <see langword="null"/> to skip name groups.</param>
         /// <returns>The scorer.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="parameters"/> is <see langword="null"/>.</exception>
+        /// <exception cref="ArgumentException">A setting is out of range.</exception>
         public static WordSimilarityScorer CreateDefault(
             SearchParameters parameters,
             IReadOnlyDictionary<(string QuerySimplified, string CandidateSimplified), GroupLink>? groupLinks) {

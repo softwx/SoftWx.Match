@@ -257,6 +257,8 @@ Person Builder needs these files. In the download, they are beside it. When you 
 
 These folders are in the [repository](https://github.com/softwx/SoftWx.Match/tree/master/database), not the download, and might be useful in developing your own system. The C# code needs the SoftWx.Match library and .NET 10.
 
+Changes that would make you rebuild or alter an existing database, or that remove or rename the methods of `PersonNameDatabase`, are made only in a new major version of SoftWx.Match. Scores, settings, and the lists of name groups and low-weight words can change in any release. Updating either list in your database is optional. Adding new low-weight words is a breaking change only if you decide to load them. To add them to a database that already has names, see [Weights](https://github.com/softwx/SoftWx.Match/blob/master/database/DESIGN.md#weights).
+
 | Folder | What it gives you | Also needs |
 |---|---|---|
 | `sqlite/`, `sqlserver/` | The tables for people, names, name words, and name groups. The SQL Server scripts also work with Azure SQL Database. See [Creating a database](https://github.com/softwx/SoftWx.Match/blob/master/database/DESIGN.md#creating-a-database). | |

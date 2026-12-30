@@ -57,6 +57,8 @@ namespace SoftWx.Match.PersonSearch {
 
     /// <summary>One candidate <c>Person</c> returned by Stage 1, carrying its best/primary name and any alternate names.</summary>
     /// <param name="PrimaryName">Highest-priority (or first) name row for display.</param>
+    /// <param name="Sources">Whether the birthdate, the name, or both found this person.</param>
+    /// <param name="BirthdateMatch">How the birthdate matched, or <see langword="null"/> in a name-only search.</param>
     /// <param name="MatchedNameSlots">How many of the search's words the name matched; 0 in a birthdate search.</param>
     /// <param name="UsedRareWordRescue">True when a multi-word query surfaced this candidate via rare-word rescue.</param>
     /// <param name="BlockingPriority">Stage 1 ranking priority used when capping candidates.</param>
@@ -76,6 +78,7 @@ namespace SoftWx.Match.PersonSearch {
     /// <param name="BirthdateVariantCount">Number of birthdate variants probed (0 for name-only mode).</param>
     /// <param name="ExpandedWordCount">How many different stored words were looked for: the search's words and related ones.</param>
     /// <param name="FilteredPhoneticWordCount">How many words that sound alike were left out for being spelled too differently.</param>
+    /// <param name="Notice">A message for the user when the search couldn't be run as entered, or <see langword="null"/>.</param>
     public sealed record BlockingResult(
         IReadOnlyList<CandidatePerson> Candidates,
         BlockingMode Mode,
@@ -106,17 +109,29 @@ namespace SoftWx.Match.PersonSearch {
     /// <see cref="Levenshtein"/>, <see cref="JaroWinkler"/>, or <see cref="Editex"/>. They are here so that you can add
     /// them to its list.</remarks>
     public enum WordMatchMethod {
+        /// <summary>The words don't match.</summary>
         None = 0,
+        /// <summary>The words are the same.</summary>
         Exact = 1,
+        /// <summary>One word is an initial, and the other starts with it.</summary>
         Initial = 2,
+        /// <summary>The words have the same simplified key.</summary>
         SimplifiedName = 3,
+        /// <summary>A reviewed name group links the words.</summary>
         NameGroup = 4,
+        /// <summary>The words sound alike and are spelled similarly.</summary>
         Amphone = 5,
+        /// <summary>The words are compared with <c>BigramDice</c>.</summary>
         Bigram = 6,
+        /// <summary>The words are compared with <c>BigramDice</c>, using its <c>sortPairs</c> option.</summary>
         SortedBigram = 7,
+        /// <summary>The words are compared with <c>DamerauOSA</c>.</summary>
         Damerau = 8,
+        /// <summary>The words are compared with <c>Levenshtein</c>.</summary>
         Levenshtein = 9,
+        /// <summary>The words are compared with <c>JaroWinkler</c>.</summary>
         JaroWinkler = 10,
+        /// <summary>The words are compared with <c>Editex</c>.</summary>
         Editex = 11
     }
 

@@ -27,12 +27,12 @@ namespace SoftWx.Match.SearchVisualizer {
         private string birthdateYearOffByTenScore = "";
         private string birthdateCenturyScore = "";
 
-        private bool useSpellingGroupings;
-        private bool useNicknames;
-        private bool useAbbreviationGroupings;
-        private bool useCultureGroupings;
+        private bool useSpellingGroups;
+        private bool useNicknameGroups;
+        private bool useAbbreviationGroups;
+        private bool useCulturalGroups;
         private bool useAmphoneBlocking;
-        private bool useSpacedFusedBlocking;
+        private bool useSpacedFusedMatching;
         private string rareWordMaxFrequency = "";
         private string maxNameCandidates = "";
 
@@ -76,13 +76,13 @@ namespace SoftWx.Match.SearchVisualizer {
         public string BirthdateYearOffByTenScore { get => birthdateYearOffByTenScore; set => SetField(ref birthdateYearOffByTenScore, value); }
         public string BirthdateCenturyScore { get => birthdateCenturyScore; set => SetField(ref birthdateCenturyScore, value); }
 
-        public bool UseSpellingGroupings { get => useSpellingGroupings; set => SetRaw(ref useSpellingGroupings, value); }
-        public bool UseNicknames { get => useNicknames; set => SetRaw(ref useNicknames, value); }
-        public bool UseAbbreviationGroupings { get => useAbbreviationGroupings; set => SetRaw(ref useAbbreviationGroupings, value); }
-        public bool UseCultureGroupings { get => useCultureGroupings; set => SetRaw(ref useCultureGroupings, value); }
+        public bool UseSpellingGroups { get => useSpellingGroups; set => SetRaw(ref useSpellingGroups, value); }
+        public bool UseNicknameGroups { get => useNicknameGroups; set => SetRaw(ref useNicknameGroups, value); }
+        public bool UseAbbreviationGroups { get => useAbbreviationGroups; set => SetRaw(ref useAbbreviationGroups, value); }
+        public bool UseCulturalGroups { get => useCulturalGroups; set => SetRaw(ref useCulturalGroups, value); }
 
         public bool UseAmphoneBlocking { get => useAmphoneBlocking; set => SetRaw(ref useAmphoneBlocking, value); }
-        public bool UseSpacedFusedBlocking { get => useSpacedFusedBlocking; set => SetRaw(ref useSpacedFusedBlocking, value); }
+        public bool UseSpacedFusedMatching { get => useSpacedFusedMatching; set => SetRaw(ref useSpacedFusedMatching, value); }
         public string RareWordMaxFrequency { get => rareWordMaxFrequency; set => SetField(ref rareWordMaxFrequency, value); }
         public string MaxNameCandidates { get => maxNameCandidates; set => SetField(ref maxNameCandidates, value); }
 
@@ -125,12 +125,12 @@ namespace SoftWx.Match.SearchVisualizer {
             p.BirthdateYearOffByTenScore = ParseUnit(BirthdateYearOffByTenScore, "Year off-by-10 score", errors);
             p.BirthdateCenturyScore = ParseUnit(BirthdateCenturyScore, "Future date century score", errors);
 
-            p.UseSpellingGroupings = UseSpellingGroupings;
-            p.UseNicknames = UseNicknames;
-            p.UseAbbreviationGroupings = UseAbbreviationGroupings;
-            p.UseCultureGroupings = UseCultureGroupings;
+            p.UseSpellingGroups = UseSpellingGroups;
+            p.UseNicknameGroups = UseNicknameGroups;
+            p.UseAbbreviationGroups = UseAbbreviationGroups;
+            p.UseCulturalGroups = UseCulturalGroups;
             p.UseAmphoneBlocking = UseAmphoneBlocking;
-            p.UseSpacedFusedBlocking = UseSpacedFusedBlocking;
+            p.UseSpacedFusedMatching = UseSpacedFusedMatching;
             p.RareWordMaxFrequency = ParseIntRange(RareWordMaxFrequency, "Rare-word max frequency", errors, 0);
             p.MaxNameCandidates = ParseIntRange(
                 MaxNameCandidates, "Max name candidates", errors, SearchParameters.MaxNameCandidatesMin, SearchParameters.MaxNameCandidatesMax);
@@ -175,12 +175,12 @@ namespace SoftWx.Match.SearchVisualizer {
             birthdateYearOffByTenScore = FormatDecimal(p.BirthdateYearOffByTenScore);
             birthdateCenturyScore = FormatDecimal(p.BirthdateCenturyScore);
 
-            useSpellingGroupings = p.UseSpellingGroupings;
-            useNicknames = p.UseNicknames;
-            useAbbreviationGroupings = p.UseAbbreviationGroupings;
-            useCultureGroupings = p.UseCultureGroupings;
+            useSpellingGroups = p.UseSpellingGroups;
+            useNicknameGroups = p.UseNicknameGroups;
+            useAbbreviationGroups = p.UseAbbreviationGroups;
+            useCulturalGroups = p.UseCulturalGroups;
             useAmphoneBlocking = p.UseAmphoneBlocking;
-            useSpacedFusedBlocking = p.UseSpacedFusedBlocking;
+            useSpacedFusedMatching = p.UseSpacedFusedMatching;
             rareWordMaxFrequency = p.RareWordMaxFrequency.ToString(CultureInfo.InvariantCulture);
             maxNameCandidates = p.MaxNameCandidates.ToString(CultureInfo.InvariantCulture);
 

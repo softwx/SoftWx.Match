@@ -463,7 +463,7 @@ namespace SoftWx.Match.NameDatabase.Test {
                 // "johnson" could be "john son", but John alone isn't enough.
                 CollectionAssert.AreEqual(new[] { idSon }, Found("Other", "Johnson"));
 
-                p.UseSpacedFusedBlocking = false;
+                p.UseSpacedFusedMatching = false;
                 Assert.AreEqual(0, Found("Kathleenjoseph", "Wisntead").Length);
                 Assert.AreEqual(0, Found("Other", "Johnson").Length);
             } finally {
@@ -541,16 +541,16 @@ namespace SoftWx.Match.NameDatabase.Test {
                 // Prove 2-hop sibling match ("Bill" -> "Guillermo" through "wiliam") works when enabled, and stops when Cultural disabled.
                 var twoHopEnabled = Block(dbPath, new SearchQuery("Bill", "Anderson", null), p);
                 Assert.IsTrue(twoHopEnabled.Candidates.Any(c => c.PersonId == pCulture), "2-hop sibling Bill -> Guillermo should match when Cultural is enabled.");
-                p.UseCultureGroupings = false;
+                p.UseCulturalGroups = false;
                 var noCulture = Block(dbPath, new SearchQuery("Bill", "Anderson", null), p);
                 Assert.IsFalse(noCulture.Candidates.Any(c => c.PersonId == pCulture));
-                p.UseCultureGroupings = true;
+                p.UseCulturalGroups = true;
 
                 // Turning off Spelling excludes Spelling group link.
-                p.UseSpellingGroupings = false;
+                p.UseSpellingGroups = false;
                 var noSpell = Block(dbPath, new SearchQuery("Catherine", "Anderson", null), p);
                 Assert.IsFalse(noSpell.Candidates.Any(c => c.PersonId == pSpell));
-                p.UseSpellingGroupings = true;
+                p.UseSpellingGroups = true;
                 var withSpell = Block(dbPath, new SearchQuery("Catherine", "Anderson", null), p);
                 Assert.IsTrue(withSpell.Candidates.Any(c => c.PersonId == pSpell));
 

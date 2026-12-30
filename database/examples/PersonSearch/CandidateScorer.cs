@@ -59,8 +59,8 @@ namespace SoftWx.Match.PersonSearch {
                 string[] familyWords = PersonNameDatabase.SplitWords(blocked.StandardizedFamily);
 
                 var probeWords = new HashSet<string>(StringComparer.Ordinal);
-                AddProbeWords(givenWords, parameters.UseSpacedFusedBlocking, probeWords);
-                AddProbeWords(familyWords, parameters.UseSpacedFusedBlocking, probeWords);
+                AddProbeWords(givenWords, parameters.UseSpacedFusedMatching, probeWords);
+                AddProbeWords(familyWords, parameters.UseSpacedFusedMatching, probeWords);
                 foreach (NameWordRow row in database.FindWords(probeWords).Values) {
                     knownWords[row.Word] = new NameWord(row.Word, row.Simplified, row.PhoneticCode, row.Weight, row.Frequency);
                 }
