@@ -6,6 +6,8 @@
 
 C# library to support text and person name fuzzy matching, targeting `.NET 8` and `.NET 10` (with nullable annotations, Source Link, and NativeAOT/trimming compatibility).
 
+[LESSONS.md](https://github.com/softwx/SoftWx.Match/blob/master/LESSONS.md) describes many of the issues — some beyond the scope of this repository — that I encountered while developing and running a production person-matching system.
+
 > **Breaking changes in v5.0.0**
 > - **`StandardizeName` no longer has an `isFamilyName` parameter.** The same rules now apply to given, family, and full names.
 > - **Surname particles no longer join the root word:** `"de la cruz"` gives `"dela cruz"` and `"van dyke"` stays `"van dyke"`. To match joined spellings such as `"vandyke"`, compare adjacent words too; see [StandardizeName](#standardizename) for an example.
@@ -527,7 +529,7 @@ double GroupSimilarity(string word1, string word2) {
 }
 ```
 
-These are raw similarities. The Visualizer shows lower ones because it subtracts a confidence penalty for each method, and more for short keys: william and bill have 0.85 there (0.95 − 0.05 for a name group − 0.05 for the 3-letter key `bil`). If you combine group similarities with other methods, you will probably want similar penalties.
+These are raw similarities. The Visualizer shows lower ones because it subtracts a confidence penalty for each method, and more for short keys: william and bill have 0.81 there (0.95 − 0.09 for a name group − 0.05 for the 3-letter key `bil`). If you combine group similarities with other methods, you will probably want similar penalties.
 
 The same key, main and similarity rows work as a database table, joined to itself on the main key. The keys depend on the `SimplifiedWord` rules, so use the `namegroups.csv` from the same release as your version of the library.
 
@@ -556,8 +558,9 @@ Pairs of records you already know are the same person are another good source: l
 The [`database/`](https://github.com/softwx/SoftWx.Match/tree/master/database) folder shows how to store person names
 so that they can be searched and compared with this library: tables for SQLite and SQL Server, a small SQLite example
 database, and a C# class that keeps the tables up to date. It is not part of the NuGet package. See
-[database/README.md](https://github.com/softwx/SoftWx.Match/blob/master/database/README.md) for the apps and the code, and
-[database/DESIGN.md](https://github.com/softwx/SoftWx.Match/blob/master/database/DESIGN.md) for the design of the tables.
+[database/README.md](https://github.com/softwx/SoftWx.Match/blob/master/database/README.md) for the apps and the code,
+[database/DESIGN.md](https://github.com/softwx/SoftWx.Match/blob/master/database/DESIGN.md) for the design of the tables, and
+[LESSONS.md](https://github.com/softwx/SoftWx.Match/blob/master/LESSONS.md) for lessons from a production person-matching system.
 
 To try searching a sample database of 10,000 made-up people, download it with its two apps (Search Visualizer, and
 Person Builder, which makes larger databases). There is nothing to install: unpack it and run `SearchVisualizer`.
@@ -586,6 +589,7 @@ Name grouping is supported by a data file and the [companion tools](#companion-t
 - `PersonNameDatabase` loads names in about 40% less time on SQLite. Its methods for preparing names the way the database does (`Standardize`, `SplitWords`, `SimplifiedKey`, and `PhoneticCode`) are now public, and `ValidateDatabaseInfo` was added
 - `lowweightwords.sql` has 87 more words: initials, suffixes, and particles from more languages. They are in a separate v5.1.0 block that you can load or leave out. Also, `von` now has a weight of `0.5` instead of `0.3`. The script is for new databases; if yours already has names, use `SetWordWeight` for the words you want
 - Updated the name groups in `Data/namegroups.csv`, mostly with links between spellings of short names, such as Fay and Faye
+- Word Match Visualizer: raises the default penalty for Simplified name from 0.04 to 0.08, and for Name group from 0.05 to 0.09
 - Simplified Name Grouper and Word Match Visualizer: if a word counts file can't be opened, the one already in use stays
 
 **v5.0.1**

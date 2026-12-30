@@ -2,7 +2,7 @@
 
 How to store person names so that they can be searched and compared with the [SoftWx.Match](https://github.com/softwx/SoftWx.Match) library, and why the example in this folder is built the way it is. The schemas are the same for SQLite and SQL Server (including Azure SQL Database).
 
-For the apps that search a sample database, and the code you can reuse, see [README.md](https://github.com/softwx/SoftWx.Match/blob/master/database/README.md).
+For the apps that search a sample database, and the code you can reuse, see [README.md](https://github.com/softwx/SoftWx.Match/blob/master/database/README.md). For lessons from a production person-matching system, see [LESSONS.md](https://github.com/softwx/SoftWx.Match/blob/master/LESSONS.md).
 
 - [How this fits into a larger system](#how-this-fits-into-a-larger-system)
 - [Creating a database](#creating-a-database)
@@ -13,6 +13,7 @@ For the apps that search a sample database, and the code you can reuse, see [REA
 - [How the example search works](#how-the-example-search-works)
 - [Extending name-only blocking](#extending-name-only-blocking)
 - [Bigram tables](#bigram-tables)
+- [Indexing the first letters of name words](#indexing-the-first-letters-of-name-words)
 
 ## How this fits into a larger system
 
@@ -348,13 +349,13 @@ The reduction is small on purpose. Even the different names in a bucket are usua
 
 | Pair | Edits / length | Similarity after the penalty |
 |---|---|---|
-| `Allen`, `Allan` | 1 / 5 | 0.95 |
-| `Christina`, `Krystyna` | 4 / 9 | 0.94 |
-| `Allen`, `Alan` | 2 / 5 | 0.93 |
-| `Kay`, `Kai` | 1 / 3 | 0.92 |
-| `McGee`, `Maggie` | 3 / 6 | 0.92 |
-| `Cruz`, `Kraus` | 3 / 5 | 0.89 |
-| `Casey`, `Kacie` | 4 / 5 | 0.83 |
+| `Allen`, `Allan` | 1 / 5 | 0.91 |
+| `Christina`, `Krystyna` | 4 / 9 | 0.90 |
+| `Allen`, `Alan` | 2 / 5 | 0.89 |
+| `Kay`, `Kai` | 1 / 3 | 0.88 |
+| `McGee`, `Maggie` | 3 / 6 | 0.88 |
+| `Cruz`, `Kraus` | 3 / 5 | 0.85 |
+| `Casey`, `Kacie` | 4 / 5 | 0.79 |
 
 **Words joined by a spelling link** in a name group use the same formula, multiplied by the similarity of the link:
 
@@ -362,7 +363,7 @@ The reduction is small on purpose. Even the different names in a bucket are usua
 link × (1 − (edits / length)² / length)
 ```
 
-The link says how sure it is that the two keys hold the same name, and the formula allows for how far apart the two spellings are. Without it, a word could match one with a linked key better than a closer spelling with its own key. For example, `Lin` would match `Lynne` (0.92) better than `Lynn` (0.90). With it, `Lynne` gets 0.85. Two members of a group are treated this way if both are spelling links to the main name. Nickname, cultural, and abbreviation links don't depend on spelling, because they join names that often aren't spelled alike, such as `Bill` and `William`.
+The link says how sure it is that the two keys hold the same name, and the formula allows for how far apart the two spellings are. Without it, a word could match one with a linked key better than a closer spelling with its own key. For example, `Lin` would match `Lynne` (0.88) better than `Lynn` (0.86). With it, `Lynne` gets 0.81. Two members of a group are treated this way if both are spelling links to the main name. Nickname, cultural, and abbreviation links don't depend on spelling, because they join names that often aren't spelled alike, such as `Bill` and `William`.
 
 These two formulas apply only to scoring. Finding people treats all words with the same key, or the same link, alike.
 
@@ -488,3 +489,12 @@ These estimates are for the 785,000 distinct words of `Data/NCnamewordcounts.csv
 | **Time to look up a word** | About half a second in one SQL Server test, because common bigrams are in many words | A few milliseconds, if pairs are stored both ways |
 | **Changing the threshold** | Any time, in the query | Lowering it means rebuilding the table |
 | **Best for** | Searches with typos, batch matching, and smaller word lists | Finding duplicates or scoring in plain SQL, for words already in the database |
+
+## Indexing the first letters of name words
+
+For birthdate searches on a very large database, you can **store the first letters of each name's words with the name**, in the same index that finds a person's names. Most people who share a birthdate have completely different names. If a name has no first letter in common with the search, it can be skipped without looking up its words. To avoid missing real matches:
+
+- Take the letters from the simplified words, so that Cathy and Kathy both start with K.
+- Add the first letters of the search's nicknames and sound-alikes, so that Bob still finds Robert.
+
+In a test with 1,000,000 made-up people, this cut the database reads needed to find candidates by about a quarter and missed no solid or possible matches. The letters have to be updated whenever a name changes, so it's only worth doing for a very large database or slow storage.

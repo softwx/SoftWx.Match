@@ -2,7 +2,7 @@
 
 An example of how to store person names in a database and search them with the [SoftWx.Match](https://github.com/softwx/SoftWx.Match) library. It has two apps, one that makes a sample database of made-up people and one that searches it, and SQL and C# code that you can use in your own system. It isn't part of the NuGet package.
 
-This page is about the apps and the code. For the design of the tables, and the reasons behind it, see [DESIGN.md](https://github.com/softwx/SoftWx.Match/blob/master/database/DESIGN.md).
+This page is about the apps and the code. For the design of the tables, and the reasons behind it, see [DESIGN.md](https://github.com/softwx/SoftWx.Match/blob/master/database/DESIGN.md). For lessons from a production person-matching system — including issues beyond the scope of this example — see [LESSONS.md](https://github.com/softwx/SoftWx.Match/blob/master/LESSONS.md).
 
 ## The apps
 
@@ -115,7 +115,7 @@ Each row shows the score, the birthdate (DOB) score, the name score, and the per
 |---|---|
 | `DOB Day/Month swap` | How the birthdate differs |
 | `smith=smith` | The same word in both names |
-| `bill≈william (Nickname 0.90)` | Two different words that match, with the method and the similarity |
+| `bill≈william (Nickname 0.86)` | Two different words that match, with the method and the similarity |
 | `-ann` | A word that you searched for, but that isn't in the person's name |
 | `+lee` | A word in the person's name that you didn't search for |
 
@@ -151,8 +151,8 @@ Words count as shared if they are the same, or if they have the same simplified 
 |---|---|---|
 | Exact | 1.0 when the words are the same | none |
 | Initial | 0.88 when one is an initial and the other starts with it | none |
-| Simplified name | Nearly 1.0 when the simplified keys are the same: a little lower when the spellings differ, most of all for short words | 0.04 |
-| Name group | The similarity of the link in a reviewed name group. For spelling links, it is a little lower when the spellings differ. | 0.05 |
+| Simplified name | Nearly 1.0 when the simplified keys are the same: a little lower when the spellings differ, most of all for short words | 0.08 |
+| Name group | The similarity of the link in a reviewed name group. For spelling links, it is a little lower when the spellings differ. | 0.09 |
 | Amphone | Up to 1.0 when the `Amphone` codes are the same: the more the spellings differ, the lower it is | 0.22 |
 | Damerau | `Similarity.DamerauOSA` | 0.15 |
 
@@ -196,9 +196,9 @@ Unrelated short names often look or sound alike, such as `Li` and `Ly`, or `Dan`
 
 The same rules apply to finding people, except that Initial and Damerau are used only for scoring.
 
-One result may be a surprise: `An` matches `Anna` (0.85) better than `Ann` (0.52), because only `Anna` has a link to it in a name group.
+One result may be a surprise: `An` matches `Anna` (0.81) better than `Ann` (0.52), because only `Anna` has a link to it in a name group.
 
-[Word Match Visualizer](https://github.com/softwx/SoftWx.Match/blob/master/tools/README.md) uses the same name groups, but it scores some pairs differently. It has no rules for short words, and takes more off for short simplified keys instead, so `Bill` and `William` get 0.85 there and 0.90 here. Its Simplified name, Name group, and Amphone similarities don't depend on how differently the words are spelled, so `Paul` and `Paula` get 0.78 there and 0.74 here.
+[Word Match Visualizer](https://github.com/softwx/SoftWx.Match/blob/master/tools/README.md) uses the same name groups, but it scores some pairs differently. It has no rules for short words, and takes more off for short simplified keys instead, so `Bill` and `William` get 0.81 there and 0.86 here. Its Simplified name, Name group, and Amphone similarities don't depend on how differently the words are spelled, so `Paul` and `Paula` get 0.78 there and 0.74 here.
 
 ### Changing the settings
 
