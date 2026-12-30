@@ -59,7 +59,8 @@ namespace SoftWx.Match.PersonSearch {
     /// <param name="PrimaryName">Highest-priority (or first) name row for display.</param>
     /// <param name="Sources">Whether the birthdate, the name, or both found this person.</param>
     /// <param name="BirthdateMatch">How the birthdate matched, or <see langword="null"/> in a name-only search.</param>
-    /// <param name="MatchedNameSlots">How many of the search's words the name matched; 0 in a birthdate search.</param>
+    /// <param name="MatchedNameSlots">How many of the search's words the name matched; 0 in a birthdate search. The number
+    /// can be too high when the search has three or more words.</param>
     /// <param name="UsedRareWordRescue">True when a multi-word query surfaced this candidate via rare-word rescue.</param>
     /// <param name="BlockingPriority">Stage 1 ranking priority used when capping candidates.</param>
     public sealed record CandidatePerson(

@@ -67,10 +67,10 @@ namespace SoftWx.Match.PersonSearch {
         /// <summary>Penalty (0..1) reducing word match similarity when a given-name word matches a family-name word or vice versa.</summary>
         public double MismatchedNameTypePenalty { get; set; } = 0.25;
 
-        /// <summary>Flat penalty (0..1) reducing word match similarity when matched words of the same field come in a different order in the two names. A word that is only shifted, because one before it is missing or is in the other field, has no penalty.</summary>
+        /// <summary>Flat penalty (0..1) reducing word match similarity when matched words of the same field come in a different order in the two names. A word that is only shifted, because one before it is missing or is in the other field, has no penalty. Also applies when the given and family names are swapped; the order is then compared inside each field.</summary>
         public double MismatchedPositionPenalty { get; set; } = 0.10;
 
-        /// <summary>Penalty (0..1) reducing word match similarity when a Given Name position-1 word matches a non-position-1 Given Name word (replaces <see cref="MismatchedPositionPenalty"/>).</summary>
+        /// <summary>Penalty (0..1) reducing word match similarity when a Given Name position-1 word matches a non-position-1 Given Name word (replaces <see cref="MismatchedPositionPenalty"/>). Also applies when the given and family names are swapped and the first word of a field matches a word that isn't first in the other field.</summary>
         public double MismatchedFirstNamePenalty { get; set; } = 0.50;
 
         /// <summary>Penalty (0..1) subtracted from the name score for each word or initial that conflicts with a different one in the

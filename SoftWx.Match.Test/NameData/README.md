@@ -11,6 +11,7 @@ The pipeline is `NormalizeString` (with `DigitHandling.CommonTypos`), then `Stan
 | `givennames.txt`, `familynames.txt` | Input: name, a tab, then the census frequency (empty for names not in the census) |
 | `givennames.expected.txt`, `familynames.expected.txt` | Expected results: name, a tab, then the normalized and standardized result |
 | `givenwords.expected.txt`, `familywords.expected.txt` | Expected results: word, a tab, then the `SimplifiedWord` result |
+| `amphone_expected.txt` | Expected results for `AmphoneTest`: word, a tab, the `Amphone` code, a tab, then the code without a length limit |
 
 The input is a frozen sample of about 5,600 names, taken from a much larger name list. About half were picked at random. The rest were picked for coverage:
 
@@ -36,3 +37,5 @@ Results are matched by name and by word, never by line number. So names can be a
 To accept the current results as the new expected results, set `SOFTWX_NAMEDATA_ACCEPT=1` and run the tests again. Any existing expected file whose contents change is backed up to `<file>.bak` before it is overwritten. Review the change with `git diff` before committing it. A full report of each run is written next to the test assembly, as `name-regression-sample.txt`.
 
 The same test also runs against the full name files and their expected results when they are in `SoftWx.Match.Test/FullNameData`. That folder is git-ignored, so the full data never reaches the repo. You can set `SOFTWX_NAMEDATA` to use a different folder; otherwise the full test is skipped when the files aren't there.
+
+`SOFTWX_NAMEDATA_ACCEPT` doesn't update `amphone_expected.txt`. That file needs one line for each word of the sample names, so change it yourself when you add or remove names or change `Amphone` on purpose.

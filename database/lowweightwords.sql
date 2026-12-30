@@ -21,7 +21,7 @@ INSERT INTO NameWord (Word, Weight, Simplified, PhoneticCode) VALUES
     ('da',    0.3, 'da',    'TA'),      -- Portuguese, Italian
     ('le',    0.5, 'le',    'LE'),      -- French, and a Vietnamese name
     ('van',   0.5, 'van',   'FNA'),     -- Dutch, and a Vietnamese name
-    ('von',   0.5, 'von',   'FNO'),     -- German, and a name (0.3 in v5.0.0)
+    ('von',   0.3, 'von',   'FNO'),     -- German (raised to 0.5 in v5.1.0, below)
     ('jr',    0.2, 'jr',    'JR');      -- suffix
 
 -- v5.1.0
@@ -119,3 +119,5 @@ INSERT INTO NameWord (Word, Weight, Simplified, PhoneticCode) VALUES
     ('vom',    0.3, 'vom',    'FMO'),   -- German
     ('af',     0.3, 'af',     'AFA'),   -- Swedish
     ('av',     0.3, 'av',     'AFA');   -- Norwegian
+
+UPDATE NameWord SET Weight = 0.5 WHERE Word = 'von';    -- German, and a name

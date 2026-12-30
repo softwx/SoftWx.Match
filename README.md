@@ -587,7 +587,7 @@ Name grouping is supported by a data file and the [companion tools](#companion-t
 - Added the [code behind Search Visualizer](https://github.com/softwx/SoftWx.Match/tree/master/database/examples/PersonSearch) as an example of a complete person search: SQL that finds likely people, and C# that scores them with this library
 - Added [LESSONS.md](https://github.com/softwx/SoftWx.Match/blob/master/LESSONS.md), about what I learned from using name matching to make decisions about real people
 - `PersonNameDatabase` loads names in about 40% less time on SQLite. Its methods for preparing names the way the database does (`Standardize`, `SplitWords`, `SimplifiedKey`, and `PhoneticCode`) are now public, and `ValidateDatabaseInfo` was added
-- `lowweightwords.sql` has 87 more words: initials, suffixes, and particles from more languages. They are in a separate v5.1.0 block that you can load or leave out. Also, `von` now has a weight of `0.5` instead of `0.3`. The script is for new databases; if yours already has names, use `SetWordWeight` for the words you want
+- `lowweightwords.sql` has 87 more words: initials, suffixes, and particles from more languages. They are in a separate v5.1.0 block that you can load or leave out. That block also raises the weight of `von` from `0.3` to `0.5`. The script is for new databases; if yours already has names, use `SetWordWeight` for the words you want
 - Updated the name groups in `Data/namegroups.csv`, mostly with links between spellings of short names, such as Fay and Faye
 - Word Match Visualizer: raises the default penalty for Simplified name from 0.04 to 0.08, and for Name group from 0.05 to 0.09
 - Simplified Name Grouper and Word Match Visualizer: if a word counts file can't be opened, the one already in use stays
