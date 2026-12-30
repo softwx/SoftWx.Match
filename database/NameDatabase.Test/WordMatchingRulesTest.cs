@@ -122,7 +122,7 @@ namespace SoftWx.Match.NameDatabase.Test {
         public void OtherLinksDoNotDependOnSpelling(string first, string second, string reason) {
             SearchParameters p = SearchParameters.CreateDefault();
             WordPairScore score = ScorerWithLink(p, first, second, 0.90, reason).Score(NameWord.Create(first), NameWord.Create(second));
-            Assert.AreEqual(new WordPairScore(0.85, WordMatchMethod.NameGroup, reason), score);
+            Assert.AreEqual(new WordPairScore(0.81, WordMatchMethod.NameGroup, reason), score);
         }
 
         [TestMethod]

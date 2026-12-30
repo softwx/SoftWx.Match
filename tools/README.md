@@ -213,8 +213,8 @@ The highest similarity wins. If two methods tie, the one listed first in this ta
 
 | Method | Raw similarity | Default penalty |
 |---|---|---|
-| Simplified name | 1.0 when both words have the same `SimplifiedWord` key | 0.04 |
-| Name group | The mapping's similarity when one key heads a group and the other is a member of it. When both are members of the same group, the product of their two similarities. Links are not followed any further. The list also shows the reason when a single one describes the link, such as *Group-Nickname*. | 0.05 |
+| Simplified name | 1.0 when both words have the same `SimplifiedWord` key | 0.08 |
+| Name group | The mapping's similarity when one key heads a group and the other is a member of it. When both are members of the same group, the product of their two similarities. Links are not followed any further. The list also shows the reason when a single one describes the link, such as *Group-Nickname*. | 0.09 |
 | Bigram | `Similarity.BigramDice`: 2 × shared adjacent pairs / total pairs | 0.12 |
 | Sorted bigram | `new BigramDice(sortPairs: true)`: like Bigram, but each pair's letters are sorted (so `th` matches `ht`), and the first letter counts as a pair of its own | 0.12 |
 | Editex | `Similarity.Editex`: 1 − cost / (2 × longer length), counting a run of the same letter once in each length (`llamma` counts as 4). Swapping letters in the same sound group (such as `c k q`, `m n`, or `d t`) costs 1; other swaps cost 2. Inserting or deleting a letter costs 0 if it repeats the letter before it (so `allan` and `alan` get 1.0), 1 if it is in the same sound group as that letter or follows `h` or `w`, and 2 otherwise. | 0.15 |
@@ -227,8 +227,8 @@ The highest similarity wins. If two methods tie, the one listed first in this ta
 
 Short simplified keys often bring together names that don't belong together. Most 1-letter keys are initials or suffixes, and a 2-letter key such as `an` covers Ann, Anh, and Ahn. So the Simplified name and Name group methods get an extra penalty for short keys: 0.20 for 1 letter, 0.10 for 2 letters, and 0.05 for 3 letters by default.
 
-- **Simplified name:** added once, for the shared key. Ann → An (key `an`) gets `1.0 − (0.04 + 0.10) = 0.86`.
-- **Name group:** added for each short key that the link joins. Al → Ed through a 0.80 link (keys `al` and `ed`) gets `0.80 − (0.05 + 0.10 + 0.10) = 0.55`.
+- **Simplified name:** added once, for the shared key. Ann → An (key `an`) gets `1.0 − (0.08 + 0.10) = 0.82`.
+- **Name group:** added for each short key that the link joins. Al → Ed through a 0.80 link (keys `al` and `ed`) gets `0.80 − (0.09 + 0.10 + 0.10) = 0.51`.
 
 ### Seeing how a word matched
 

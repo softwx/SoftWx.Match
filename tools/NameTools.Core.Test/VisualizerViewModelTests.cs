@@ -52,10 +52,10 @@ namespace SoftWx.Match {
             Assert.AreEqual("michel", vm.InputHeader.Key);
             StringAssert.StartsWith(vm.InputCounts, "michael: ");
             Assert.AreEqual(VisualizerViewModel.DefaultMaxResults, vm.Results.Count);
-            Assert.AreEqual("0.9600", vm.Results[1].Similarity, "after the word itself");
+            Assert.AreEqual("0.9200", vm.Results[1].Similarity, "after the word itself");
             Assert.AreEqual("Simplified name", vm.Results[1].Method);
             var mikel = vm.Results.First(r => r.Key == "mikel");
-            Assert.AreEqual("0.9000", mikel.Similarity, "0.95 − the default penalty of 0.05");
+            Assert.AreEqual("0.8600", mikel.Similarity, "0.95 − the default penalty of 0.09");
             Assert.AreEqual("Group-Spelling", mikel.Method);
             StringAssert.Contains(vm.SearchInfo, "words in");
         }
@@ -71,7 +71,7 @@ namespace SoftWx.Match {
 
             vm.SelectedResult = exact;
             Assert.AreEqual("michael → michael", vm.Detail!.Heading);
-            Assert.AreEqual("Best: Simplified name 0.9600", vm.Detail.Best, "the details still show the methods and their penalties");
+            Assert.AreEqual("Best: Simplified name 0.9200", vm.Detail.Best, "the details still show the methods and their penalties");
 
             foreach (var row in vm.Penalties) row.IsIncluded = false;
             await vm.SearchCompletion;
@@ -261,18 +261,18 @@ namespace SoftWx.Match {
             Assert.AreEqual(9, detail.Methods.Count);
             var best = detail.Methods.Single(m => m.IsBest);
             Assert.AreEqual("Name group", best.Name);
-            Assert.AreEqual("0.9000 − 0.05 = 0.8500", best.Calculation);
-            Assert.AreEqual("Best: Name group 0.8500", detail.Best);
+            Assert.AreEqual("0.9000 − 0.09 = 0.8100", best.Calculation);
+            Assert.AreEqual("Best: Name group 0.8100", detail.Best);
         }
 
         [TestMethod]
         public async Task OtherMembersOfTheGroupHaveTheProduct() {
             using var vm = await CreateAsync("mike");
-            // Short words share Double Metaphone codes with many others (mike is MK), so list more.
-            vm.MaxResults.Text = "1000";
+            // Only the name group method, so that no other method gives a higher similarity.
+            foreach (var row in vm.Penalties) row.IsIncluded = row.Method == MatchMethod.NameGroup;
             await vm.SearchCompletion;
             var mikel = vm.Results.First(r => r.Key == "mikel");
-            Assert.AreEqual("0.8050", mikel.Similarity, "0.95 × 0.90 − 0.05");
+            Assert.AreEqual("0.7650", mikel.Similarity, "0.95 × 0.90 − 0.09");
             Assert.AreEqual("Group-Nickname", mikel.Method);
         }
 
@@ -357,7 +357,7 @@ namespace SoftWx.Match {
             Assert.AreEqual("0.9", vm.Penalties[0].Text);
             _dialogs.ConfirmResult = true;
             await vm.ReloadCommand.ExecuteAsync();
-            Assert.AreEqual("0.04", vm.Penalties[0].Text);
+            Assert.AreEqual("0.08", vm.Penalties[0].Text);
         }
 
         [TestMethod]
@@ -370,12 +370,12 @@ namespace SoftWx.Match {
                 row.IsIncluded = false;
                 await vm.SearchCompletion;
                 Assert.IsFalse(vm.Results.Any(r => r.Method == "Simplified name"));
-                Assert.AreEqual("0.04", row.Text, "the penalty is kept");
+                Assert.AreEqual("0.08", row.Text, "the penalty is kept");
                 Assert.IsFalse(vm.HasUnsavedChanges, "checkboxes are not part of the penalties file");
                 var line = vm.Detail!.Methods.Single(m => m.Name == "Simplified name");
                 Assert.IsFalse(line.IsIncluded);
                 Assert.IsFalse(line.IsBest);
-                Assert.AreEqual("1.0000 − 0.04 = 0.9600 (not in list)", line.Calculation);
+                Assert.AreEqual("1.0000 − 0.08 = 0.9200 (not in list)", line.Calculation);
             }
             using (var vm = await CreateAsync()) {
                 Assert.IsFalse(vm.Penalties.Single(p => p.Method == MatchMethod.SimplifiedName).IsIncluded);

@@ -78,8 +78,8 @@ namespace SoftWx.Match {
         [TestMethod]
         public void DefaultsMatchTheSpec() {
             var penalties = new MatchPenalties();
-            Assert.AreEqual(0.04, penalties[MatchMethod.SimplifiedName]);
-            Assert.AreEqual(0.05, penalties[MatchMethod.NameGroup]);
+            Assert.AreEqual(0.08, penalties[MatchMethod.SimplifiedName]);
+            Assert.AreEqual(0.09, penalties[MatchMethod.NameGroup]);
             Assert.AreEqual(0.12, penalties[MatchMethod.Bigram]);
             Assert.AreEqual(0.15, penalties[MatchMethod.Damerau]);
             Assert.AreEqual(0.22, penalties[MatchMethod.Amphone]);
@@ -231,18 +231,18 @@ namespace SoftWx.Match {
                 var (a, b) = (result.Matches[i - 1], result.Matches[i]);
                 Assert.IsTrue(a.Similarity > b.Similarity || (a.Similarity == b.Similarity && a.Word.Popularity >= b.Word.Popularity));
             }
-            // Over 100 words rank above bill's 0.80, so look further down.
+            // Over 100 words rank above bill's 0.76, so look further down.
             var bill = Matcher().Search("william", 1000).Matches.Single(m => m.Word.Word == "bill");
             Assert.AreEqual(MatchMethod.NameGroup, bill.Method);
-            Assert.AreEqual(0.80, bill.Similarity, 1e-9, "0.90 − the default penalty of 0.05 − 0.05 for bill's 3-letter key bil");
+            Assert.AreEqual(0.76, bill.Similarity, 1e-9, "0.90 − the default penalty of 0.09 − 0.05 for bill's 3-letter key bil");
         }
 
         [TestMethod]
-        public void SameKeyIsPointNineSix() {
+        public void SameKeyIsPointNineTwo() {
             var result = Matcher().Search("michael", 50);
             var michel = result.Matches.Single(m => m.Word.Word == "michel");
             Assert.AreEqual(MatchMethod.SimplifiedName, michel.Method);
-            Assert.AreEqual(0.96, michel.Similarity, 1e-9);
+            Assert.AreEqual(0.92, michel.Similarity, 1e-9);
         }
 
         [TestMethod]
@@ -254,10 +254,10 @@ namespace SoftWx.Match {
                 excluded: MatchPenalties.Methods.Where(m => m != MatchMethod.SimplifiedName));
             var ana = matcher.Search("ann", 1000).Matches.Single(m => m.Word.Word == "an");
             Assert.AreEqual(MatchMethod.SimplifiedName, ana.Method);
-            Assert.AreEqual(1.0 - 0.04 - 0.10, ana.Similarity, 1e-9);
+            Assert.AreEqual(1.0 - 0.08 - 0.10, ana.Similarity, 1e-9);
             var detail = matcher.Explain("ann", ana.Word).Methods[(int)MatchMethod.SimplifiedName];
             Assert.AreEqual(ana.Similarity, detail.Similarity, 1e-12);
-            StringAssert.Contains(detail.Explanation, $"Penalty 0.04 + {MatchPenalties.Format(MatchPenalties.DefaultShortKey(Key("ann").Length))} for the {Key("ann").Length}-letter key {Key("ann")}");
+            StringAssert.Contains(detail.Explanation, $"Penalty 0.08 + {MatchPenalties.Format(MatchPenalties.DefaultShortKey(Key("ann").Length))} for the {Key("ann").Length}-letter key {Key("ann")}");
         }
 
         [TestMethod]
@@ -268,13 +268,13 @@ namespace SoftWx.Match {
                     MatchMethod.Damerau, MatchMethod.Editex, MatchMethod.DoubleMetaphone]);
             var ed = matcher.Search("al", 10_000).Matches.Single(m => m.Word.Word == "ed");
             Assert.AreEqual(MatchMethod.NameGroup, ed.Method);
-            Assert.AreEqual(0.80 - 0.05 - 0.10 - 0.10, ed.Similarity, 1e-9, "two 2-letter keys each add 0.10");
+            Assert.AreEqual(0.80 - 0.09 - 0.10 - 0.10, ed.Similarity, 1e-9, "two 2-letter keys each add 0.10");
             var group = matcher.Explain("al", ed.Word).Methods[(int)MatchMethod.NameGroup];
-            Assert.AreEqual(0.25, group.Penalty, 1e-12);
-            StringAssert.EndsWith(group.Explanation, "Penalty 0.05 + 0.10 for the 2-letter key al + 0.10 for the 2-letter key ed = 0.25.");
+            Assert.AreEqual(0.29, group.Penalty, 1e-12);
+            StringAssert.EndsWith(group.Explanation, "Penalty 0.09 + 0.10 for the 2-letter key al + 0.10 for the 2-letter key ed = 0.29.");
             // A key of 4 or more letters adds nothing.
             var william = Matcher().Explain("william", Counts.Value.Words.First(w => w.Word == "willem")).Methods[0];
-            Assert.AreEqual(0.04, william.Penalty);
+            Assert.AreEqual(0.08, william.Penalty);
             Assert.IsFalse(william.Explanation.Contains("Penalty", StringComparison.Ordinal));
         }
 
@@ -545,7 +545,7 @@ namespace SoftWx.Match {
             var detail = matcher.Explain("smith", smyth);
             var same = detail.Methods.Single(m => m.Method == MatchMethod.SimplifiedName);
             Assert.IsFalse(same.Included);
-            Assert.AreEqual(0.96, same.Similarity, 1e-12, "an excluded method still shows its similarity");
+            Assert.AreEqual(0.92, same.Similarity, 1e-12, "an excluded method still shows its similarity");
             Assert.IsTrue(detail.Best!.Included);
             Assert.AreNotEqual(MatchMethod.SimplifiedName, detail.Best.Method);
             Assert.AreEqual(matches.Single(m => m.Word.Word == "smyth").Similarity, detail.Best.Similarity, 1e-12);

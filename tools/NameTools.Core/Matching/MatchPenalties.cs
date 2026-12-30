@@ -40,7 +40,7 @@ namespace SoftWx.Match {
         private readonly Dictionary<MatchMethod, double> _values;
         private readonly double[] _shortKey = [.. Enumerable.Range(0, MaxShortKeyLength + 1).Select(DefaultShortKey)];
 
-        /// <summary>Creates penalties with the defaults: 0.04 for simplified name, 0.05 for name group, 0.12 for
+        /// <summary>Creates penalties with the defaults: 0.08 for simplified name, 0.09 for name group, 0.12 for
         /// bigram and sorted bigram, 0.15 for Damerau and Editex, 0.22 for Jaro-Winkler and Amphone, and 0.25 for
         /// Double Metaphone;
         /// short-key penalties of 0.20, 0.10 and 0.05 for keys of 1, 2 and 3 letters.</summary>
@@ -71,8 +71,8 @@ namespace SoftWx.Match {
             MatchMethod.Amphone => 0.22,
             MatchMethod.DoubleMetaphone => 0.25,
             MatchMethod.JaroWinkler => 0.22,
-            MatchMethod.SimplifiedName => 0.04,
-            MatchMethod.NameGroup => 0.05,
+            MatchMethod.SimplifiedName => 0.08,
+            MatchMethod.NameGroup => 0.09,
             _ => 0,
         };
 

@@ -835,12 +835,12 @@ namespace SoftWx.Match.NameDatabase.Test {
             // SimplifiedName ("catherine" and "katherine" both simplify to "katrin") & NameGroup.
             WordPairScore simp = scorer.Score(Info("catherine"), Info("katherine"));
             Assert.AreEqual(WordMatchMethod.SimplifiedName, simp.Method);
-            Assert.AreEqual(1.0 - (1.0 / 81.0 / 9.0) - 0.04, simp.Similarity, 1e-9); // 1 edit in 9 letters
+            Assert.AreEqual(1.0 - (1.0 / 81.0 / 9.0) - 0.08, simp.Similarity, 1e-9); // 1 edit in 9 letters
 
             WordPairScore grp = scorer.Score(Info("bill"), Info("william"));
             Assert.AreEqual(WordMatchMethod.NameGroup, grp.Method);
             Assert.AreEqual("Nickname", grp.GroupReason);
-            Assert.AreEqual(0.90, grp.Similarity); // 0.95 - 0.05
+            Assert.AreEqual(0.86, grp.Similarity); // 0.95 - 0.09
 
             // A similarity exactly at the minimum counts: "abcde" / "abcdx" is 0.80 raw, and 0.80 - 0.30 = 0.50. The early
             // stop inside the comparison must not drop it through floating-point rounding.

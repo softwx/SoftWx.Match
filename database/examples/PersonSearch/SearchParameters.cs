@@ -97,12 +97,12 @@ namespace SoftWx.Match.PersonSearch {
 
         /// <summary>Confidence penalty (0..1) subtracted from <c>SimplifiedWord</c> matches. When scoring,
         /// <see cref="SimplifiedNameComparer"/> also takes a little off for words that are spelled differently.</summary>
-        public double SimplifiedNamePenalty { get; set; } = 0.04;
+        public double SimplifiedNamePenalty { get; set; } = 0.08;
 
         /// <summary>Confidence penalty (0..1) subtracted from <c>SimplifiedNameGroup</c> matches. When scoring,
         /// <see cref="NameGroupComparer"/> also takes a little off for spelling links between words that are spelled
         /// differently.</summary>
-        public double NameGroupPenalty { get; set; } = 0.05;
+        public double NameGroupPenalty { get; set; } = 0.09;
 
         /// <summary>Confidence penalty (0..1) subtracted from <c>DamerauOSA</c> matches.</summary>
         public double DamerauPenalty { get; set; } = 0.15;
