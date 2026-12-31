@@ -1,6 +1,6 @@
 // Copyright © 2026 Steve Hatchett
 // SPDX-License-Identifier: MIT
-// Released under the MIT License the text of which appears at the end of this file.
+// Released under the MIT License. See the LICENSE file in the repository root.
 // <authors> Steve Hatchett
 
 using System;
@@ -37,10 +37,12 @@ namespace SoftWx.Match {
         /// (<see cref="DefaultFiles.WordCounts"/>).</summary>
         public string WordCountsPath { get; set; } = "";
 
-        /// <summary>The match adjustments file the user opened (Word Match Visualizer). Empty means use
-        /// the default (<see cref="DefaultFiles.Adjustments"/>).</summary>
+        /// <summary>The confidence penalties file the user opened (Word Match Visualizer). Empty means use
+        /// the default (<see cref="DefaultFiles.Penalties"/>). It keeps its older name in the settings file, so
+        /// that existing settings still work.</summary>
+        [JsonPropertyName("AdjustmentsPath")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-        public string? AdjustmentsPath { get; set; }
+        public string? PenaltiesPath { get; set; }
 
         /// <summary>The most matches the Word Match Visualizer lists. Empty means its default.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -114,22 +116,3 @@ namespace SoftWx.Match {
         public static string? FindDefaultGroupingsPath() => DataFolder.Find(GroupingsFile.DefaultFileName);
     }
 }
-/*
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-*/

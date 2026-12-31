@@ -1,6 +1,6 @@
 // Copyright © 2026 Steve Hatchett
 // SPDX-License-Identifier: MIT
-// Released under the MIT License the text of which appears at the end of this file.
+// Released under the MIT License. See the LICENSE file in the repository root.
 // <authors> Steve Hatchett
 
 using System;
@@ -189,6 +189,14 @@ namespace SoftWx.Match.NameDatabase.Test {
         }
 
         [TestMethod]
+        public void AddsNamesAfterAFailedAdd() {
+            PersonNameDatabase names = NewNames();
+            int personId = names.AddPerson(new DateOnly(1970, 1, 2), "Mary", "Smith").PersonId;
+            Assert.ThrowsException<AggregateException>(() => Wrap(() => names.AddName(personId + 1, "Ann", "Lee")));
+            CollectionAssert.AreEqual(new[] { "1|1|mary", "2|1|jones" }, Links(names.AddName(personId, "Mary", "Jones")));
+        }
+
+        [TestMethod]
         public void TextThatLooksLikeSqlIsOnlyText() {
             string[] texts = [
                 "Robert'); DROP TABLE PersonName; --", "' OR '1'='1", "'' ; DELETE FROM NameWord", "\"; DROP TABLE Person; /*",
@@ -222,6 +230,20 @@ namespace SoftWx.Match.NameDatabase.Test {
             CollectionAssert.AreEqual(new[] { "1|1|mary", "2|1|vander", "2|2|meer" }, Links(nameId));
             CollectionAssert.AreEqual(new[] { "1|1|mary", "2|1|jones" }, Links(nameId + 1));
             CollectionAssert.AreEqual(new[] { "2|1|lee" }, Links(nameId + 3));
+        }
+
+        [TestMethod]
+        public void NamesBuiltTogetherMatchNamesAddedOneByOne() {
+            PersonNameDatabase names = NewNames();
+            // The word without a phonetic code is between words that have one.
+            foreach (string family in new[] { "Garcia Lopez", "\u674E", "Smith", "Al-Omari" }) names.AddPerson(null, "Mary Ann", family);
+            List<string> expected = AllContents();
+            Execute("DELETE FROM PersonNameToNameWord");
+            Execute("DELETE FROM NameWord");
+            Execute("UPDATE PersonName SET StandardizedGivenNames = '', StandardizedFamilyNames = '', TotalWeight = 0, NeedsUpdate = 1");
+            Assert.AreEqual(4, names.UpdatePendingNames());
+            CollectionAssert.AreEqual(expected, AllContents());
+            Assert.AreEqual(1, Rows("SELECT Word FROM NameWord WHERE PhoneticCode IS NULL").Count);
         }
 
         [TestMethod]
@@ -510,22 +532,3 @@ namespace SoftWx.Match.NameDatabase.Test {
         protected override void DropDatabase() => database.Drop();
     }
 }
-/*
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-*/

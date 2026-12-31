@@ -1,0 +1,258 @@
+// Copyright © 2026 Steve Hatchett
+// SPDX-License-Identifier: MIT
+// Released under the MIT License. See the LICENSE file in the repository root.
+// <authors> Steve Hatchett
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using SoftWx.Match.Examples;
+
+namespace SoftWx.Match.PersonBuilder {
+    internal sealed record BuilderOptions(
+        int Count,
+        string DatabasePath,
+        int Seed,
+        bool Force,
+        bool ShowHelp,
+        int? PeoplePerBirthdate = null);
+
+    /// <summary>Console entry point that creates and populates a realistic SQLite sample database for SoftWx.Match.</summary>
+    internal static class Program {
+        private const int DefaultCount = 10_000;
+        private const int DefaultSeed = 42;
+        private const int InsertChunkSize = 10_000;
+
+        public static int Main(string[] args) {
+            if (!TryParseArgs(args, out BuilderOptions? options, out string? error)) {
+                Console.Error.WriteLine(error);
+                Console.Error.WriteLine("Run with --help for usage.");
+                return 1;
+            }
+            if (options!.ShowHelp) {
+                PrintUsage();
+                return 0;
+            }
+
+            try {
+                ExampleDatabase.ValidateWritableTarget(options.DatabasePath, options.Force);
+                if (!ConfirmOverwrite(options.DatabasePath, options.Force, Console.In, Console.Out)) {
+                    return 0;
+                }
+                Build(options, Console.Out);
+                return 0;
+            } catch (Exception ex) {
+                Console.Error.WriteLine($"Error: {ex.Message}");
+                return 1;
+            }
+        }
+
+        internal static bool ConfirmOverwrite(string databasePath, bool force, TextReader input, TextWriter output) {
+            if (force || !File.Exists(databasePath)) return true;
+            output.Write($"Overwrite existing database '{databasePath}'? [y/N] ");
+            output.Flush();
+            string? response = input.ReadLine();
+            if (response == null) output.WriteLine();
+            bool confirmed = response != null &&
+                (response.Trim().Equals("y", StringComparison.OrdinalIgnoreCase)
+                 || response.Trim().Equals("yes", StringComparison.OrdinalIgnoreCase));
+            if (!confirmed) output.WriteLine("Cancelled.");
+            return confirmed;
+        }
+
+        internal static bool TryParseArgs(string[] args, out BuilderOptions? options, out string? error) {
+            options = null;
+            error = null;
+            int count = DefaultCount;
+            bool countSet = false;
+            string? dbPath = null;
+            int seed = DefaultSeed;
+            bool force = false;
+            int? peoplePerBirthdate = null;
+
+            for (int i = 0; i < args.Length; i++) {
+                string arg = args[i];
+                switch (arg) {
+                    case "-h":
+                    case "--help":
+                        options = new BuilderOptions(count, ExampleDatabasePath.Resolve(dbPath), seed, force, ShowHelp: true);
+                        return true;
+                    case "--count":
+                        if (!TryReadInt(args, ref i, out count, out error)) return false;
+                        countSet = true;
+                        break;
+                    case "--db":
+                        if (i + 1 >= args.Length) {
+                            error = "--db requires a file path.";
+                            return false;
+                        }
+                        dbPath = args[++i];
+                        break;
+                    case "--seed":
+                        if (!TryReadInt(args, ref i, out seed, out error)) return false;
+                        break;
+                    case "--people-per-birthdate":
+                        if (!TryReadInt(args, ref i, out int average, out error)) return false;
+                        peoplePerBirthdate = average;
+                        break;
+                    case "--force":
+                        force = true;
+                        break;
+                    default:
+                        if (!arg.StartsWith('-') && !countSet && int.TryParse(arg, CultureInfo.InvariantCulture, out count)) {
+                            countSet = true;
+                            break;
+                        }
+                        error = $"Unrecognized argument: '{arg}'.";
+                        return false;
+                }
+            }
+
+            if (count < 1 || count > NameGenerator.MaxPeople) {
+                error = $"Count must be between 1 and {NameGenerator.MaxPeople:N0} (got {count:N0}).";
+                return false;
+            }
+
+            int minPeoplePerBirthdate = NameGenerator.ComputeMinPeoplePerBirthdate(count);
+            if (peoplePerBirthdate < minPeoplePerBirthdate) {
+                error = $"--people-per-birthdate must be at least {minPeoplePerBirthdate:N0} for {count:N0} people " +
+                    $"(got {peoplePerBirthdate:N0}). Birthdates can't start before {NameGenerator.EarliestDate.Year}.";
+                return false;
+            }
+
+            options = new BuilderOptions(
+                count, ExampleDatabasePath.Resolve(dbPath), seed, force, ShowHelp: false, peoplePerBirthdate);
+            return true;
+        }
+
+        // Reads the number after the option at args[i], and moves i on to it.
+        private static bool TryReadInt(string[] args, ref int i, out int value, out string? error) {
+            string option = args[i++];
+            value = 0;
+            bool isNumber = i < args.Length && int.TryParse(args[i], CultureInfo.InvariantCulture, out value);
+            error = isNumber ? null : $"{option} requires an integer value.";
+            return isNumber;
+        }
+
+        internal static void Build(BuilderOptions options, TextWriter output, NameDataSources? preloadedSources = null) {
+            var totalWatch = Stopwatch.StartNew();
+
+            NameDataSources sources = preloadedSources ?? RunStep(output, "Loading name datasets", () => {
+                string dataFolder = ExampleDatabase.FindDataFolder();
+                return NameDataSources.Load(dataFolder);
+            });
+            if (preloadedSources == null) {
+                output.WriteLine(
+                    $"  NC words: {sources.GivenWords.Length:N0} given / {sources.FamilyWords.Length:N0} family; " +
+                    $"Wikidata raw: {sources.WikidataGiven.Length:N0} given / {sources.WikidataFamily.Length:N0} family.");
+            }
+
+            (IBuilderDatabase database, int nameGroupsLoaded) = RunStep(output,
+                $"Initializing SQLite database ({options.DatabasePath})",
+                () => ExampleDatabase.CreateFreshDatabase(options.DatabasePath, sources.NameGroupsCsvPath, options.Force));
+
+            using (database) {
+                int days = NameGenerator.ComputeDateRangeDays(options.Count, options.PeoplePerBirthdate);
+                List<GeneratedPerson> people = RunStep(output,
+                    $"Generating {options.Count:N0} people (seed {options.Seed}, {days:N0} birthdates ending {NameGenerator.EndDate:yyyy-MM-dd})",
+                    () => new NameGenerator(sources).Generate(options.Count, options.Seed, options.PeoplePerBirthdate));
+
+                RunStep(output, "Inserting and indexing people", () => InsertAndIndexPeople(database, people, output));
+                RunStep(output, "Updating word frequencies", database.UpdateFrequencies);
+
+                totalWatch.Stop();
+                PrintSummary(database.GetSummary(), options, people, nameGroupsLoaded, totalWatch.Elapsed, output);
+            }
+        }
+
+        // Adds the people in chunks, showing progress when there is more than one.
+        private static void InsertAndIndexPeople(IBuilderDatabase database, List<GeneratedPerson> people, TextWriter output) {
+            for (int start = 0; start < people.Count; start += InsertChunkSize) {
+                int end = Math.Min(start + InsertChunkSize, people.Count);
+                var chunkWatch = Stopwatch.StartNew();
+                database.AddPeople(people.GetRange(start, end - start));
+                if (people.Count > InsertChunkSize) {
+                    output.WriteLine($"  Processed {end:N0} / {people.Count:N0} people ({chunkWatch.Elapsed.TotalSeconds:F2}s)");
+                    output.Flush();
+                }
+            }
+        }
+
+        private static void RunStep(TextWriter output, string label, Action work) =>
+            RunStep(output, label, () => {
+                work();
+                return 0;
+            });
+
+        private static T RunStep<T>(TextWriter output, string label, Func<T> work) {
+            output.Write($"{label}... ");
+            output.Flush();
+            var watch = Stopwatch.StartNew();
+            T result = work();
+            watch.Stop();
+            output.WriteLine($"done ({watch.Elapsed.TotalSeconds:F2}s)");
+            output.Flush();
+            return result;
+        }
+
+        private static void PrintSummary(
+            BuilderSummary summary,
+            BuilderOptions options,
+            List<GeneratedPerson> people,
+            int nameGroupsLoaded,
+            TimeSpan totalElapsed,
+            TextWriter output) {
+            long sizeBytes = new FileInfo(options.DatabasePath).Length;
+
+            output.WriteLine();
+            output.WriteLine($"Completed in {totalElapsed.TotalSeconds:F2}s — {options.DatabasePath} ({sizeBytes / (1024.0 * 1024.0):F2} MB)");
+            output.WriteLine(
+                $"  Person: {summary.PersonCount:N0} | PersonName: {summary.NameCount:N0} | NameWord: {summary.WordCount:N0} | " +
+                $"Links: {summary.LinkCount:N0} | NameGroups: {nameGroupsLoaded:N0} | Truth rows: {summary.TruthCount:N0}");
+            output.WriteLine($"  Distinct birthdates: {summary.DistinctBirthdateCount:N0} (a typical person shares theirs with {summary.AverageOthersSharingBirthdate:N0} others)");
+
+            PrintSampleCohorts(people, output);
+        }
+
+        private static void PrintSampleCohorts(List<GeneratedPerson> people, TextWriter output) {
+            var cohorts = people
+                .Where(p => p.Cohort != null)
+                .GroupBy(p => p.Cohort!)
+                .OrderBy(g => g.Key, StringComparer.Ordinal)
+                .ToList();
+            if (cohorts.Count == 0) return;
+
+            output.WriteLine("  Sample derived pairs:");
+            foreach (IGrouping<string, GeneratedPerson> group in cohorts) {
+                GeneratedPerson sample = group.First();
+                GeneratedPerson anchor = people[sample.AnchorIndex!.Value];
+                (string aGiven, string aFamily) = anchor.Names[0];
+                (string sGiven, string sFamily) = sample.Names[0];
+                output.WriteLine(
+                    $"    [{group.Key}, {group.Count():N0}] ({sample.BirthdateMatch} DOB) " +
+                    $"'{aGiven} | {aFamily}' ({anchor.Birthdate:yyyy-MM-dd}) <-> '{sGiven} | {sFamily}' ({sample.Birthdate:yyyy-MM-dd})");
+            }
+        }
+
+        private static void PrintUsage() {
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"""
+                PersonBuilder — creates and populates a sample SQLite person-matching database.
+
+                Usage:
+                  PersonBuilder [count] [--count <n>] [--people-per-birthdate <n>] [--db <path>] [--seed <int>] [--force]
+
+                Options:
+                  count, --count <n>  Number of people to generate (1..{NameGenerator.MaxPeople:N0}; default: {DefaultCount:N0})
+                  --people-per-birthdate <n>
+                                      Average number of people who share each birthdate (default: {NameGenerator.DefaultPeoplePerBirthdate}, or fewer below {NameGenerator.MinDefaultBirthdates * NameGenerator.DefaultPeoplePerBirthdate:N0} people)
+                  --db <path>         SQLite output file (default: {ExampleDatabasePath.EnvVarName} or {ExampleDatabasePath.DefaultFileName} next to the executable)
+                  --seed <int>        Random seed for reproducible generation (default: {DefaultSeed})
+                  --force             Overwrite an existing database without prompting (also allows files outside database/examples/)
+                  -h, --help          Show this help message
+                """));
+        }
+    }
+}

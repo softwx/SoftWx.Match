@@ -1,15 +1,16 @@
 // Copyright © 2026 Steve Hatchett
 // SPDX-License-Identifier: MIT
-// Released under the MIT License the text of which appears at the end of this file.
+// Released under the MIT License. See the LICENSE file in the repository root.
 // <authors> Steve Hatchett
 
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace SoftWx.Match {
     /// <summary>The files the apps open when the user has not chosen others: the word counts, the
-    /// groupings and the Visualizer's adjustments.</summary>
+    /// groupings and the Visualizer's penalties.</summary>
     /// <remarks>
     /// <para>They are read from <see cref="FileName"/>, a JSON text file found in the app's folder or
     /// the nearest folder above it (in this repository, the tools folder), so they can be changed
@@ -29,11 +30,11 @@ namespace SoftWx.Match {
             AllowTrailingCommas = true,
         };
 
-        private DefaultFiles(string? configPath, string? wordCounts, string? groupings, string? adjustments, string? problem) {
+        private DefaultFiles(string? configPath, string? wordCounts, string? groupings, string? penalties, string? problem) {
             ConfigPath = configPath;
             WordCounts = wordCounts;
             Groupings = groupings;
-            Adjustments = adjustments;
+            Penalties = penalties;
             Problem = problem;
         }
 
@@ -46,8 +47,8 @@ namespace SoftWx.Match {
         /// <summary>The default groupings file, or <see langword="null"/> if there is none.</summary>
         public string? Groupings { get; }
 
-        /// <summary>The default adjustments file (it may not exist yet), or <see langword="null"/>.</summary>
-        public string? Adjustments { get; }
+        /// <summary>The default penalties file (it may not exist yet), or <see langword="null"/>.</summary>
+        public string? Penalties { get; }
 
         /// <summary>Why the defaults file could not be used, or <see langword="null"/> if it was fine
         /// (or there was none).</summary>
@@ -74,7 +75,7 @@ namespace SoftWx.Match {
             return new DefaultFiles(configPath,
                 Resolve(entries?.WordCounts, global::SoftWx.Match.WordCounts.FindDefaultPath),
                 Resolve(entries?.Groupings, AppSettings.FindDefaultGroupingsPath),
-                Resolve(entries?.Adjustments, MatchAdjustments.FindDefaultPath),
+                Resolve(entries?.Penalties, MatchPenalties.FindDefaultPath),
                 problem);
         }
 
@@ -106,26 +107,9 @@ namespace SoftWx.Match {
         private sealed class Entries {
             public string? WordCounts { get; set; }
             public string? Groupings { get; set; }
-            public string? Adjustments { get; set; }
+            // Keeps its older name, so that existing defaults files still work.
+            [JsonPropertyName("Adjustments")]
+            public string? Penalties { get; set; }
         }
     }
 }
-/*
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-*/

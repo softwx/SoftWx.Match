@@ -1,6 +1,6 @@
 // Copyright © 2026 Steve Hatchett
 // SPDX-License-Identifier: MIT
-// Released under the MIT License the text of which appears at the end of this file.
+// Released under the MIT License. See the LICENSE file in the repository root.
 // <authors> Steve Hatchett
 
 using System;
@@ -54,6 +54,12 @@ namespace SoftWx.Match {
         /// <returns>The matching rows.</returns>
         public IEnumerable<GroupingRow> WithMember(string key) =>
             _rows.Where(r => string.Equals(r.Simplified, key, StringComparison.Ordinal));
+
+        /// <summary>Gets the member keys grouped to <paramref name="main"/> as spelling variants, in file order.</summary>
+        /// <param name="main">The main key.</param>
+        /// <returns>The member keys.</returns>
+        public IEnumerable<string> SpellingMembers(string main) =>
+            WithMain(main).Where(r => r.Reason == GroupingReason.Spelling).Select(r => r.Simplified);
 
         /// <summary>Whether <paramref name="key"/> heads a group (is the main key of any row).</summary>
         /// <param name="key">The key.</param>
@@ -259,22 +265,3 @@ namespace SoftWx.Match {
     public sealed record IngestPlan(IReadOnlyList<GroupingRow> Added, IReadOnlyList<GroupingRow> Unchanged,
         IReadOnlyList<IngestConflict> Conflicts);
 }
-/*
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-*/

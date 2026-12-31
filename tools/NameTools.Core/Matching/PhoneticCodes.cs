@@ -1,6 +1,6 @@
 // Copyright © 2026 Steve Hatchett
 // SPDX-License-Identifier: MIT
-// Released under the MIT License the text of which appears at the end of this file.
+// Released under the MIT License. See the LICENSE file in the repository root.
 // <authors> Steve Hatchett
 
 using System;
@@ -16,6 +16,11 @@ namespace SoftWx.Match {
 
         /// <summary>The longest code length the apps accept, for either algorithm. Few names have longer codes.</summary>
         public const int MaxCodeLength = 16;
+
+        // The raw similarity of each level of Double Metaphone match.
+        private const double StrongSimilarity = 1.0;
+        private const double NormalSimilarity = 0.9;
+        private const double MinimalSimilarity = 0.8;
 
         private readonly (string Primary, string Alternate)[] _doubleMetaphone;
         private readonly string[] _amphone;
@@ -143,29 +148,10 @@ namespace SoftWx.Match {
         /// <param name="level">The level.</param>
         /// <returns>The raw similarity.</returns>
         public static double RawSimilarity(DoubleMetaphoneMatch level) => level switch {
-            DoubleMetaphoneMatch.Strong => 1.0,
-            DoubleMetaphoneMatch.Normal => 0.9,
-            DoubleMetaphoneMatch.Minimal => 0.8,
+            DoubleMetaphoneMatch.Strong => StrongSimilarity,
+            DoubleMetaphoneMatch.Normal => NormalSimilarity,
+            DoubleMetaphoneMatch.Minimal => MinimalSimilarity,
             _ => 0,
         };
     }
 }
-/*
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-*/

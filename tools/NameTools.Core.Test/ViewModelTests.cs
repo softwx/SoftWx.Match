@@ -1,6 +1,6 @@
 // Copyright © 2026 Steve Hatchett
 // SPDX-License-Identifier: MIT
-// Released under the MIT License the text of which appears at the end of this file.
+// Released under the MIT License. See the LICENSE file in the repository root.
 // <authors> Steve Hatchett
 
 using System;
@@ -91,7 +91,56 @@ namespace SoftWx.Match {
             Assert.AreEqual("Simplified Name Grouper — groups.csv", vm.Title);
             Assert.IsTrue(vm.Counts.IsLoaded);
             StringAssert.Matches(vm.StatusText, new System.Text.RegularExpressions.Regex(
-                @"^Loaded \d+ groupings and 195,209 words \(" + System.Text.RegularExpressions.Regex.Escape(vm.Counts.FilePath) + @"\)\.$"));
+                @"^Loaded \d+ groupings and 195,142 words \(" + System.Text.RegularExpressions.Regex.Escape(vm.Counts.FilePath) + @"\)\.$"));
+        }
+
+        [TestMethod]
+        public async Task AFailedOpenOfWordCountsKeepsTheOnesInUse() {
+            string settings = Path.Combine(_dir, "settings.json");
+            string broken = Path.Combine(_dir, "broken.csv");
+            File.WriteAllText(broken, "not,word,counts\r\n1,2,3\r\n");
+            var vm = await CreateAsync();
+            vm.PrimaryInput = "Michael";
+            var counts = vm.Counts;
+            var lines = vm.PrimaryLines;
+            string saved = File.ReadAllText(settings);
+
+            foreach (string path in new[] { broken, Path.Combine(_dir, "nowhere.csv") }) {
+                _dialogs.Errors.Clear();
+                _dialogs.FileToPick = path;
+                await vm.OpenWordCountsCommand.ExecuteAsync();
+                Assert.AreSame(counts, vm.Counts, path);
+                CollectionAssert.AreEqual(lines.ToArray(), vm.PrimaryLines.ToArray(), path);
+                Assert.AreEqual(StatusKind.Error, vm.StatusKind, path);
+                StringAssert.Contains(vm.StatusText, Path.GetFileName(path));
+                StringAssert.EndsWith(vm.StatusText, $" The word counts from {Path.GetFileName(TestData.CensusPath)} are still in use.");
+                CollectionAssert.AreEqual(new[] { vm.StatusText }, _dialogs.Errors, path);
+                Assert.AreEqual(saved, File.ReadAllText(settings), "the good file is still the one remembered");
+                Assert.IsFalse(vm.IsBusy, path);
+            }
+        }
+
+        [TestMethod]
+        public async Task AnUnreadableWordCountsFileAtStartupLeavesNoCountsAndSaysHowToFixIt() {
+            string broken = Path.Combine(_dir, "broken.csv");
+            File.WriteAllText(broken, "not,word,counts\r\n1,2,3\r\n");
+            File.WriteAllText(Path.Combine(_dir, "settings.json"), JsonSerializer.Serialize(new { WordCountsPath = broken }));
+            var vm = await CreateAsync();
+            Assert.IsFalse(vm.Counts.IsLoaded);
+            Assert.AreEqual(StatusKind.Warning, vm.StatusKind, vm.StatusText);
+            StringAssert.Contains(vm.StatusText, "Could not load word counts from broken.csv: ");
+            StringAssert.Contains(vm.StatusText, "Working without counts; choose a file with File > Open Word Counts.");
+            Assert.AreEqual(0, _dialogs.Errors.Count, "Starting without word counts should not pop up an error.");
+
+            // With none in use, a failed open has nothing to keep.
+            _dialogs.FileToPick = broken;
+            await vm.OpenWordCountsCommand.ExecuteAsync();
+            StringAssert.EndsWith(vm.StatusText, "Working without counts; choose a file with File > Open Word Counts.");
+
+            _dialogs.FileToPick = TestData.CensusPath;
+            await vm.OpenWordCountsCommand.ExecuteAsync();
+            Assert.IsTrue(vm.Counts.IsLoaded);
+            Assert.AreEqual(StatusKind.Success, vm.StatusKind, vm.StatusText);
         }
 
         [TestMethod]
@@ -276,7 +325,7 @@ namespace SoftWx.Match {
             await vm.SaveCommand.ExecuteAsync();
             Assert.AreEqual(new GroupingRow("michel", "mike", 0.95m, GroupingReason.Nickname, "michael", "mike", "n", Today),
                 Groupings.Open(_groupingsPath).Rows[0], "saving a change reviews the row");
-            Assert.IsFalse(vm.HasUnsavedEdits);
+            Assert.IsFalse(vm.HasUnsavedChanges);
             Assert.IsFalse(vm.SaveCommand.CanExecute(null));
             Assert.AreEqual("Reviewed", vm.SaveButtonText);
             Assert.AreEqual("Reviewed 2026-12-10", vm.ReviewedText);
@@ -650,7 +699,7 @@ namespace SoftWx.Match {
             Assert.AreEqual(1, _dialogs.ConfirmCount);
             Assert.AreEqual("mike", vm.SecondaryInput, "canceling undoes the typing");
             Assert.AreEqual("0.70", vm.SimilarityText, "and keeps the edits");
-            Assert.IsTrue(vm.HasUnsavedEdits);
+            Assert.IsTrue(vm.HasUnsavedChanges);
 
             // Typing a name that triggers a warning and canceling discard clears the stale warning.
             vm.PrimaryInput = "zebulon";
@@ -687,7 +736,7 @@ namespace SoftWx.Match {
             _dialogs.ConfirmResult = false;
             await vm.ReloadCommand.ExecuteAsync();
             Assert.AreEqual("draft", vm.Note);
-            Assert.IsFalse(await vm.ConfirmDiscardEditsAsync());
+            Assert.IsFalse(await vm.ConfirmDiscardAsync());
         }
 
         [TestMethod]
@@ -747,22 +796,3 @@ namespace SoftWx.Match {
         }
     }
 }
-/*
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-*/

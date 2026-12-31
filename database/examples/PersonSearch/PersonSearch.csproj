@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>SoftWx.Match.PersonSearch</AssemblyName>
+    <RootNamespace>SoftWx.Match.PersonSearch</RootNamespace>
+    <Description>Candidate blocking and search utilities for the SoftWx.Match SQLite example database.</Description>
+    <!-- Inline static lookup arrays and SQL templates read cleanly without analyzer noise. -->
+    <NoWarn>$(NoWarn);CA1861</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SoftWx.Match.NameDatabase.Test" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\NameDatabase\NameDatabase.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Sqlite\*.sql" LogicalName="Sqlite/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>
+

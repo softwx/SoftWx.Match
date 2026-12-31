@@ -1248,7 +1248,6 @@ dhauthuille	TTLO	TTLO
 dhuysse	TSO	TSO
 di	TE	TE
 diab	TBE	TBE
-diabo	TBE	TBE
 dias	TSE	TSE
 diaz	TSE	TSE
 diazguzman	TSKSM	TSKSMNE

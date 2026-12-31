@@ -4,7 +4,7 @@ on:
   push:
     tags:
       - 'v*'
-  # Manual run from the Actions tab: builds, tests and packages the tools for a trial download, publishing nothing.
+  # Manual run from the Actions tab: builds, tests and packages the apps for a trial download, publishing nothing.
   workflow_dispatch:
 
 # The release job adds the write permissions it needs.
@@ -74,17 +74,82 @@ jobs:
           path: SoftWx.Match.Tools-${{ matrix.rid }}.*
           if-no-files-found: error
 
+  database:
+    # Builds, tests and packages the example person-matching database's two apps for the GitHub Release: one archive
+    # per OS holding SearchVisualizer and PersonBuilder (self-contained single files), the scripts and name data
+    # PersonBuilder needs, and a small people.db that it builds here, so that SearchVisualizer has people to search.
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: ubuntu-latest
+            rid: linux-x64
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build database example
+        run: dotnet build database/SoftWx.Match.Database.sln --configuration Release
+
+      - name: Test database example
+        run: dotnet test database/NameDatabase.Test/NameDatabase.Test.csproj --configuration Release --no-build --verbosity normal
+
+      - name: Publish apps
+        shell: bash
+        run: |
+          stage="stage/SoftWx.Match.DatabaseExample-${{ matrix.rid }}"
+          for app in PersonBuilder SearchVisualizer; do
+            dotnet publish "database/examples/$app/$app.csproj" -p:PublishProfile=${{ matrix.rid }} -p:PublishDir="$PWD/$stage/"
+          done
+          mkdir -p "$stage/Data"
+          cp Data/NCnamewordcounts.csv Data/WIKIDATAnames.csv Data/namegroups.csv "$stage/Data/"
+          cp database/README.md "$stage/README.md"
+          cp LICENSE "$stage/LICENSE"
+
+      - name: Build sample database
+        shell: bash
+        run: ./stage/SoftWx.Match.DatabaseExample-${{ matrix.rid }}/PersonBuilder 10000
+
+      - name: Package (Windows zip)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path stage/SoftWx.Match.DatabaseExample-${{ matrix.rid }} -DestinationPath SoftWx.Match.DatabaseExample-${{ matrix.rid }}.zip
+
+      - name: Package (Linux tar.gz)
+        if: runner.os == 'Linux'
+        run: |
+          chmod +x stage/SoftWx.Match.DatabaseExample-${{ matrix.rid }}/PersonBuilder stage/SoftWx.Match.DatabaseExample-${{ matrix.rid }}/SearchVisualizer
+          tar -czf SoftWx.Match.DatabaseExample-${{ matrix.rid }}.tar.gz -C stage SoftWx.Match.DatabaseExample-${{ matrix.rid }}
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-${{ matrix.rid }}
+          path: SoftWx.Match.DatabaseExample-${{ matrix.rid }}.*
+          if-no-files-found: error
+
   release:
-    # Only a pushed version tag publishes to NuGet and GitHub Releases; a manual run stops after the tools job.
-    # NuGet gets the library only when the tag matches its <Version>; a tag for a tools-only release
-    # (library version unchanged) publishes just the tools archives.
+    # Only a pushed version tag publishes to NuGet and GitHub Releases; a manual run stops after the jobs above.
+    # NuGet gets the library only when the tag matches its <Version>; a tag for a release without library changes
+    # (library version unchanged) publishes just the apps' archives.
     if: github.event_name == 'push'
-    needs: tools
+    needs: [ tools, database ]
     runs-on: ubuntu-latest
     environment: publish
     permissions:
       contents: write   # create the GitHub Release
-      id-token: write   # NuGet login
+      id-token: write   # NuGet login, and signing the attestations
+      attestations: write
 
     steps:
       - name: Checkout
@@ -104,7 +169,7 @@ jobs:
             echo "Library $version is packed and published to NuGet." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "library=false" >> "$GITHUB_OUTPUT"
-            message="Tag $GITHUB_REF_NAME does not match the library's <Version> $version, so NuGet publishing is skipped and the release gets only the tools archives."
+            message="Tag $GITHUB_REF_NAME does not match the library's <Version> $version, so NuGet publishing is skipped and the release gets only the apps' archives."
             echo "::notice::$message"
             echo "**Note:** $message" >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -151,12 +216,17 @@ jobs:
         if: steps.version.outputs.library == 'true'
         run: dotnet nuget push ./artifacts/*.nupkg --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
-      - name: Download tools packages
+      - name: Download app packages
         uses: actions/download-artifact@v4
         with:
-          pattern: tools-*
-          path: ./artifacts/tools
+          path: ./artifacts/apps
           merge-multiple: true
+
+      # Records that this workflow built the archives from this commit. The tools and database READMEs say how to check a download.
+      - name: Attest app packages
+        uses: actions/attest@v4
+        with:
+          subject-path: ./artifacts/apps/*
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -165,6 +235,8 @@ jobs:
           files: |
             ./artifacts/*.nupkg
             ./artifacts/*.snupkg
-            ./artifacts/tools/SoftWx.Match.Tools-win-x64.zip
-            ./artifacts/tools/SoftWx.Match.Tools-linux-x64.tar.gz
+            ./artifacts/apps/SoftWx.Match.Tools-win-x64.zip
+            ./artifacts/apps/SoftWx.Match.Tools-linux-x64.tar.gz
+            ./artifacts/apps/SoftWx.Match.DatabaseExample-win-x64.zip
+            ./artifacts/apps/SoftWx.Match.DatabaseExample-linux-x64.tar.gz
 

@@ -1,6 +1,6 @@
 // Copyright © 2026 Steve Hatchett
 // SPDX-License-Identifier: MIT
-// Released under the MIT License the text of which appears at the end of this file.
+// Released under the MIT License. See the LICENSE file in the repository root.
 // <authors> Steve Hatchett
 
 using System;
@@ -43,7 +43,7 @@ namespace SoftWx.Match {
             Assert.IsNull(d.Problem);
             Assert.AreEqual(Path.Combine(_root, "Data", "counts.csv"), d.WordCounts);
             Assert.AreEqual(absolute, d.Groupings);
-            Assert.AreEqual(Path.GetFullPath(Path.Combine(_root, "..", "adjust.csv")), d.Adjustments);
+            Assert.AreEqual(Path.GetFullPath(Path.Combine(_root, "..", "adjust.csv")), d.Penalties);
         }
 
         [TestMethod]
@@ -52,7 +52,7 @@ namespace SoftWx.Match {
             var d = DefaultFiles.Load(_start);
             Assert.AreEqual(WordCounts.FindDefaultPath(), d.WordCounts);
             Assert.AreEqual(Path.Combine(_root, "g.csv"), d.Groupings);
-            Assert.AreEqual(MatchAdjustments.FindDefaultPath(), d.Adjustments);
+            Assert.AreEqual(MatchPenalties.FindDefaultPath(), d.Penalties);
         }
 
         [TestMethod]
@@ -71,7 +71,7 @@ namespace SoftWx.Match {
             string data = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(d.ConfigPath)!, "..", "Data"));
             Assert.AreEqual(Path.Combine(data, "NCnamewordcounts.csv"), d.WordCounts);
             Assert.AreEqual(Path.Combine(data, "namegroups.csv"), d.Groupings);
-            Assert.AreEqual(Path.Combine(data, "matchadjustments.csv"), d.Adjustments);
+            Assert.AreEqual(Path.Combine(data, "matchadjustments.csv"), d.Penalties);
             Assert.IsTrue(File.Exists(d.WordCounts) && File.Exists(d.Groupings));
         }
 
@@ -102,8 +102,8 @@ namespace SoftWx.Match {
                 await vm.InitializeAsync();
                 Assert.AreEqual(StatusKind.Success, vm.StatusKind, vm.StatusText);
                 Assert.AreEqual(Path.Combine(data, "groups.csv"), vm.GroupingsPath);
-                Assert.AreEqual(Path.Combine(data, "adjust.csv"), vm.AdjustmentsPath);
-                StringAssert.StartsWith(vm.StatusText, "Loaded 1 groupings and 195,209 words");
+                Assert.AreEqual(Path.Combine(data, "adjust.csv"), vm.PenaltiesPath);
+                StringAssert.StartsWith(vm.StatusText, "Loaded 1 groupings and 195,142 words");
             }
             var saved = AppSettings.Load(settingsPath);
             Assert.AreEqual("", saved.GroupingsPath, "The default groupings file is not remembered as a choice.");
@@ -111,22 +111,3 @@ namespace SoftWx.Match {
         }
     }
 }
-/*
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-*/

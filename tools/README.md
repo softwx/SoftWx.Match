@@ -1,318 +1,271 @@
 # SoftWx.Match tools
 
-Companion apps for the [SoftWx.Match](https://github.com/softwx/SoftWx.Match) library: two desktop apps
-(Avalonia UI) and the `transform` command-line tool. They run on Windows and Linux (.NET 10). All code is in the `SoftWx.Match` namespace.
+Companion apps for the [SoftWx.Match](https://github.com/softwx/SoftWx.Match) library, for Windows and Linux. Download them ready to run, or build them from source.
 
-| Folder | What it is |
-|---|---|
-| `../Data/` | The repository's `Data` folder, beside `tools/`: the one copy of the data both apps use, found from any build folder below it. The library's tests also read `namegroups.csv`, so keep its header row and column layout: `NCnamewordcounts.csv` (read only; word counts built from North Carolina voter names, the default for both apps), `namegroups.csv` (the groupings copy the apps work on) and `matchadjustments.csv` (the Visualizer's confidence penalties). Also `USCENSUSnamewordcounts.csv`, word counts from US Census names, which the apps open with **File > Open Word Counts** |
-| `NameTools.defaults.json` | The default data files both apps open; edit it to change them without rebuilding |
-| `NameTools.Core/` | Shared code with no UI: word counts, groupings files, matching, settings, and the apps' view models |
-| `NameTools.Core.Test/` | MSTest unit tests for the core |
-| `NameTools.Avalonia/` | Avalonia pieces both apps use: message box, file dialogs, converters, styles and theme colors |
-| `SimplifiedNameGrouper/` | The Name Grouper app (Avalonia views only) |
-| `WordMatchVisualizer/` | The Word Match Visualizer app (Avalonia views only) |
-| `NameTransform/` | The `transform` command-line tool: shows what the Transform functions make of a name |
-| `WordCountsBuilder/` | Command-line tool that builds a word counts file from a CSV of person names |
+## The apps
 
-The library is referenced by project (`../SoftWx.Match/SoftWx.Match.csproj`), so the tools always build
-against the library's current source. Its path is set once, as `SoftWxMatchProject` in `Directory.Build.props`.
+| App | What it does | In the download |
+|---|---|---|
+| [Simplified Name Grouper](#simplified-name-grouper) | Desktop app for editing and reviewing name groups, which link names that are spelling variants, nicknames, cultural equivalents, or abbreviations of each other | Yes |
+| [Word Match Visualizer](#word-match-visualizer) | Desktop app that finds the name words that best match a word you type, shows the similarity that each of nine matching methods gives them, and lets you tune how far each method is trusted | Yes |
+| [Name Transform](#name-transform-transform) (`transform`) | Command-line tool that shows a name normalized, standardized, and simplified by the library | Yes |
+| [WordCountsBuilder](#wordcountsbuilder) | Command-line tool that counts the name words in a CSV file of person names | No, source only |
 
-## Build, test and run
+## Running the downloaded apps
 
-From the `tools` folder:
+There is nothing to install. The download holds the apps and the data they use. Each desktop app is a little slower the first time it starts, because it unpacks its graphics libraries.
 
+### Windows
+
+1. Download [SoftWx.Match.Tools-win-x64.zip](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-win-x64.zip).
+2. Extract the whole zip. The apps need the files beside them, so don't run them from inside the zip.
+3. Open the extracted folder that holds the apps and double-click one. Or open a terminal in that folder and type `.\` and the app's name:
+
+   ```powershell
+   .\SimplifiedNameGrouper
+   .\WordMatchVisualizer
+   .\transform
+   ```
+
+Because the downloaded apps aren't signed, Windows may show "Windows protected your PC". To run the app, choose **More info** and then **Run anyway**. If you're uncomfortable doing that, you can look over the source code in this repository and [build the apps](#building-and-running-from-source).
+
+### Linux
+
+1. Download [SoftWx.Match.Tools-linux-x64.tar.gz](https://github.com/softwx/SoftWx.Match/releases/latest/download/SoftWx.Match.Tools-linux-x64.tar.gz).
+2. Unpack it and open its folder:
+
+   ```bash
+   tar -xzf SoftWx.Match.Tools-linux-x64.tar.gz
+   cd SoftWx.Match.Tools-linux-x64
+   ```
+3. Type `./` and the app's name:
+
+   ```bash
+   ./SimplifiedNameGrouper
+   ./WordMatchVisualizer
+   ./transform
+   ```
+
+On a minimal Linux system, the desktop apps may first need these packages (the names are for Ubuntu 24.04):
+
+```bash
+sudo apt-get install --no-install-recommends libx11-6 libice6 libsm6 libfontconfig1 libicu74 fonts-dejavu-core
 ```
+
+### Verifying a download
+
+From v5.1.0 on, you can verify that GitHub Actions built the download from this repository's source by running `gh attestation verify <downloaded file> --repo softwx/SoftWx.Match` with the [GitHub CLI](https://cli.github.com/).
+
+## Building and running from source
+
+You need the .NET 10 SDK and a copy of this repository. Run these commands from the `tools` folder.
+
+```bash
 dotnet build SoftWx.Match.Tools.sln
-dotnet test NameTools.Core.Test/NameTools.Core.Test.csproj
+
 dotnet run --project SimplifiedNameGrouper
 dotnet run --project WordMatchVisualizer
-dotnet run --project NameTransform -- "María Portillo-Gómez"
+dotnet run --project NameTransform
+dotnet run --project WordCountsBuilder
 ```
 
-For the Grouper, an optional argument names a groupings file to open instead of the remembered one.
+If an app takes arguments, put them after `--`, such as `dotnet run --project NameTransform -- "John Smith"`.
 
-### Building a word counts file
+To run the unit tests:
 
-```
-dotnet run --project WordCountsBuilder -c Release -- <names.csv> <wordcounts.csv> [--min-total N]
-```
-
-The names file needs a header row with `givenNames` and `familyNames` columns (found by name; other
-columns are ignored), one row per person. Each name is normalized with `Transform.NormalizeString`,
-standardized with `Transform.StandardizeName`, then split on spaces. A word counts once per person per field. The
-"no middle name" placeholders NMN and NMI are skipped; suffixes such as JR and III are kept.
-`--min-total N` leaves out words whose given plus family count is below N. The output matches
-`USCENSUSnamewordcounts.csv`: `word,given,family`, UTF-8 without a BOM, LF line endings, most popular first
-and then by word.
-
-`../Data/NCnamewordcounts.csv` was built this way, with no minimum, from
-`NCgivenFamily.csv` (8,946,803 North Carolina voters; 785,474 words, about 13 s):
-
-```
-dotnet run --project WordCountsBuilder -c Release -- <path to>/NCgivenFamily.csv ../Data/NCnamewordcounts.csv
+```bash
+dotnet test NameTools.Core.Test/NameTools.Core.Test.csproj
 ```
 
-### Data sources
+### Publishing
 
-Both word counts files hold only totals for each separate word, not anyone's full name or record.
+Publishing makes each app a single file that runs without .NET installed. The files go in `publish/win-x64` or `publish/linux-x64` (ignored by Git), and run the same way as the downloaded apps.
 
-- `NCnamewordcounts.csv`: the names in the North Carolina State Board of Elections'
-  [voter registration data](https://www.ncsbe.gov/results-data/voter-registration-data), which it
-  makes publicly available.
-- `USCENSUSnamewordcounts.csv`: the US Census Bureau's
-  [first and last names from the 2020 Census](https://www.census.gov/topics/population/genealogy/data/2020_names.html).
-  Note that the Census surname source strips spaces before publication, so this file retains
-  source-joined surnames such as `delacruz` and `vandyke`.
-
-### Publishing (Windows and Linux)
-
-Each publish profile makes one self-contained file that needs no .NET install:
-
-```
-dotnet publish SimplifiedNameGrouper -p:PublishProfile=win-x64     # publish/win-x64/SimplifiedNameGrouper.exe
-dotnet publish SimplifiedNameGrouper -p:PublishProfile=linux-x64   # publish/linux-x64/SimplifiedNameGrouper
-dotnet publish WordMatchVisualizer -p:PublishProfile=win-x64       # publish/win-x64/WordMatchVisualizer.exe
-dotnet publish WordMatchVisualizer -p:PublishProfile=linux-x64     # publish/linux-x64/WordMatchVisualizer
-dotnet publish NameTransform -p:PublishProfile=win-x64             # publish/win-x64/transform.exe
-dotnet publish NameTransform -p:PublishProfile=linux-x64           # publish/linux-x64/transform
+```bash
+dotnet publish SimplifiedNameGrouper -p:PublishProfile=win-x64
+dotnet publish WordMatchVisualizer -p:PublishProfile=win-x64
+dotnet publish NameTransform -p:PublishProfile=win-x64
 ```
 
-The apps publish to the same folder. No data is copied into it: like a debug build, a published app
-finds the `Data` folder above it (see **Files** below). `transform` reads no data; it is trimmed to
-keep its file small.
+For Linux, use `linux-x64` instead of `win-x64`. On Windows 11, you can try the Linux apps in WSL, which shows their windows on the Windows desktop:
 
-Each GitHub Release already does this for you: `SoftWx.Match.Tools-win-x64.zip` and `SoftWx.Match.Tools-linux-x64.tar.gz` hold the three apps, the `Data` folder and a `NameTools.defaults.json` (built by the `tools` job in `.github/workflows/release.yml`). There `Data` is beside the apps, so
-where this page says `../Data/`, look for `Data/` in the folder you extracted.
-
-To give the apps to someone yourself, put the published app files and a `Data` folder side by side in one
-folder they can write to (the Grouper saves `namegroups.csv` there). The `Data` folder holds
-`NCnamewordcounts.csv` and `namegroups.csv`, and optionally `USCENSUSnamewordcounts.csv` and
-`matchadjustments.csv` (created on the first Save; defaults until then). No `NameTools.defaults.json`
-is needed: each app finds `Data` in its own folder. On Linux the folder must be named exactly `Data`,
-and a zip made on Windows loses the executable permission, so use a `.tar.gz` or run `chmod +x`.
-
-The graphics libraries are inside the file and are unpacked on first run (to `%TEMP%\.net` on
-Windows, `~/.net` on Linux), so the first start is a little slower. A copy run somewhere with no `Data` folder above it still
-starts: the status bar says what it could not find, and **File > Open Word Counts** and **Browse...**
-(or **File > Open Groupings**) open the files.
-
-On Windows 11 the Linux build runs in WSL, where WSLg shows its window on the Windows desktop:
-
-```
+```bash
 wsl -d Ubuntu-24.04 -e "/mnt/<drive>/<path to repository>/tools/publish/linux-x64/SimplifiedNameGrouper"
 ```
 
-A minimal Linux needs only `libx11-6 libice6 libsm6 libfontconfig1 libicu74 fonts-dejavu-core`
-(`apt-get install --no-install-recommends ...`). The app bundles its own UI font (Inter).
+No data is copied into the publish folder, because the apps find the repository's `Data` folder above it. To give the apps to someone else, put a `Data` folder beside them, in a place where they can save files. It needs `NCnamewordcounts.csv` and `namegroups.csv`; `USCENSUSnamewordcounts.csv` and `matchadjustments.csv` are optional. For Linux, keep the folder name exactly `Data`, and pack everything as a `.tar.gz` so that the apps stay executable.
+
+### Projects
+
+The tools have their own solution, and are not part of `SoftWx.Match.sln` or the NuGet package. They are built against the library's source in this repository; its path is set once, in `Directory.Build.props`.
+
+| Folder | Contents |
+|---|---|
+| `SimplifiedNameGrouper/` | The Simplified Name Grouper's window |
+| `WordMatchVisualizer/` | The Word Match Visualizer's window |
+| `NameTransform/` | The `transform` command-line tool |
+| `WordCountsBuilder/` | The WordCountsBuilder command-line tool |
+| `NameTools.Core/` | Everything that isn't UI: word counts, groupings files, matching, settings, and the logic behind the windows |
+| `NameTools.Core.Test/` | Unit tests for `NameTools.Core` (MSTest) |
+| `NameTools.Avalonia/` | UI parts that both desktop apps use (Avalonia): message box, file dialogs, styles, and theme colors |
 
 ## Simplified Name Grouper
 
-Edits a groupings file, which links `SimplifiedWord` keys: nicknames, spelling variants, names from
-other languages, and abbreviations. Its panes are resizable, and the **View > Theme** menu picks
-System, Light or Dark (System follows the operating system's setting, and is light under WSL, which
-has none). In both apps, the light theme has a light grey window with white lists and menus, and the dark
-theme's menus are lighter than its lists, with a visible border. **Browse...** next to the
-groupings path opens another groupings file, like **File > Open Groupings**.
+Edits a groupings file, `Data/namegroups.csv` by default. Each row of the file, called a mapping, links two `SimplifiedWord` keys that are spelling variants, nicknames, cultural equivalents, or abbreviations of each other.
 
-- Type a **Primary Name** and a **Name to Group**. Each shows its simplified key and its bucket's
-  words by popularity (total, given and family counts), and the groups the key is in. The primary
-  list also shows each group the key heads, with that group's words, ordered by reason (Spelling,
-  Nickname, Cultural, Abbreviation), then similarity, then the group's population.
-- If the Name to Group key is a member of one of those groups, each other member shows, in blue
-  italics, the similarity the two have through the main key: for example
-  `bil ↔ wilaim = 0.931  (0.95 × 0.98)`.
-- The edit area on the right follows the two names. If their keys are already grouped, it edits
-  that row (**Save** and **Delete**). Otherwise it adds a new row (**Add**). Choosing a reason when
-  adding fills in its default similarity: Spelling 0.95, Nickname 0.90, Cultural 0.85, Abbreviation
-  0.85. Editing keeps the saved similarity. Type a similarity, or use the up/down arrows just to its
-  right or the Up/Down keys to go to the next multiple of 0.05 (from 0.92, up to 0.95 or down to
-  0.90), from 0.05 to 1.00. The arrows hold to repeat; a second press within 0.3 s, as in a double
-  click, is ignored. The mouse wheel over it changes it by 0.01, from 0.01 to 1.00.
-- **Reviewing**: each mapping records the day a person last reviewed it. Saving or adding a mapping
-  in the Grouper counts as reviewing it, and stamps today's date. The edit area shows *Reviewed
-  2026-12-10* or *Not reviewed*. When the row is unchanged, its Save button reads **Reviewed** and
-  just stamps the date (greyed out if the row is already reviewed). Ctrl+Enter does the same from
-  anywhere in the window, even while typing a similarity. A second Save or Reviewed within 0.4 s of the last is ignored, so a double click doesn't also review the next mapping.
-- **View > Review List** (Ctrl+R; hidden until you first turn it on) shows a list of the mappings on the left, sorted by their example
-  words (such as *andrew → andy*), with the keys, reason, similarity and any review date under each.
-  **Unreviewed** (the default) lists only mappings not yet reviewed, so the list is what is left to
-  do; **All** lists every mapping, with ✓ on reviewed ones. Click a mapping (or move with the arrow
-  keys) to edit it. With the list shown, Save, Reviewed or Delete moves straight on to the next
-  unreviewed mapping (Delete clears the names if none is left). Right-click > **Mark Unreviewed** clears the date of the mapping being edited. Whether the
-  list is shown, and which filter, are remembered.
-- Click a group's key in the primary list to edit that grouping: its example word goes in Name to
-  Group. Click one of the group's words to do the same with that word. Click a row in a
-  **Groups containing simple name** list to fill in both names from it.
-- **Population note**: when a Spelling member of the primary's group has a more popular canonical
-  word (the bold, most popular word of its bucket) than the primary's, a yellow note under the
-  primary's simple name names the most popular one, such as *steven has the highest population in
-  the group: 975,409, vs 674,926 for stephen.* Click it to put that name in Name to Group.
-  When adding a Spelling grouping, the status bar warns before you add if the name to group is more
-  popular than the primary (*Consider making steven the primary*). If the name to group also heads a
-  group, the two warnings become one (*Consider grouping stephen to steven instead*). If the pair is
-  already grouped the other way round, the warning says that instead of suggesting it. Other warnings,
-  such as the primary already being a member of another group, still show on their own lines.
-- **⇄ Switch** (beside Primary Name, shown only when the two names are grouped by a Spelling row)
-  makes the name to group the primary. Their row is reversed (similarity, reason and note kept, the
-  examples swapped, stamped reviewed today), and every other row of the group, of any reason, moves
-  to the new primary with its similarity, reason, note and review date. Rows where either name is a
-  member of some other group are not changed. It asks first, and when the new primary's canonical
-  word is not the group's most popular, the question says so and gives both populations. It is
-  refused if the new primary already heads a row for a member of the group: delete or regroup that
-  mapping first. The whole switch is saved at once, with a `.bak`.
-- Changing the names, opening or reloading a file, or closing the window while a row has unsaved
-  changes first asks whether to discard them. Cancel keeps the names and the changes.
-- Rules: `main` + `simplified` is unique and the two must differ. Group only to the canonical key.
-  A key that heads one group may be a member of another: the app warns but allows it.
-- **New mappings** prepared outside the app go in a separate file beside the groupings file:
-  `namegroups.new.csv` for `namegroups.csv` (see *Proposing new mappings* below). The Grouper
-  ingests it whenever it opens the groupings file (at startup, on **File > Reload** and on
-  **File > Open Groupings**), and on **File > Ingest New Mappings** (enabled when the file has rows).
-  Ingesting adds the new mappings unreviewed, skips any already present unchanged, and for a row that
-  would change an existing mapping shows both versions and asks: **Replace** (the mapping then needs
-  review) or **Keep Existing**. The file is then renamed to `namegroups.new.csv.bak`. A new-mappings
-  file with an invalid row is not ingested at all: a dialog lists the problems, as when opening a
-  groupings file, and the file stays for fixing.
-- Every change is saved at once. The previous file is first copied to `<file>.bak`. Row order is
-  kept, and a new row goes after the last row with the same `main`. If a save fails, the change is
-  undone in the app.
+To open a different groupings file, use **File > Open Groupings** or **Browse...**, or give its path as a command-line argument. **File > New Groupings** starts an empty one.
 
-### Files
+The panes can be resized. **View > Theme** switches between System, Light, and Dark (System follows the operating system's setting, and is light under WSL).
 
-- **Default files**: `NameTools.defaults.json` in this folder names the word counts, groupings and
-  adjustments files both apps open unless you have chosen others. It is plain text (JSON with `//`
-  comments), read at startup and on **File > Reload**, so it can be edited without rebuilding. Paths
-  are relative to that file's folder, or absolute. The apps find it in their own folder or the
-  nearest folder above it. A path left out or empty, or a missing or unreadable file (reported in
-  the status bar), falls back to the file of the standard name in the nearest `Data` folder.
-- **Your choices**: a file you open with **File > Open...** is remembered (in the settings below)
-  and used instead of the default. Opening the default file itself, or **File > Use Default Word
-  Counts**, goes back to following the defaults file.
-- **Groupings**: by default `../Data/namegroups.csv`. **File > Open Groupings** opens
-  any other file, and **File > New Groupings** creates an empty one. Format: UTF-8 without a BOM (one is read too), CRLF (LF is read too, as git may check the file out with LF), header row, RFC 4180 quoting; columns
-  `main,simplified,similarity,reason,main_example,example,note,reviewed`, found by name. `reviewed` is
-  the review date as `yyyy-MM-dd` (such as `2026-12-10`), or empty if not reviewed; files without
-  the column are read as unreviewed, and the column is added on the next save. Files whose `similarity` column has its old name, `strength`,
-  are read too, and the next save renames it. Other columns (such
-  as the old `bucket_people` and `bucket_words`) are ignored and left out when saving. In Excel, open
-  the file with **Data > From Text/CSV** and choose UTF-8, or accented letters may be garbled.
-- A file with invalid rows is not opened. A dialog lists each problem with the row's line number and
-  raw text, and the previously open file stays open.
-- **Word counts**: by default `../Data/NCnamewordcounts.csv`. **File > Open Word Counts** chooses
-  another. If none is found, the status bar says so and the app works without counts. Keys are computed with `Transform.SimplifiedWord` at
-  startup, so they always match the library's current rules.
-- **Settings**: `%LOCALAPPDATA%\SoftWx\SimplifiedNameGrouper\settings.json` on Windows,
-  `~/.local/share/SoftWx/SimplifiedNameGrouper/settings.json` on Linux.
+### Looking up names
+
+Type a **Primary Name** and a **Name to Group**. For each one, the app shows:
+
+- its simplified key
+- its *bucket*: all the words with that key, most popular first, with their total, given-name, and family-name counts. The most popular word is in bold and is called the bucket's **canonical word**.
+- the groups that the key is a member of
+
+The primary list also shows each group that the key heads, with the words of that group. They are ordered by reason (Spelling, Nickname, Cultural, Abbreviation), then similarity, then population.
+
+- Click a group's key or one of its words in the primary list to put it in Name to Group.
+- Click a row in **Groups containing simple name** to fill in both names from it.
+- If the Name to Group key is a member of one of the primary's groups, each other member shows, in blue italics, the similarity that the two have through the main key, such as `bil ↔ wilaim = 0.931  (0.95 × 0.98)`.
+
+### Adding and editing mappings
+
+The edit area on the right follows the two names. If they are already grouped, it edits that mapping (**Save** and **Delete**). Otherwise it adds a new one (**Add**).
+
+- **Reason:** when you add a mapping, choosing a reason fills in its default similarity: Spelling 0.95, Nickname 0.90, Cultural 0.85, Abbreviation 0.85. When you edit one, the saved similarity is kept.
+- **Similarity:** type it, or use the arrow buttons (hold to repeat) or the Up and Down keys to go to the next multiple of 0.05, from 0.05 to 1.00. From 0.92, that is up to 0.95 or down to 0.90. The mouse wheel changes it by 0.01, from 0.01 to 1.00.
+- **Rules:** the two keys must differ, and the same mapping can't be added twice. Group each name straight to the key that heads its group. A key that heads one group can also be a member of another; the status bar warns about it but allows it.
+- **Saving:** Add, Save, and Delete write to the groupings file right away, after copying the previous file to `<file>.bak`. Rows keep their order, and a new row goes after the last one with the same main key. If a save fails, the change is undone in the app.
+- **Unsaved edits:** if you change the names, open or reload a file, or close the window before saving, the app asks whether to discard them.
+
+A quick second click on the arrow buttons (within 0.3 s) or on Save or Reviewed (within 0.4 s) is ignored, so that a double-click doesn't change or review something twice.
+
+### Reviewing mappings
+
+Each mapping records the day a person last reviewed it. The edit area shows it as *Reviewed 2026-12-10* or *Not reviewed*.
+
+- Adding or saving a mapping stamps it with today's date.
+- If you haven't changed the mapping, the Save button reads **Reviewed** and only stamps the date. It is disabled if the mapping is already reviewed.
+- `Ctrl+Enter` does the same as Save or Reviewed from anywhere in the window, even while you are typing a similarity.
+
+**View > Review List** (`Ctrl+R`) shows the mappings on the left, sorted by their example words (`andrew → andy`). It is hidden until you first turn it on.
+
+- **Unreviewed** (the default) lists what is left to review. **All** lists every mapping, with `✓` on the reviewed ones.
+- Click a mapping, or move to it with the arrow keys, to edit it.
+- After Save, Reviewed, or Delete, the app moves on to the next unreviewed mapping. If none is left, Delete clears the names.
+- Right-click and choose **Mark Unreviewed** to clear the review date of the mapping being edited.
+- The app remembers whether the list is shown, and which filter it uses.
+
+### Choosing the primary name
+
+The app suggests making the most popular spelling the primary, and can switch the primary for you:
+
+- **Population note:** if a Spelling member of the group has a more popular canonical word than the primary, a yellow note under the primary's simple name says so, such as *steven has the highest population in the group: 975,409, vs 674,926 for stephen*. Click the note to put that name in Name to Group.
+- **Warnings when adding:** the status bar warns if the name to group is more popular than the primary (*Consider making steven the primary*). If that name also heads a group, it says *Consider grouping stephen to steven instead*. It also tells you if the pair is already grouped the other way around.
+- **⇄ Switch:** makes the name to group the primary. The button is beside Primary Name, and appears only when the two names are linked by a Spelling mapping.
+
+Switch asks before it changes anything. If the new primary's canonical word isn't the most popular in the group, the question says so and shows both populations. Then:
+
+- The mapping between the two is reversed. It keeps its similarity, reason, and note, its examples are swapped, and it is stamped as reviewed today.
+- Every other mapping headed by the old primary, whatever its reason, moves to the new primary. It keeps its similarity, reason, note, and review date.
+- Mappings where either name is a member of some other group don't change.
+- Everything is saved at once, with a `.bak` copy of the previous file.
+
+Switch is refused if the new primary already heads a mapping for a member of the group. Delete or regroup that mapping first.
+
+### Ingesting new mappings
+
+Mappings prepared outside the app, for example by a program or an AI agent, go in a file named `namegroups.new.csv` beside `namegroups.csv` (or `<name>.new.csv` for another groupings file). The Grouper ingests that file whenever it opens or reloads the groupings file, including at startup. You can also choose **File > Ingest New Mappings**, which is enabled when the file has rows.
+
+- New mappings are added as unreviewed. Mappings that are already there, unchanged, are skipped.
+- If a row would change an existing mapping, the app shows both versions and asks: **Replace**, which marks the mapping as unreviewed, or **Keep Existing**.
+- Afterwards, the file is renamed to `namegroups.new.csv.bak`.
+- If any row is invalid, nothing is ingested. A dialog lists every problem, so that you can fix the file.
 
 ### Proposing new mappings
 
-Do not edit `Data/namegroups.csv` (in the repository's root `Data` folder, beside `tools/`). Write proposed mappings to
-`Data/namegroups.new.csv` (create it
-if it does not exist, otherwise append to it); the Grouper adds them to `namegroups.csv` and a
-person reviews them there.
+Do not edit `Data/namegroups.csv`. Write proposed mappings to `Data/namegroups.new.csv` (create it if it does not exist, otherwise append to it). The Grouper ingests them into `namegroups.csv`, and a person reviews them there.
 
-- Same format as the groupings file: UTF-8, a header row, RFC 4180 quoting, columns
-  `main,simplified,similarity,reason,main_example,example,note` (a `reviewed` column is ignored).
-- `main` and `simplified` are `Transform.SimplifiedWord` keys and must differ; `similarity` is above 0
-  and up to 1 with at most two decimals; `reason` is Spelling, Nickname, Cultural or Abbreviation;
-  `main_example` and `example` are common words with those keys. No two rows for the same keys.
-- Start from the default similarity for the reason: Spelling 0.95, Nickname 0.90, Cultural 0.85,
-  Abbreviation 0.85 (the Grouper's defaults). Go lower for a weaker link. Use 1.00 only when the two
-  keys should count as one name; never go above 1.00.
-- Don't raise a similarity because a key is short (1 to 3 letters): the Visualizer's short-key penalties
-  lower those links on purpose. Set the similarity for how alike the names are.
-- To change an existing mapping, write its whole row, changed, to the new-mappings file. The person
-  ingesting is asked whether to replace the existing mapping.
-- Mappings cannot be deleted this way; a person deletes them in the Grouper.
-- If one row is invalid, nothing in the file is ingested until it is fixed.
+- Use the same CSV format as the groupings file: UTF-8, a header row, RFC 4180 quoting, and the columns `main,simplified,similarity,reason,main_example,example,note`. A `reviewed` column is ignored.
+- `main` and `simplified` must be two different `Transform.SimplifiedWord` keys, and no two rows may have the same pair.
+- `similarity` must be above 0 and at most 1, with at most two decimals. Start from the default for the reason (Spelling 0.95, Nickname 0.90, Cultural 0.85, Abbreviation 0.85) and go lower for weaker links. Use 1.00 only when the two keys should count as one name.
+- Do not raise a similarity because a key is short (1 to 3 letters). The Word Match Visualizer lowers those links on purpose. Set the similarity for how alike the names are.
+- `reason` must be Spelling, Nickname, Cultural, or Abbreviation.
+- `main_example` and `example` should be common words that have those keys.
+- To change an existing mapping, write its whole row with the changes. The person ingesting it is asked whether to replace the existing one.
+- Mappings cannot be deleted this way. Delete them in the Grouper.
+- One invalid row stops the whole file from being ingested until it is fixed.
 
 ## Word Match Visualizer
 
-Shows which name words best match a typed word, and why. Type a **Name Word**: it is normalized the
-way the word counts file was, and its simplified key and counts are shown. The list fills with the
-best-matching words, each with its similarity, the method that gave
-it (for a name group, its reason too, such as *Group-Nickname*, when one reason describes the link), its simplified key and its popularity. If the typed word is in the word counts, it comes first, with a
-similarity of 1 and the method *Exact*; penalties and checkboxes don't affect it. **Show up to** under the list sets how many, including that one: pick a
-number or type any from 1 to 10,000 (default 100, remembered between sessions; an invalid entry is
-outlined in red and the last valid number stays in use). The search runs on every keystroke over
-every word in the counts file (about 0.3 s for the ~195,000 words of the Census file in a debug build); a new keystroke
-cancels the search in progress.
+Shows which name words best match a word you type, and how each method reached its similarity.
 
-Every word is compared by each method, and that method's **confidence penalty** is subtracted from its
-**raw similarity** (0 to 1), which gives the **similarity** shown; a result below 0 counts as 0. Only the raw
-similarity is what the library returns or the groupings file holds. A penalty takes the same amount off every one, so
-a method can give at most 1 − its penalty, and its similarities keep the same spacing. The highest similarity
-wins; a tie between methods goes to the one listed first below, and a tie between words goes to the
-more popular word. The list, the detail panel and the penalties editor all use this order.
+Type a **Name Word**. It is normalized and standardized the same way as the words in the word counts file, and its simplified key and counts are shown. Each keystroke starts a new search of every word in that file.
 
-The penalties below are the built-in defaults, which the **Defaults** button restores. The
-`matchadjustments.csv` that comes with the apps has the same values until you save your own.
+If the word is in the word counts, it comes first, with a similarity of 1 and the method *Exact*. Penalties and checkboxes don't affect it. **Show up to** sets how many results are listed, including that one: 1 to 10,000, with a default of 100. The app remembers it. An invalid number is outlined in red, and the last valid one stays in use.
+
+The Visualizer only reads the groupings file, and uses all of its links, reviewed or not, so you can see the effect of a candidate before approving it. To change the groupings, edit them in the Grouper, then press `F5` (**File > Reload**) in the Visualizer. The theme works as in the Grouper.
+
+### How similarity is worked out
+
+Each method gives a pair of words a **raw similarity** from 0 to 1. A **confidence penalty** is then subtracted from it, because some methods can be trusted more than others. The result is the **similarity** shown, never below 0. So a method can give at most 1 minus its penalty.
+
+The highest similarity wins. If two methods tie, the one listed first in this table wins. If two words tie, the more popular word comes first.
 
 | Method | Raw similarity | Default penalty |
 |---|---|---|
-| Simplified name | 1.0 when both words have the same simplified key | 0.04 |
-| Name group | From the groupings file (not chained further): one key heads a group and the other is a member: the member's similarity. Both keys are members of the same group: the product of their similarities. | 0.05 |
+| Simplified name | 1.0 when both words have the same `SimplifiedWord` key | 0.08 |
+| Name group | The mapping's similarity when one key heads a group and the other is a member of it. When both are members of the same group, the product of their two similarities. Links are not followed any further. The list also shows the reason when a single one describes the link, such as *Group-Nickname*. | 0.09 |
 | Bigram | `Similarity.BigramDice`: 2 × shared adjacent pairs / total pairs | 0.12 |
-| Sorted bigram | `new BigramDice(sortPairs: true)`: as Bigram, but each pair's letters are sorted (so `th` matches `ht`) and the first letter counts as a pair of its own | 0.12 |
-| Editex | `Similarity.Editex` (Zobel & Dart): 1 − cost / (2 × longer length), counting a run of the same letter once in each length (`llamma` counts as 4). Swapping letters in the same sound group (such as `c k q`, `m n`, `d t`) costs 1, other swaps cost 2. Inserting or deleting a letter costs 0 if it repeats the letter before it (so `allan` and `alan` get 1.0), 1 if it is in the same sound group as that letter or follows h or w, and 2 otherwise | 0.15 |
+| Sorted bigram | `new BigramDice(sortPairs: true)`: like Bigram, but each pair's letters are sorted (so `th` matches `ht`), and the first letter counts as a pair of its own | 0.12 |
+| Editex | `Similarity.Editex`: 1 − cost / (2 × longer length), counting a run of the same letter once in each length (`llamma` counts as 4). Swapping letters in the same sound group (such as `c k q`, `m n`, or `d t`) costs 1; other swaps cost 2. Inserting or deleting a letter costs 0 if it repeats the letter before it (so `allan` and `alan` get 1.0), 1 if it is in the same sound group as that letter or follows `h` or `w`, and 2 otherwise. | 0.15 |
 | Damerau | `Similarity.DamerauOSA`: 1 − edits / longer length | 0.15 |
-| Jaro-Winkler | `Similarity.JaroWinkler`: matching letters within a window, transpositions, and a boost for a common prefix of up to 4 letters | 0.22 |
-| Amphone | `Amphone.Match` on codes of up to 5 characters (see **Amphone length** below): 1.0 if the codes are equal | 0.22 |
-| Double Metaphone | `DoubleMetaphone.Match` on codes of up to 6 characters: 1.0 if the primary codes are equal (strong), 0.9 if one word's primary equals the other's alternate (normal), 0.8 if only the alternates are equal (minimal) | 0.25 |
+| Jaro-Winkler | `Similarity.JaroWinkler`: matching letters that are near each other, transpositions, and a boost for a shared prefix of up to 4 letters | 0.22 |
+| Amphone | `Amphone.Match`: 1.0 when the codes are equal | 0.22 |
+| Double Metaphone | `DoubleMetaphone.Match`: 1.0 when the primary codes are equal (strong), 0.9 when one word's primary code equals the other's alternate (normal), 0.8 when only the alternates are equal (minimal) | 0.25 |
 
-**Short-key penalties.** Buckets with short simplified keys hold together less well: nearly every
-1-letter key is an initial, a suffix (I, II, III) or junk, and 2-letter buckets often hold names that
-don't belong together (`an`: Ann, Anh, Ahn). So a key of 1, 2 or 3 letters adds a penalty (defaults
-0.20, 0.10 and 0.05; none from 4 letters up):
+### Short-key penalties
 
-- Simplified name: added once, for the shared key. Ann → An (key `an`) gets 1.0 − (0.04 + 0.10) = 0.86.
-- Name group: added for each short key the link joins, since a poor fit in a short key's bucket is
-  just as likely a poor fit for whatever that key is linked to. Al → Ed through a 0.80 link (keys `al`
-  and `ed`) gets 0.80 − (0.05 + 0.10 + 0.10) = 0.55.
+Short simplified keys often bring together names that don't belong together. Most 1-letter keys are initials or suffixes, and a 2-letter key such as `an` covers Ann, Anh, and Ahn. So the Simplified name and Name group methods get an extra penalty for short keys: 0.20 for 1 letter, 0.10 for 2 letters, and 0.05 for 3 letters by default.
 
-- Click a word to see every method's raw similarity, penalty and similarity (such as `0.9000 − 0.15 = 0.7500`) and how it was reached: both simplified keys,
-  the group link (such as `wilaim ↔ bil = 0.931 (0.98 × 0.95), both in wiliam`), the edit count, the
-  shared bigrams (for sorted bigrams, `^` marks the first letter), the Jaro-Winkler matches, transpositions and prefix boost, the Editex cost, and both words' Amphone and Double Metaphone codes. The bold method is the one
-  that gave the similarity. An unchecked method is still shown here, dimmed and marked *(not in list)*,
-  so you can see what it would have given. The detail stays while the typed word is unchanged, even if new penalties
-  drop the word from the list.
-- **Confidence Penalties** (0 to 1) take effect as you type them; the list and detail update at once.
-  The checkbox before each method's name includes it in the match list (all are checked at first).
-  Unchecking a method leaves it out of the list but keeps its penalty, and dims its name and penalty
-  (still editable); checking it again brings it back with the same penalty. Which methods are checked is
-  remembered between sessions, like the code lengths, and is not part of the penalties file, so it
-  doesn't affect Save or Revert. A penalty of 1 also stops a method matching. Jaro-Winkler has a row to itself,
-  just above Amphone. The short-key penalties (**1 letter**, **2 letters** and
-  **3 letters**) share one row below the methods, under *Simple Name short word penalties*, with no checkbox; the detail panel shows how they add up,
-  such as `Penalty 0.04 + 0.10 for the 2-letter key an = 0.14.` A changed value is marked *changed*, and an invalid one is outlined in
-  red. **Save** copies the previous penalties file to `<file>.bak` first and writes the current values,
-  **Revert** puts back the saved values, and **Defaults** puts in the defaults (not saved until Save).
-  If a penalties file failed to load, its path stays shown and **Save** asks before replacing it.
-  Reloading, opening another penalties file or closing with unsaved changes asks first.
-- **DM Code length** (beside the Double Metaphone penalty) sets the Double Metaphone code length: pick or type 1 to 16 (default 6).
-  It takes effect at once and is remembered between sessions, not saved in the penalties file.
-  Philips' original length is 4; longer codes tell long words apart (at 4, christopher shares KRST
-  with ~500 words; at 6, with ~40) but change nothing for short words, whose codes are shorter anyway.
-  Every word's codes are worked out when the word counts load and when the length changes (well under
-  a second, even for the NC file), so a search only compares codes.
-- **Amphone length** (beside the Amphone penalty) does the same for Amphone codes: pick or type 1 to 16 (default 5).
-  4 matches a few more variants (delores and dolores), but also many more unrelated names (christopher
-  and christine); above 6 almost nothing changes.
-- The groupings file is read only here; edit it with the Grouper, then **File > Reload** (F5).
-- **Files**: the groupings, word counts and theme work as in the Grouper. The penalties file is
-  by default `../Data/matchadjustments.csv` (set in `NameTools.defaults.json`), with columns `method,penalty`
-  (the short-key penalties are the rows `ShortKey1`, `ShortKey2` and `ShortKey3`; a missing row gets its default);
-  **File > Open Penalties** chooses another. An older file with an `adjustment` column holds multipliers:
-  it is read as penalties of 1 − the multiplier, the status bar says so, and **Save** writes it as penalties. Settings are in `SoftWx/WordMatchVisualizer/settings.json`
-  in the same folder as the Grouper's.
+- **Simplified name:** added once, for the shared key. Ann → An (key `an`) gets `1.0 − (0.08 + 0.10) = 0.82`.
+- **Name group:** added for each short key that the link joins. Al → Ed through a 0.80 link (keys `al` and `ed`) gets `0.80 − (0.09 + 0.10 + 0.10) = 0.51`.
+
+### Seeing how a word matched
+
+Click a word in the list to see the raw similarity, penalty, and similarity of every method, such as `0.9000 − 0.15 = 0.7500`. The method that gave the word its similarity is in bold.
+
+The panel also shows how each method got there: both simplified keys, the group link, the number of edits, the shared bigrams (`^` marks the first letter in sorted bigrams), the Jaro-Winkler parts, the Editex cost, and both words' Amphone and Double Metaphone codes.
+
+Methods that you have unchecked are still shown, dimmed and marked *(not in list)*. The panel stays while the typed word is the same, even if a new penalty drops the word from the list.
+
+### Changing the penalties
+
+Type a new value (0 to 1) under **Confidence Penalties**, and the list and the panel update at once. The short-key penalties (**1 letter**, **2 letters**, and **3 letters**) are below the methods. A changed value is marked *changed*, and an invalid one is outlined in red.
+
+- **Save** writes the penalties file, after copying the previous one to `<file>.bak`. If that file couldn't be loaded, it asks before replacing it.
+- **Revert** goes back to the saved values.
+- **Defaults** fills in the built-in defaults, which aren't saved until you choose Save.
+- To leave a method out of the list, uncheck it. It keeps its penalty. The app remembers which methods are checked, but not in the penalties file. A penalty of 1 also stops a method from matching.
+- If you have unsaved penalties, the app asks before you reload, open another penalties file, or close the window.
+
+### Phonetic code lengths
+
+Longer codes tell more words apart, and shorter codes match more variants. Both lengths can be 1 to 16. They take effect at once, and the app remembers them, but not in the penalties file.
+
+- **DM Code length** (default 6) is for Double Metaphone. Its original length is 4, at which `christopher` shares the code `KRST` with about 500 words. At 6 it shares its code with about 40. Short words aren't affected.
+- **Amphone length** (default 5) is for Amphone. A length of 4 matches a few more variants, such as `delores` and `dolores`, but also unrelated names, such as `christopher` and `christine`. Above 6, almost nothing changes.
 
 ## Name Transform (`transform`)
 
-Shows each name as given, normalized (`NormalizeString`), standardized (`StandardizeName`) and as the
-`SimplifiedWord` key of each word, the same way the word counts files were built.
+Shows each name as given, normalized (`NormalizeString`), and standardized (`StandardizeName`), and then the `SimplifiedWord` key of each word. The word counts files are built the same way.
 
-```
+These examples leave out the `.\` or `./` in front of the name:
+
+```text
 transform "María Portillo-Gómez"          transform -g"María" -f"De La Cruz"
 full name=María Portillo-Gómez            given=María
 normalized=maria portillo gomez           normalized=maria
@@ -324,22 +277,115 @@ simplifiedWords=maria, portilo, gomes     simplifiedWords=maria
                                           simplifiedWords=dela, krus
 ```
 
-- Each argument is one name, shown separately in order; any number of full names and `-g` (given) or
-  `-f` (family) names can be mixed. Quote names with spaces.
-- `-g` and `-f` only label the output; all names are standardized the same way.
-- With no arguments it reads one name per line from the keyboard or a pipe (`exit` stops); a line
-  with options or quotes is read like a command line.
+| Argument | Meaning |
+|---|---|
+| `"full name"` | A full name |
+| `-g`, `--given` | Given names |
+| `-f`, `--family` | Family names |
+| `-h`, `--help` | Shows the usage |
 
-The logic is in `NameTools.Core` (`NameTransform`, `TransformCommand`).
+- Put quotes around a name that has spaces. You can give any number of names, and mix all three kinds.
+- `-g` and `-f` only label the output. All names are standardized the same way.
+- With no arguments, `transform` reads one name per line, from the keyboard or a pipe. Type `exit` or `quit` to stop. A line that has options or quotes is read like a command line.
 
-## Separation of logic and UI
+## WordCountsBuilder
 
-Each window's behavior is in a view model in `NameTools.Core` (`GrouperViewModel`,
-`VisualizerViewModel`) that uses no UI types; the matching itself (`WordMatcher`, `NameGroupIndex`,
-`MatchAdjustments`) is plain code with no view model either. It exposes properties (`INotifyPropertyChanged`),
-`ICommand`s, and UI-neutral list lines (`ListLine`, with a `TextEmphasis` for the bold or italic part).
-Dialogs go through `IDialogService`.
+Makes a word counts file, like the ones both desktop apps use, from a CSV file of person names. It isn't in the download, so you run it [from source](#building-and-running-from-source).
 
-A WinForms version would need only forms that bind to the same properties and commands (WinForms
-buttons and menu items have a `Command` property on .NET 7+), owner-drawn lists for `ListLine`, and a
-WinForms `IDialogService`. The unit tests drive the view models with a fake `IDialogService`.
+### Building a word counts file
+
+From the `tools` folder:
+
+```bash
+dotnet run --project WordCountsBuilder -c Release -- <names.csv> <wordcounts.csv> [--min-total N]
+```
+
+| Argument | Meaning |
+|---|---|
+| `<names.csv>` | The names to count, one person per row. The header row must have `givenNames` and `familyNames` columns; other columns are ignored. |
+| `<wordcounts.csv>` | The file to create or overwrite |
+| `--min-total N` | Leaves out words whose given-name and family-name counts add up to less than `N` |
+
+Each name is normalized with `Transform.NormalizeString`, standardized with `Transform.StandardizeName`, and split into words at the spaces. A word counts once per person in each column. The "no middle name" placeholders `NMN` and `NMI` are skipped, but suffixes such as `JR` and `III` are kept.
+
+The output has the columns `word,given,family`, with the most popular words first, and words with equal counts in order of the word. It is UTF-8 without a BOM, with LF line endings.
+
+`Data/NCnamewordcounts.csv` is based on this command's output, with no minimum, for 8,946,803 North Carolina voters.
+
+### Finding gaps in your own data
+
+The name groups most worth adding are those for the names your data contains most often. Once you have built a word counts file from your names (which lists the most common words first):
+
+1. Open it in both desktop apps with **File > Open Word Counts**.
+2. Working down from the top, type each word in the Word Match Visualizer. Look for variants and nicknames you know that are missing or have a low similarity, or that match only by a method such as Damerau rather than by simplified name or name group.
+3. Add the missing links in the Simplified Name Grouper, then press `F5` (**File > Reload**) in the Visualizer to see the effect.
+
+Pairs of records you already know are the same person are another good source: look for name words that differ between the two and aren't linked yet.
+
+## Data files and settings
+
+Both desktop apps use the same `Data` folder. In the download, it is beside the apps. In the repository, it is at the root, beside `tools`. The apps use the files where they are, so the Grouper saves its changes to the `namegroups.csv` in that folder.
+
+| File | Contents |
+|---|---|
+| `NCnamewordcounts.csv` | The default word counts: `word,given,family`. The apps only read it. They work out each word's simplified key when they load it, so the keys always match the library's current rules. |
+| `USCENSUSnamewordcounts.csv` | Another set of word counts in the same format. Open it with **File > Open Word Counts**. |
+| `namegroups.csv` | The name groups. See [Groupings file format](#groupings-file-format). |
+| `matchadjustments.csv` | The Visualizer's confidence penalties: `method,penalty`. It comes with the default penalties. If it is missing, the built-in defaults are used, and the first Save creates it. See [Penalties file format](#penalties-file-format). |
+| `WIKIDATAnames.csv` | Used only by the [database example](https://github.com/softwx/SoftWx.Match/blob/master/database/README.md), and not in the tools download |
+
+### Choosing other files
+
+- **In the apps:** open another file from the File menu, and the app remembers it. To go back to following the default, open the default file again, or choose **File > Use Default Word Counts**.
+- **For both apps at once:** edit `NameTools.defaults.json`, which names the default word counts, groupings, and penalties files. It is beside the apps in the download, and in `tools` in the repository. The apps read it at startup and on **File > Reload** (`F5`). Paths can be absolute, or relative to the folder it is in. The file can have `//` comments and trailing commas.
+
+If `NameTools.defaults.json` is missing, can't be read, or leaves out a path, the apps use the file with the standard name in the nearest `Data` folder, looking in their own folder and then upward. If they can't find a file, they still start, and the status bar says what is missing. If a word counts file can't be loaded, a dialog says why, and the counts already in use stay.
+
+Your choices are saved per user, in a separate file for each app (`SimplifiedNameGrouper` or `WordMatchVisualizer`):
+
+- Windows: `%LOCALAPPDATA%\SoftWx\<App>\settings.json`
+- Linux: `~/.local/share/SoftWx/<App>/settings.json`
+
+### Groupings file format
+
+The columns are `main,simplified,similarity,reason,main_example,example,note,reviewed`, found by name. `reviewed` is a date such as `2026-12-10`, or empty if the mapping hasn't been reviewed.
+
+- The file is saved as UTF-8 without a BOM, with CRLF line endings and RFC 4180 quoting. A BOM or LF line endings are also accepted.
+- A file with an invalid row isn't opened. A dialog lists each problem with its line number and text, and the file that was open stays open.
+- Older files are read too. A missing `reviewed` column means that nothing has been reviewed, and a column named `strength` is read as `similarity`. The next save updates both.
+- Any other column is ignored, and is dropped by the next save.
+- The library's unit tests also read `Data/namegroups.csv`, so keep its header row and columns.
+- To open the file in Excel, use **Data > From Text/CSV** and choose UTF-8. Otherwise accented letters may be garbled.
+
+### Penalties file format
+
+The columns are `method,penalty`. The rows `ShortKey1`, `ShortKey2`, and `ShortKey3` hold the short-key penalties. A missing row gets its default.
+
+An older file with an `adjustment` column holds multipliers. Each is read as a penalty of 1 minus the multiplier, the status bar says so, and the next Save writes penalties.
+
+### Data sources
+
+The two word counts files hold only totals for each word, not anyone's full name or record.
+
+- `NCnamewordcounts.csv`: based on the North Carolina State Board of Elections' publicly available [voter registration data](https://www.ncsbe.gov/results-data/voter-registration-data).
+- `USCENSUSnamewordcounts.csv`: based on the US Census Bureau's [first and last names from the 2020 Census](https://www.census.gov/topics/population/genealogy/data/2020_names.html). The Census Bureau removes the spaces from surnames before publishing them, so this file has joined surnames such as `delacruz` and `vandyke`.
+- `WIKIDATAnames.csv`: based on Wikidata given-name and family-name items, available under CC0.
+
+## Reusable code
+
+Two folders in `NameTools.Core` could be useful in your own app. They have no UI. Copy the whole folder, and add a reference to the SoftWx.Match library.
+
+| Folder | What it gives you | Also needs |
+|---|---|---|
+| `Data/` | Reads, edits, and writes groupings files such as `namegroups.csv`. Loads word counts files, and finds the words that share a simplified key, most popular first. Builds word counts from your own names. Reads and writes other CSV files. | |
+| `Matching/` | Finds the words that best match a word, using all nine methods and their penalties, and explains each similarity. Finds how two simplified keys are linked by name groups. | `Data/` |
+
+If your system stores name groups in a database rather than a CSV file, the Simplified Name Grouper source is also a good starting point for building an editor backed by your database.
+
+The code has the same MIT license as the library, so keep the header in each file and include a copy of the [license](https://github.com/softwx/SoftWx.Match/blob/master/LICENSE).
+
+### Using a different UI
+
+The logic behind each window is in the `ViewModels/` folder of `NameTools.Core`, separate from the UI. The main classes are `GrouperViewModel` and `VisualizerViewModel`. They offer their data through `INotifyPropertyChanged`, `ICommand`, and simple list lines (`ListLine`), and show dialogs through the `IDialogService` interface.
+
+So a WinForms version, for example, would need only forms bound to those properties and commands, lists that draw a `ListLine`, and its own `IDialogService`. The unit tests run the same view models with a fake `IDialogService`.

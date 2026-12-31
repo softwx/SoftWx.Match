@@ -1,6 +1,6 @@
 // Copyright © 2026 Steve Hatchett
 // SPDX-License-Identifier: MIT
-// Released under the MIT License the text of which appears at the end of this file.
+// Released under the MIT License. See the LICENSE file in the repository root.
 // <authors> Steve Hatchett
 
 using Avalonia;
@@ -18,14 +18,7 @@ namespace SoftWx.Match {
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) {
                 var window = new MainWindow();
                 var viewModel = new VisualizerViewModel(new AvaloniaDialogService(window));
-                window.DataContext = viewModel;
-                RequestedThemeVariant = Converters.ToThemeVariant(viewModel.Theme);
-                viewModel.PropertyChanged += (_, e) => {
-                    if (e.PropertyName == nameof(VisualizerViewModel.Theme)) {
-                        RequestedThemeVariant = Converters.ToThemeVariant(viewModel.Theme);
-                    }
-                };
-                window.Opened += async (_, _) => await viewModel.InitializeAsync();
+                ToolWindow.Connect(this, window, viewModel);
                 window.Closed += (_, _) => viewModel.Dispose();
                 desktop.MainWindow = window;
             }
@@ -33,22 +26,3 @@ namespace SoftWx.Match {
         }
     }
 }
-/*
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-*/

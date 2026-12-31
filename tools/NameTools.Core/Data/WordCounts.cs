@@ -1,6 +1,6 @@
 // Copyright © 2026 Steve Hatchett
 // SPDX-License-Identifier: MIT
-// Released under the MIT License the text of which appears at the end of this file.
+// Released under the MIT License. See the LICENSE file in the repository root.
 // <authors> Steve Hatchett
 
 using System;
@@ -34,11 +34,14 @@ namespace SoftWx.Match {
     /// <summary>Read-only word counts (a file such as <c>NCnamewordcounts.csv</c>), grouped into buckets by
     /// simplified key. Instances are immutable, so a new one can be loaded on a background thread.</summary>
     public sealed class WordCounts {
-        /// <summary>The file name of the default word counts, built from North Carolina voter names.</summary>
+        /// <summary>The file name of the default word counts, based on North Carolina voter names.</summary>
         public const string DefaultFileName = "NCnamewordcounts.csv";
 
-        /// <summary>The file name of the word counts built from US Census names, which also ship with the apps.</summary>
+        /// <summary>The file name of the word counts based on US Census names, which also ship with the apps.</summary>
         public const string CensusFileName = "USCENSUSnamewordcounts.csv";
+
+        // Room for this many lines is set aside when loading, about the size of the smaller file that ships.
+        private const int ExpectedLines = 200_000;
 
         private readonly Dictionary<string, NameWord> _byWord;
         private readonly List<NameWord> _words;
@@ -81,16 +84,16 @@ namespace SoftWx.Match {
         /// <exception cref="FileNotFoundException">The file does not exist.</exception>
         /// <exception cref="InvalidDataException">The file lacks a required column.</exception>
         public static WordCounts Load(string path) {
-            var lines = new List<string>(200_000);
+            var lines = new List<string>(ExpectedLines);
             string[] headers;
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             using (var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true)) {
                 headers = (reader.ReadLine() ?? "").Split(',');
                 for (string? line; (line = reader.ReadLine()) != null;) lines.Add(line);
             }
-            int wordCol = FindColumn(headers, "word");
-            int givenCol = FindColumn(headers, "given");
-            int familyCol = FindColumn(headers, "family");
+            int wordCol = CsvCodec.FindColumn(headers, "word");
+            int givenCol = CsvCodec.FindColumn(headers, "given");
+            int familyCol = CsvCodec.FindColumn(headers, "family");
             if (wordCol < 0 || givenCol < 0 || familyCol < 0) {
                 throw new InvalidDataException("A word counts file must have 'word', 'given' and 'family' columns.");
             }
@@ -172,37 +175,27 @@ namespace SoftWx.Match {
         public IReadOnlyList<NameWord> GetBucket(string? key) =>
             key != null && _buckets.TryGetValue(key, out var bucket) ? bucket : [];
 
+        /// <summary>Gets a bucket's canonical (most popular) word.</summary>
+        /// <param name="key">The simplified key.</param>
+        /// <returns>The word, or <see langword="null"/> if the key is empty or no word in its bucket has a count.</returns>
+        public NameWord? GetCanonicalWord(string? key) =>
+            key is { Length: > 0 } && GetBucket(key) is [{ Popularity: > 0 } first, ..] ? first : null;
+
+        /// <summary>Gets a name to show or type for a key: the example word if it has that key, else the bucket's
+        /// most popular word, else the key itself.</summary>
+        /// <param name="key">The simplified key.</param>
+        /// <param name="example">An example word for the key, or empty.</param>
+        /// <returns>The name.</returns>
+        public string NameFor(string key, string example) {
+            if (example.Length > 0 && GetKey(example) == key) return example;
+            var bucket = GetBucket(key);
+            return bucket.Count > 0 ? bucket[0].Word : key;
+        }
+
         /// <summary>Gets the summed counts of a key's bucket.</summary>
         /// <param name="key">The simplified key.</param>
         /// <returns>The bucket's totals, or zeros if the key has no words.</returns>
         public BucketTotals GetTotals(string? key) =>
             key != null && _totals.TryGetValue(key, out var totals) ? totals : default;
-
-        // Finds a header column by name, ignoring case and surrounding spaces; -1 if absent.
-        internal static int FindColumn(IReadOnlyList<string> headers, string name) {
-            for (int i = 0; i < headers.Count; i++) {
-                if (string.Equals(headers[i].Trim(), name, StringComparison.OrdinalIgnoreCase)) return i;
-            }
-            return -1;
-        }
     }
 }
-/*
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-*/

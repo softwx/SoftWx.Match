@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>PersonBuilder</AssemblyName>
+    <RootNamespace>SoftWx.Match.PersonBuilder</RootNamespace>
+    <Product>Person Builder</Product>
+    <Description>Generates a sample SQLite person-matching database for SoftWx.Match.</Description>
+    <Version>1.0.0</Version>
+    <!-- Inline static lookup arrays and command-line tables read better without analyzer noise. -->
+    <NoWarn>$(NoWarn);CA1861</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SoftWx.Match.NameDatabase.Test" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\ExampleDatabasePath.cs" Link="Shared\ExampleDatabasePath.cs" />
+    <Compile Include="..\Shared\NameUnits.cs" Link="Shared\NameUnits.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\NameDatabase\NameDatabase.csproj" />
+    <ProjectReference Include="..\PersonSearch\PersonSearch.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\sqlite\schema.sql" Link="sqlite\schema.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\lowweightwords.sql" Link="lowweightwords.sql" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Copied alongside schema.sql for educational inspection in publish/<rid>/ (applied via SearchSql.ApplyViews). -->
+    <None Include="..\PersonSearch\Sqlite\views.sql" Link="sqlite\views.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
+

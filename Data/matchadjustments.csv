@@ -1,6 +1,6 @@
 method,penalty
-SimplifiedName,0.04
-NameGroup,0.05
+SimplifiedName,0.08
+NameGroup,0.09
 Bigram,0.12
 SortedBigram,0.12
 Editex,0.15

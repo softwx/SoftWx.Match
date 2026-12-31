@@ -1,6 +1,6 @@
 // Copyright © 2026 Steve Hatchett
 // SPDX-License-Identifier: MIT
-// Released under the MIT License the text of which appears at the end of this file.
+// Released under the MIT License. See the LICENSE file in the repository root.
 // <authors> Steve Hatchett
 
 using System;
@@ -14,15 +14,18 @@ namespace SoftWx.Match {
     /// <summary>The main window. All behavior is in <see cref="GrouperViewModel"/>; this only forwards
     /// the events that have no command binding.</summary>
     public partial class MainWindow : Window {
+        // A press of a similarity arrow this soon after the last one is taken as a double click or a bouncing
+        // mouse button, and its clicks are ignored. Holding an arrow still repeats.
+        private const int ArrowRepeatPressMilliseconds = 300;
+
         private readonly Control[] _tabOrder;
-        private bool _closeConfirmed;
-        private bool _confirmingClose;
+        private long _lastArrowPress = long.MinValue / 2;
+        private bool _ignoreArrowPress;
 
         /// <summary>Creates the window.</summary>
         public MainWindow() {
             InitializeComponent();
             Opened += (_, _) => PrimaryNameBox.Focus();
-            Closing += OnClosing;
             // Tab goes across, then down, through the two panes (names, upper lists, lower lists), then
             // through the edit area on the right.
             _tabOrder = [BrowseButton, ReviewList, PrimaryNameBox, SecondaryNameBox, PrimaryList, SecondaryList,
@@ -35,12 +38,6 @@ namespace SoftWx.Match {
                 arrow.AddHandler(PointerPressedEvent, OnSimilarityArrowPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
             }
         }
-
-        // A press of a similarity arrow this soon after the last one is taken as a double click or a bouncing
-        // mouse button, and its clicks are ignored. Holding an arrow still repeats.
-        private const int ArrowRepeatPressMilliseconds = 300;
-        private long _lastArrowPress = long.MinValue / 2;
-        private bool _ignoreArrowPress;
 
         private void OnSimilarityArrowPressed(object? sender, PointerPressedEventArgs e) {
             long now = Environment.TickCount64;
@@ -131,46 +128,5 @@ namespace SoftWx.Match {
         private void OnPopulationNoteTapped(object? sender, TappedEventArgs e) {
             if (DataContext is GrouperViewModel { PopulationNote: { } line } vm) vm.SelectLineCommand.Execute(line);
         }
-
-        // Asks before closing over unsaved edits. Closing is canceled while the question is asked,
-        // then done again if the user chooses to discard.
-        private async void OnClosing(object? sender, WindowClosingEventArgs e) {
-            if (_closeConfirmed) return;
-            // Defensive reentrancy guard: prevent duplicate modals if Close/Alt+F4 fires while awaiting confirmation.
-            if (_confirmingClose) {
-                e.Cancel = true;
-                return;
-            }
-            if (DataContext is not GrouperViewModel { HasUnsavedEdits: true } vm) return;
-            e.Cancel = true;
-            _confirmingClose = true;
-            try {
-                if (await vm.ConfirmDiscardEditsAsync()) {
-                    _closeConfirmed = true;
-                    Close();
-                }
-            } finally {
-                _confirmingClose = false;
-            }
-        }
     }
 }
-/*
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-*/

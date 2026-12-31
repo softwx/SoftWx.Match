@@ -1,6 +1,6 @@
 // Copyright © 2026 Steve Hatchett
 // SPDX-License-Identifier: MIT
-// Released under the MIT License the text of which appears at the end of this file.
+// Released under the MIT License. See the LICENSE file in the repository root.
 // <authors> Steve Hatchett
 
 using System;
@@ -105,7 +105,7 @@ namespace SoftWx.Match {
             using (var reader = new StreamReader(inputPath, Encoding.UTF8, detectEncodingFromByteOrderMarks: true)) {
                 string header = reader.ReadLine() ?? throw new InvalidDataException($"{inputPath} is empty.");
                 var columns = SplitLine(header, 1);
-                int given = FindColumn(columns, GivenColumn), family = FindColumn(columns, FamilyColumn);
+                int given = FindRequiredColumn(columns, GivenColumn), family = FindRequiredColumn(columns, FamilyColumn);
                 int needed = Math.Max(given, family) + 1;
                 int lineNumber = 1;
                 for (string? line; (line = reader.ReadLine()) != null;) {
@@ -143,12 +143,11 @@ namespace SoftWx.Match {
             return _seen.Count;
         }
 
-        // Finds a required header column index by name (case-insensitive) or throws if missing.
-        private static int FindColumn(IReadOnlyList<string> columns, string name) {
-            for (int i = 0; i < columns.Count; i++) {
-                if (string.Equals(columns[i].Trim(), name, StringComparison.OrdinalIgnoreCase)) return i;
-            }
-            throw new InvalidDataException($"The header has no {name} column. It needs {GivenColumn} and {FamilyColumn}.");
+        // Finds a required header column; throws if it is missing.
+        private static int FindRequiredColumn(IReadOnlyList<string> columns, string name) {
+            int index = CsvCodec.FindColumn(columns, name);
+            return index >= 0 ? index
+                : throw new InvalidDataException($"The header has no {name} column. It needs {GivenColumn} and {FamilyColumn}.");
         }
 
         // Splits one CSV line; a quoted field may hold commas and doubled quotes.
@@ -160,22 +159,3 @@ namespace SoftWx.Match {
         }
     }
 }
-/*
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-*/

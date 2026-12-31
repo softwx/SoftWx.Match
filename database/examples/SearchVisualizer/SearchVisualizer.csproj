@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>SearchVisualizer</AssemblyName>
+    <RootNamespace>SoftWx.Match.SearchVisualizer</RootNamespace>
+    <Product>Search Visualizer</Product>
+    <Description>Interactive person search and blocking/scoring visualizer for the SoftWx.Match SQLite example database.</Description>
+    <Version>1.0.0</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\ExampleDatabasePath.cs" Link="Shared\ExampleDatabasePath.cs" />
+    <Compile Include="..\Shared\NameUnits.cs" Link="Shared\NameUnits.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PersonSearch\PersonSearch.csproj" />
+  </ItemGroup>
+
+</Project>
+

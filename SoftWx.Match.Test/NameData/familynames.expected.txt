@@ -717,7 +717,6 @@ Di Lello	di lello
 Di Sauro	di sauro
 Di Troia	di troia
 DiCamillo	dicamillo
-Diabo	diabo
 Diaz	diaz
 Diazguzman	diazguzman
 Dicle	dicle

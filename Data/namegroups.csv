@@ -11,7 +11,6 @@ jon,joao,0.75,Cultural,john,joao,,2026-12-10
 jon,gioveny,0.75,Cultural,john,giovanni,,2026-12-10
 jon,iven,0.70,Cultural,john,ivan,,2026-12-10
 jon,hans,0.70,Cultural,john,hans,,2026-12-10
-jon,ian,0.60,Cultural,john,ian,usually its own name,2026-12-10
 jon,jeoveny,0.75,Cultural,john,geovanny,a spelling of Giovanni,2026-12-16
 jon,joanes,0.80,Cultural,john,johannes,,2026-12-16
 james,jim,0.93,Nickname,james,jim,,2026-12-10
@@ -21,7 +20,6 @@ james,jaime,0.70,Cultural,james,jaime,,2026-12-10
 james,jaimes,0.95,Spelling,james,jaymes,,2026-12-10
 james,santiago,0.70,Cultural,james,santiago,distant - from Sant Yago (Saint James),2026-12-10
 james,diego,0.65,Cultural,james,diego,distant - form of Sant Yago (Saint James),2026-12-10
-james,jas,0.55,Abbreviation,james,jas,mostly Jazz and Jaz,2026-12-10
 daved,dave,0.95,Nickname,david,dave,,2026-12-10
 daved,davy,0.90,Nickname,david,davey,,2026-12-10
 daved,doved,0.85,Cultural,david,dovid,,2026-12-10
@@ -125,9 +123,9 @@ patrisia,pat,0.85,Nickname,patricia,pat,also Patrick,2026-12-10
 patrisia,paty,0.90,Nickname,patricia,patty,,2026-12-10
 patrisia,trish,0.90,Nickname,patricia,trish,,2026-12-10
 patrisia,trisia,0.90,Nickname,patricia,tricia,,2026-12-10
-patrisia,patrika,0.98,Spelling,patricia,patrica,,2026-12-10
 patrisia,patrise,0.75,Cultural,patricia,patrice,usually its own name,2026-12-10
 patrisia,patsy,0.85,Nickname,patricia,patsy,,2026-12-16
+patrisia,patrisha,0.98,Spelling,patricia,patrisha,,2026-12-29
 patrek,pat,0.85,Nickname,patrick,pat,also Patricia,2026-12-10
 andreu,andy,0.92,Nickname,andrew,andy,,2026-12-10
 andreu,dreu,0.85,Nickname,andrew,drew,,2026-12-10
@@ -242,6 +240,7 @@ kimberly,kim,0.90,Nickname,kimberly,kim,,2026-12-10
 jefry,jef,0.95,Nickname,jeffrey,jeff,,2026-12-10
 jefry,jeofry,1.00,Spelling,jeffrey,geoffrey,,2026-12-10
 jefry,jefery,1.00,Spelling,jeffrey,jeffery,,2026-12-10
+jefry,jeof,0.95,Nickname,jeffrey,geoff,,2026-12-27
 rebeka,beky,0.95,Nickname,rebecca,becky,,2026-12-10
 rebeka,beka,0.90,Nickname,rebecca,becca,,2026-12-10
 stefeny,stef,0.90,Nickname,stephanie,steph,,2026-12-10
@@ -253,9 +252,10 @@ amanda,mandy,0.90,Nickname,amanda,mandy,,2026-12-10
 ronald,ron,0.95,Nickname,ronald,ron,,2026-12-10
 ronald,rony,0.93,Nickname,ronald,ronnie,,2026-12-10
 laura,laury,0.75,Nickname,laura,laurie,,2026-12-10
+laura,lory,0.85,Nickname,laura,lori,,2026-12-27
 leuus,luis,1.00,Spelling,lewis,louis,,2026-12-10
 leuus,luigy,0.85,Cultural,lewis,luigi,,2026-12-10
-leuus,lu,0.85,Nickname,lewis,lou,,2026-12-10
+leuus,lu,0.75,Nickname,lewis,lou,,2026-12-27
 karel,karole,0.95,Spelling,carol,carole,,2026-12-10
 debora,deby,0.95,Nickname,deborah,debbie,,2026-12-10
 debora,deb,0.90,Nickname,deborah,deb,bucket includes Deeb,2026-12-10
@@ -265,6 +265,7 @@ kristina,tina,0.80,Nickname,christina,tina,,2026-12-10
 kristina,kris,0.80,Nickname,christina,chris,,2026-12-10
 kristina,kristy,0.85,Nickname,christina,christy,,2026-12-10
 ami,aimy,0.95,Cultural,amy,aimee,,2026-12-10
+ami,amy,0.95,Spelling,amy,amie,bucket for Amie includes Amey,2026-12-27
 jeorge,jorge,0.85,Cultural,george,jorge,,2026-12-10
 jeorge,jeorg,0.90,Cultural,george,georg,,2026-12-10
 jeorge,giorgio,0.85,Cultural,george,giorgio,,2026-12-10
@@ -340,7 +341,7 @@ kaitlen,katelen,1.00,Spelling,kaitlyn,katelyn,,2026-12-10
 kaitlen,katlen,0.97,Spelling,kaitlyn,katlyn,,2026-12-10
 sean,shaun,0.95,Spelling,sean,shawn,,2026-12-10
 judith,judy,0.90,Nickname,judith,judy,,2026-12-10
-raimond,rai,0.90,Nickname,raymond,ray,bucket includes Rae and Rai,2026-12-10
+raimond,rai,0.85,Nickname,raymond,ray,bucket includes Rae and Rai,2026-12-27
 raimond,ramen,0.75,Cultural,raymond,ramon,bucket includes Rahman,2026-12-10
 raimond,raimundo,0.85,Cultural,raymond,raymundo,,2026-12-10
 abigel,abi,0.90,Nickname,abigail,abby,,2026-12-10
@@ -407,7 +408,7 @@ reny,renaie,0.90,Spelling,renee,renaye,,2026-12-16
 eugene,jene,0.85,Nickname,eugene,gene,,2026-12-10
 eugene,eugenio,0.95,Cultural,eugene,eugenio,,2026-12-10
 jonathen,jonaten,0.95,Spelling,jonathan,jonatan,,2026-12-10
-luise,lu,0.80,Nickname,louise,lou,,2026-12-10
+luise,lu,0.70,Nickname,louise,lou,,2026-12-27
 luise,luisa,0.90,Cultural,louise,louisa,,2026-12-10
 rose,rosa,0.85,Cultural,rose,rosa,,2026-12-10
 rose,rosy,0.80,Nickname,rose,rosie,bucket includes Rossi,2026-12-10
@@ -520,7 +521,8 @@ oneal,oniel,0.98,Spelling,oneal,oneil,,2026-12-10
 lane,laine,0.95,Spelling,lane,layne,,2026-12-10
 lean,leane,1.00,Spelling,leann,leanne,,2026-12-10
 kuk,kuke,0.95,Spelling,cook,cooke,,2026-12-10
-gaile,gale,1.00,Spelling,gayle,gale,,2026-12-10
+gail,gale,1.00,Spelling,gail,gale,,2026-12-10
+gail,gaile,0.95,Spelling,gail,gayle,,2026-12-27
 atkins,adkins,0.95,Spelling,atkins,adkins,,2026-12-10
 vaughn,vaughen,1.00,Spelling,vaughn,vaughan,,2026-12-10
 pierse,pearse,0.97,Spelling,pierce,pearce,,2026-12-10
@@ -770,3 +772,25 @@ rian,riane,0.85,Spelling,ryan,ryanne,,2026-12-16
 rian,rion,0.95,Spelling,ryan,ryon,,2026-12-16
 gioveny,jeoveny,1.00,Spelling,giovanni,geovanny,,2026-12-16
 maria,mariea,0.97,Spelling,maria,mariea,,2026-12-16
+faie,fai,0.95,Spelling,faye,fay,bucket for Faye includes Fahey,2026-12-27
+liegh,lea,0.85,Spelling,leigh,lea,bucket for Lea includes Leah,2026-12-27
+kai,kaie,0.95,Spelling,kay,kaye,bucket for Kay includes Kai,2026-12-27
+rai,raie,0.95,Spelling,ray,raye,bucket for Ray includes Rae,2026-12-27
+jai,jaie,0.95,Spelling,jay,jaye,,2026-12-27
+gai,gaie,0.95,Spelling,gay,gaye,,2026-12-27
+mai,maie,0.90,Spelling,mae,maye,bucket for Mae includes May; Maye is also a family name,2026-12-27
+dai,daie,0.85,Spelling,day,daye,mostly family names,2026-12-27
+zoe,zoy,0.97,Spelling,zoe,zoey,bucket for Zoey includes Zoie,2026-12-27
+sky,ski,0.95,Spelling,skye,sky,,2026-12-27
+try,tre,0.90,Spelling,trey,tre,,2026-12-27
+ti,tie,0.95,Spelling,ty,tye,,2026-12-27
+lory,laury,0.95,Spelling,lori,laurie,,2026-12-27
+ted,tedy,0.95,Nickname,ted,teddy,,2026-12-27
+theodore,tedy,0.90,Nickname,theodore,teddy,,2026-12-27
+theodore,ted,0.90,Nickname,theodore,ted,,2026-12-27
+ian,iain,0.95,Spelling,ian,iain,bucket for Ian includes Yan,2026-12-27
+ian,ean,0.85,Spelling,ian,ean,bucket for Ian includes Yan,2026-12-27
+beau,bo,0.90,Spelling,beau,bo,,2026-12-27
+marien,mariane,0.95,Spelling,maryann,maryanne,also links Marian and Marianne,2026-12-28
+anmery,anemery,0.95,Spelling,annmarie,annemarie,,2026-12-28
+anmery,anamery,0.85,Spelling,annmarie,annamarie,,2026-12-28

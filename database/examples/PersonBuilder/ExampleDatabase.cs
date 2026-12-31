@@ -1,0 +1,187 @@
+// Copyright © 2026 Steve Hatchett
+// SPDX-License-Identifier: MIT
+// Released under the MIT License. See the LICENSE file in the repository root.
+// <authors> Steve Hatchett
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using SoftWx.Match.PersonBuilder.Sqlite;
+using SoftWx.Match.PersonSearch;
+
+namespace SoftWx.Match.PersonBuilder {
+    internal static class ExampleDatabase {
+        internal const string NcWordCountsFileName = "NCnamewordcounts.csv";
+        internal const string NameGroupsFileName = "namegroups.csv";
+        internal const string WikidataNamesFileName = "WIKIDATAnames.csv";
+
+        private static readonly string[] ExpectedNameGroupsHeader = [
+            "main", "simplified", "similarity", "reason", "main_example", "example", "note", "reviewed"
+        ];
+
+        /// <summary>Walks up from the application directory (and current working directory) to locate the repository root.</summary>
+        public static string? TryFindRepoRoot() {
+            foreach (string startDir in new[] { AppContext.BaseDirectory, Environment.CurrentDirectory }) {
+                if (string.IsNullOrEmpty(startDir)) continue;
+                for (DirectoryInfo? dir = new(startDir); dir != null; dir = dir.Parent) {
+                    if (File.Exists(Path.Combine(dir.FullName, "Data", NcWordCountsFileName))
+                        && Directory.Exists(Path.Combine(dir.FullName, "database"))) {
+                        return dir.FullName;
+                    }
+                }
+            }
+            return null;
+        }
+
+        /// <summary>Locates the <c>Data/</c> folder beside the executable first, then walks up to the repository root.</summary>
+        public static string FindDataFolder() {
+            string localData = Path.Combine(AppContext.BaseDirectory, "Data");
+            if (File.Exists(Path.Combine(localData, NcWordCountsFileName))
+                && File.Exists(Path.Combine(localData, WikidataNamesFileName))
+                && File.Exists(Path.Combine(localData, NameGroupsFileName))) {
+                return localData;
+            }
+            string? root = TryFindRepoRoot();
+            if (root != null) {
+                string data = Path.Combine(root, "Data");
+                if (Directory.Exists(data)) return data;
+            }
+            throw new DirectoryNotFoundException("Could not locate the Data/ folder (checked next to the executable and above it).");
+        }
+
+        /// <summary>Validates that <paramref name="dbPath"/> is safe to overwrite.</summary>
+        /// <exception cref="InvalidOperationException">The path points to a protected schema folder or to an
+        /// existing non-PersonBuilder file outside <c>database/examples/</c> without <paramref name="force"/>.</exception>
+        public static void ValidateWritableTarget(string dbPath, bool force) {
+            string fullPath = Path.GetFullPath(dbPath);
+            string? repoRoot = TryFindRepoRoot();
+            if (repoRoot != null) {
+                string sqliteDir = Path.GetFullPath(Path.Combine(repoRoot, "database", "sqlite"));
+                string sqlServerDir = Path.GetFullPath(Path.Combine(repoRoot, "database", "sqlserver"));
+                if (IsInsideDirectory(fullPath, sqliteDir) || IsInsideDirectory(fullPath, sqlServerDir)) {
+                    throw new InvalidOperationException(
+                        $"Refusing to write to protected folder under database/sqlite or database/sqlserver: '{fullPath}'.");
+                }
+            }
+
+            if (!File.Exists(fullPath) || force) return;
+
+            if (repoRoot != null) {
+                string examplesDir = Path.GetFullPath(Path.Combine(repoRoot, "database", "examples"));
+                if (IsInsideDirectory(fullPath, examplesDir)) return;
+            }
+
+            if (SqliteBuilderDatabase.IsPersonBuilderDatabase(fullPath)) return;
+
+            throw new InvalidOperationException(
+                $"Refusing to overwrite existing file '{fullPath}' because it is outside database/examples/ and was not created by PersonBuilder. " +
+                "Pass --force to overwrite it, or choose another --db path.");
+        }
+
+        /// <summary>Creates a new database at <paramref name="dbPath"/> and loads the name groups into it. This is the only
+        /// place that says which kind of database PersonBuilder creates.</summary>
+        public static (IBuilderDatabase Database, int NameGroupsLoaded) CreateFreshDatabase(string dbPath, string nameGroupsCsvPath, bool force) {
+            string fullPath = Path.GetFullPath(dbPath);
+            ValidateWritableTarget(fullPath, force);
+            if (!File.Exists(nameGroupsCsvPath)) {
+                throw new FileNotFoundException($"{NameGroupsFileName} was not found.", nameGroupsCsvPath);
+            }
+            // Read the name groups before replacing any existing database so a malformed CSV leaves the old file intact.
+            List<NameGroupCsvRow> nameGroups = ReadNameGroups(nameGroupsCsvPath);
+
+            string? directory = Path.GetDirectoryName(fullPath);
+            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+
+            var database = SqliteBuilderDatabase.Create(fullPath);
+            try {
+                database.AddNameGroups(nameGroups);
+                return (database, nameGroups.Count);
+            } catch {
+                database.Dispose();
+                throw;
+            }
+        }
+
+        /// <summary>Parses a single RFC-4180 CSV line into fields.</summary>
+        public static List<string> ParseCsvLine(string line) {
+            var fields = new List<string>(8);
+            var current = new StringBuilder();
+            bool inQuotes = false;
+            for (int i = 0; i < line.Length; i++) {
+                char c = line[i];
+                if (inQuotes) {
+                    if (c == '"') {
+                        if (i + 1 < line.Length && line[i + 1] == '"') {
+                            current.Append('"');
+                            i++;
+                        } else {
+                            inQuotes = false;
+                        }
+                    } else {
+                        current.Append(c);
+                    }
+                } else if (c == ',') {
+                    fields.Add(current.ToString());
+                    current.Clear();
+                } else if (c == '"' && current.Length == 0) {
+                    inQuotes = true;
+                } else {
+                    current.Append(c);
+                }
+            }
+            if (inQuotes) throw new FormatException($"Unterminated quoted field in CSV line: {line}");
+            fields.Add(current.ToString());
+            return fields;
+        }
+
+        private static List<NameGroupCsvRow> ReadNameGroups(string csvPath) {
+            using var reader = new StreamReader(csvPath, Encoding.UTF8);
+            ValidateNameGroupsHeader(reader, csvPath);
+
+            var rows = new List<NameGroupCsvRow>(1024);
+            int lineNumber = 1;
+            while (reader.ReadLine() is string line) {
+                lineNumber++;
+                if (string.IsNullOrWhiteSpace(line)) continue;
+                List<string> fields = ParseCsvLine(line);
+                if (fields.Count != ExpectedNameGroupsHeader.Length) {
+                    throw new InvalidDataException($"Line {lineNumber} in '{csvPath}' has {fields.Count} columns; expected {ExpectedNameGroupsHeader.Length}.");
+                }
+                if (!double.TryParse(fields[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double similarity)
+                    || !(similarity is > 0.0 and <= 1.0)) { // written this way to reject NaN too
+                    throw new InvalidDataException($"Line {lineNumber} in '{csvPath}' has invalid similarity '{fields[2]}' (expected 0 < similarity <= 1).");
+                }
+                string reason = fields[3];
+                if (reason is not (SearchParameters.GroupReasonSpelling or SearchParameters.GroupReasonNickname
+                    or SearchParameters.GroupReasonCultural or SearchParameters.GroupReasonAbbreviation)) {
+                    throw new InvalidDataException($"Line {lineNumber} in '{csvPath}' has unknown reason '{reason}'.");
+                }
+                rows.Add(new NameGroupCsvRow(fields[0], fields[1], similarity, reason, string.IsNullOrEmpty(fields[7]) ? null : fields[7]));
+            }
+            return rows;
+        }
+
+        private static void ValidateNameGroupsHeader(StreamReader reader, string csvPath) {
+            string? headerLine = reader.ReadLine() ?? throw new InvalidDataException($"'{csvPath}' is empty.");
+            List<string> header = ParseCsvLine(headerLine);
+            if (header.Count != ExpectedNameGroupsHeader.Length) {
+                throw new InvalidDataException($"Expected {ExpectedNameGroupsHeader.Length} columns in '{csvPath}', found {header.Count}.");
+            }
+            for (int i = 0; i < ExpectedNameGroupsHeader.Length; i++) {
+                if (!string.Equals(header[i], ExpectedNameGroupsHeader[i], StringComparison.Ordinal)) {
+                    throw new InvalidDataException(
+                        $"Unexpected header column {i} in '{csvPath}': expected '{ExpectedNameGroupsHeader[i]}', found '{header[i]}'.");
+                }
+            }
+        }
+
+        private static bool IsInsideDirectory(string fullPath, string directoryPath) {
+            string dirWithSep = directoryPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+            StringComparison comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            return fullPath.StartsWith(dirWithSep, comparison);
+        }
+    }
+}

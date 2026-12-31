@@ -1,0 +1,149 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sv="using:SoftWx.Match.SearchVisualizer"
+        x:Class="SoftWx.Match.SearchVisualizer.MainWindow"
+        x:DataType="sv:MainViewModel"
+        Title="{Binding Title}"
+        Width="1180" Height="740" MinWidth="960" MinHeight="480"
+        WindowStartupLocation="CenterScreen">
+
+  <Window.Styles>
+    <Style Selector="Border.randomSource">
+      <Setter Property="Background" Value="{DynamicResource SourceHighlightBrush}" />
+      <Setter Property="CornerRadius" Value="2" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel>
+    <!-- Menu bar -->
+    <Menu DockPanel.Dock="Top">
+      <MenuItem Header="_File">
+        <MenuItem Header="_Open Database..." Click="OnOpenDatabaseClick" IsEnabled="{Binding !IsBusy}" InputGesture="Ctrl+O" HotKey="Ctrl+O" />
+        <MenuItem Header="_Reload" Click="OnReloadClick" IsEnabled="{Binding !IsBusy}" InputGesture="F5" HotKey="F5" />
+        <Separator />
+        <MenuItem Header="E_xit" Click="OnExitClick" />
+      </MenuItem>
+      <MenuItem Header="_Options">
+        <MenuItem Header="_Parameters..." Click="OnParametersClick" IsEnabled="{Binding !IsBusy}" InputGesture="Ctrl+P" HotKey="Ctrl+P" />
+      </MenuItem>
+      <MenuItem Header="_View">
+        <MenuItem Header="_Theme">
+          <MenuItem x:Name="ThemeSystemItem" Header="_System" ToggleType="Radio" GroupName="Theme" IsChecked="True" Click="OnThemeSystemClick" />
+          <MenuItem x:Name="ThemeLightItem" Header="_Light" ToggleType="Radio" GroupName="Theme" Click="OnThemeLightClick" />
+          <MenuItem x:Name="ThemeDarkItem" Header="_Dark" ToggleType="Radio" GroupName="Theme" Click="OnThemeDarkClick" />
+        </MenuItem>
+      </MenuItem>
+    </Menu>
+
+    <!-- Status bar -->
+    <Border DockPanel.Dock="Bottom" Padding="10,5" BorderThickness="0,1,0,0"
+            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+      <DockPanel>
+        <ProgressBar DockPanel.Dock="Right" IsIndeterminate="True" IsVisible="{Binding IsBusy}"
+                     Width="140" MinWidth="0" VerticalAlignment="Center" Margin="12,0,0,0" />
+        <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap"
+                   Classes.success="{Binding IsStatusSuccess}"
+                   Classes.warning="{Binding IsStatusWarning}"
+                   Classes.error="{Binding IsStatusError}" />
+      </DockPanel>
+    </Border>
+
+    <Grid Margin="10,8,10,8" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*">
+      <!-- Database bar -->
+      <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,8">
+        <TextBlock Text="Database:" VerticalAlignment="Center" Margin="0,0,8,0" />
+        <TextBox Grid.Column="1" Text="{Binding DatabasePath}" IsReadOnly="True" IsTabStop="False"
+                 PlaceholderText="(select a SQLite database file)" />
+        <TextBlock Grid.Column="2" Text="{Binding DatabaseStatsText}" VerticalAlignment="Center"
+                   Classes="dim" Margin="10,0,8,0" />
+        <Button Grid.Column="3" Content="Browse..." Click="OnOpenDatabaseClick" IsEnabled="{Binding !IsBusy}" MinWidth="80"
+                ToolTip.Tip="Open a SQLite person-matching database" />
+      </Grid>
+
+      <!-- Search inputs & action buttons -->
+      <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,*,Auto,140,Auto,Auto,Auto" Margin="0,0,0,4">
+        <TextBlock Grid.Column="0" Text="Given:" VerticalAlignment="Center" Margin="0,0,6,0" />
+        <TextBox Grid.Column="1" x:Name="GivenBox" Text="{Binding GivenNames}"
+                 PlaceholderText="e.g. Mary Ann" Margin="0,0,10,0" />
+
+        <TextBlock Grid.Column="2" Text="Family:" VerticalAlignment="Center" Margin="0,0,6,0" />
+        <TextBox Grid.Column="3" Text="{Binding FamilyNames}"
+                 PlaceholderText="e.g. Portillo-Gomez" Margin="0,0,10,0" />
+
+        <TextBlock Grid.Column="4" Text="Birthdate:" VerticalAlignment="Center" Margin="0,0,6,0" />
+        <TextBox Grid.Column="5" Text="{Binding BirthdateText}" Classes.invalid="{Binding !IsBirthdateValid}"
+                 PlaceholderText="YYYY-MM-DD" ToolTip.Tip="Optional. Accepts YYYY-MM-DD or M/d/yyyy. Leave blank for name-only search."
+                 Margin="0,0,10,0" />
+
+        <Button Grid.Column="6" Content="Search" IsDefault="True" IsEnabled="{Binding CanSearch}"
+                Click="OnSearchClick" MinWidth="82" Margin="0,0,6,0" />
+        <Button Grid.Column="7" Content="Random Search" IsEnabled="{Binding CanSearch}"
+                Click="OnRandomSearchClick" MinWidth="112" Margin="0,0,6,0"
+                ToolTip.Tip="Pick a random person from the database, mangle their name and/or birthdate, and run a search" />
+        <Button Grid.Column="8" Content="Clear" Click="OnClearClick" MinWidth="64" />
+      </Grid>
+
+      <!-- Live standardized preview + blocking mode -->
+      <TextBlock Grid.Row="2" Text="{Binding QueryPreviewText}" Classes="dim"
+                 TextTrimming="CharacterEllipsis" Margin="0,2,0,4" />
+
+      <!-- Random search source banner (visible only after Random Search) -->
+      <Border Grid.Row="3" IsVisible="{Binding HasRandomSearchBanner}"
+              Background="{DynamicResource SourceHighlightBrush}" CornerRadius="3" Padding="8,4" Margin="0,0,0,6">
+        <TextBlock Text="{Binding RandomSearchBanner}" TextWrapping="Wrap" FontWeight="Medium" />
+      </Border>
+
+      <!-- Fixed-width candidate list header (aligned with ListBox rows) -->
+      <Border Grid.Row="4" Padding="8,4" BorderThickness="1,1,1,0"
+              BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+              Background="{DynamicResource InfoPanelBackgroundBrush}">
+        <Grid ColumnDefinitions="56,48,48,80,170,170,92,*">
+          <TextBlock Grid.Column="0" Text="Score" Classes="columnHeader" TextAlignment="Right" Margin="0,0,8,0" />
+          <TextBlock Grid.Column="1" Text="DOB" Classes="columnHeader" TextAlignment="Right" Margin="0,0,8,0" />
+          <TextBlock Grid.Column="2" Text="Name" Classes="columnHeader" TextAlignment="Right" Margin="0,0,8,0" />
+          <TextBlock Grid.Column="3" Text="PersonId" Classes="columnHeader" TextAlignment="Right" Margin="0,0,10,0" />
+          <TextBlock Grid.Column="4" Text="Given Names" Classes="columnHeader" Margin="0,0,8,0" />
+          <TextBlock Grid.Column="5" Text="Family Names" Classes="columnHeader" Margin="0,0,8,0" />
+          <TextBlock Grid.Column="6" Text="Birthdate" Classes="columnHeader" Margin="0,0,8,0" />
+          <TextBlock Grid.Column="7" Text="Match Details" Classes="columnHeader" />
+        </Grid>
+      </Border>
+
+      <!-- Scrollable virtualized candidate list with Solid / Possible / No Match section dividers -->
+      <ListBox Grid.Row="5" x:Name="CandidateList" ItemsSource="{Binding Candidates}" Classes="dense"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+               ContainerPrepared="OnCandidateContainerPrepared"
+               ContainerClearing="OnCandidateContainerClearing">
+        <ListBox.DataTemplates>
+          <DataTemplate DataType="sv:TierDividerRow">
+            <Border Classes="tierDivider"
+                    Classes.tierSolid="{Binding IsSolid}"
+                    Classes.tierPossible="{Binding IsPossible}"
+                    Classes.tierNoMatch="{Binding IsNoMatch}">
+              <TextBlock Text="{Binding HeaderText}"
+                         Classes.tierSolidText="{Binding IsSolid}"
+                         Classes.tierPossibleText="{Binding IsPossible}"
+                         Classes.tierNoMatchText="{Binding IsNoMatch}" />
+            </Border>
+          </DataTemplate>
+          <DataTemplate DataType="sv:CandidateRow">
+            <Border Classes.randomSource="{Binding IsRandomSource}" Padding="2,1"
+                    ToolTip.Tip="{Binding MatchTooltip}">
+              <Grid ColumnDefinitions="56,48,48,80,170,170,92,*">
+                <TextBlock Grid.Column="0" Text="{Binding ScoreText}" FontWeight="SemiBold" TextAlignment="Right" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="1" Text="{Binding DobScoreText}" Classes="dim" TextAlignment="Right" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="2" Text="{Binding NameScoreText}" Classes="dim" TextAlignment="Right" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="3" Text="{Binding PersonIdText}" TextAlignment="Right" Margin="0,0,10,0" />
+                <TextBlock Grid.Column="4" Text="{Binding GivenNames}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="5" Text="{Binding FamilyNames}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="6" Text="{Binding BirthdateText}" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="7" Text="{Binding MatchDetails}" TextTrimming="CharacterEllipsis" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ListBox.DataTemplates>
+      </ListBox>
+    </Grid>
+  </DockPanel>
+</Window>
+

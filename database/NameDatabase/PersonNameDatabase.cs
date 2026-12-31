@@ -1,6 +1,6 @@
 // Copyright © 2026 Steve Hatchett
 // SPDX-License-Identifier: MIT
-// Released under the MIT License the text of which appears at the end of this file.
+// Released under the MIT License. See the LICENSE file in the repository root.
 // <authors> Steve Hatchett
 
 using System;
@@ -16,6 +16,15 @@ namespace SoftWx.Match.NameDatabase {
         Sqlite,
         /// <summary>SQL Server or Azure SQL Database, with the tables of sqlserver/schema.sql.</summary>
         SqlServer
+    }
+
+    /// <summary>Which field of a person name a word comes from. The values are those stored in
+    /// <c>PersonNameToNameWord.NameType</c>, and must match the CHECK constraint on that column in both schemas.</summary>
+    public enum NameType : byte {
+        /// <summary>A word of <c>PersonName.GivenNames</c>.</summary>
+        Given = 1,
+        /// <summary>A word of <c>PersonName.FamilyNames</c>.</summary>
+        Family = 2
     }
 
     /// <summary>Adds, changes, and deletes person names in the example database, and keeps everything that is
@@ -45,10 +54,12 @@ namespace SoftWx.Match.NameDatabase {
         private const int PhoneticMaxLength = Amphone.DefaultMaxLength;
         private static readonly string NameDigitHandlingName = NameDigitHandling.ToString();
         private static readonly string PhoneticAlgorithm = $"Amphone v{PhoneticVersion}, maxLength {PhoneticMaxLength}";
-        private const int Given = 1, Family = 2; // PersonNameToNameWord.NameType
 
         private readonly DbConnection connection;
         private readonly bool isSqlServer;
+        // The commands of the transaction in progress by their SQL text. Reusing them saves SQLite from compiling the same
+        // SQL again for every name, which was about half the time it took to load names.
+        private readonly Dictionary<string, DbCommand> commands = new(StringComparer.Ordinal);
 
         /// <summary>Initializes a new instance of <see cref="PersonNameDatabase"/>.</summary>
         /// <param name="connection">An open connection to the database.</param>
@@ -71,9 +82,28 @@ namespace SoftWx.Match.NameDatabase {
             if (!isSqlServer) Execute(null, "PRAGMA foreign_keys = ON");
 
             if (!validateDatabaseInfo) return;
-            (int version, string digitHandling, string phonetics) = Query(null,
-                "SELECT TransformOutputVersion, DigitHandling, PhoneticAlgorithm FROM DatabaseInfo",
-                row => (row.GetInt32(0), row.GetString(1), row.GetString(2))).Single();
+            ValidateDatabaseInfo(connection);
+        }
+
+        /// <summary>Verifies that an open database's <c>DatabaseInfo</c> settings match this library's transform
+        /// version, digit handling, and phonetic algorithm, without writing to the database.</summary>
+        /// <param name="connection">An open connection to the database.</param>
+        /// <exception cref="InvalidOperationException">The database was built with another transform version,
+        /// digit handling, or phonetic algorithm, or <c>DatabaseInfo</c> does not contain exactly one row.</exception>
+        public static void ValidateDatabaseInfo(DbConnection connection) {
+            ArgumentNullException.ThrowIfNull(connection);
+            using DbCommand command = connection.CreateCommand();
+            command.CommandText = "SELECT TransformOutputVersion, DigitHandling, PhoneticAlgorithm FROM DatabaseInfo";
+            using DbDataReader reader = command.ExecuteReader();
+            if (!reader.Read()) {
+                throw new InvalidOperationException("DatabaseInfo table is empty.");
+            }
+            int version = reader.GetInt32(0);
+            string digitHandling = reader.GetString(1);
+            string phonetics = reader.GetString(2);
+            if (reader.Read()) {
+                throw new InvalidOperationException("DatabaseInfo table contains more than one row.");
+            }
             if (version != Transform.OutputVersion || digitHandling != NameDigitHandlingName || phonetics != PhoneticAlgorithm) {
                 throw new InvalidOperationException(
                     $"The database was built with transform version {version}, digit handling '{digitHandling}', and phonetic " +
@@ -234,18 +264,32 @@ namespace SoftWx.Match.NameDatabase {
                     WHERE nw.NameWordId = NameWord.NameWordId)
                 """));
 
-        // Computes a word's SimplifiedWord key, capped at MaxSimplifiedLength.
-        private static string SimplifiedKey(string word) => Truncate(word.SimplifiedWord()!, MaxSimplifiedLength);
+        /// <summary>Computes a word's <see cref="Transform.SimplifiedWord(string)"/> key, capped at
+        /// <see cref="MaxSimplifiedLength"/> characters without splitting surrogate pairs.</summary>
+        /// <param name="word">A standardized name word.</param>
+        /// <returns>The simplified key.</returns>
+        public static string SimplifiedKey(string word) {
+            ArgumentNullException.ThrowIfNull(word);
+            return Truncate(word.SimplifiedWord()!, MaxSimplifiedLength);
+        }
 
-        // To use another phonetic algorithm, change this, PhoneticVersion, and PhoneticMaxLength. Returns null,
-        // not empty, for a word that has no code, so that such words don't match each other.
-        private static string? PhoneticCode(string word) {
+        /// <summary>Computes a word's stored phonetic code using the database's configured algorithm
+        /// (<see cref="Amphone"/> with default max length), or <see langword="null"/> if the word has no code.</summary>
+        /// <param name="word">A standardized name word.</param>
+        /// <returns>The phonetic code, or <see langword="null"/> when empty.</returns>
+        public static string? PhoneticCode(string word) {
+            ArgumentNullException.ThrowIfNull(word);
             string code = Amphone.Encode(word, PhoneticMaxLength);
             return code.Length > 0 ? code : null;
         }
 
-        private static string Standardize(string name) =>
-            name.NormalizeString(digitHandling: NameDigitHandling).StandardizeName();
+        /// <summary>Normalizes and standardizes a raw name string using the database's configured digit handling.</summary>
+        /// <param name="name">The raw name text.</param>
+        /// <returns>The standardized name.</returns>
+        public static string Standardize(string name) {
+            ArgumentNullException.ThrowIfNull(name);
+            return name.NormalizeString(digitHandling: NameDigitHandling).StandardizeName();
+        }
 
         private int AddName(DbTransaction transaction, int personId, string givenNames, string familyNames) {
             int personNameId = Insert(transaction,
@@ -279,8 +323,8 @@ namespace SoftWx.Match.NameDatabase {
 
             foreach ((int personNameId, string given, string family, string[] givenWords, string[] familyWords) in pending) {
                 Execute(transaction, "DELETE FROM PersonNameToNameWord WHERE PersonNameId = @Id", ("@Id", personNameId));
-                AddLinks(personNameId, Given, givenWords);
-                AddLinks(personNameId, Family, familyWords);
+                AddLinks(personNameId, NameType.Given, givenWords);
+                AddLinks(personNameId, NameType.Family, familyWords);
                 // A word that is in the name twice counts twice. Adding the weights up here rather than in SQL avoids reading
                 // PersonNameToNameWord, where SQL Server might wait for the rows of another program that waits for this one.
                 double totalWeight = givenWords.Concat(familyWords).Sum(word => words[word].Weight);
@@ -291,19 +335,23 @@ namespace SoftWx.Match.NameDatabase {
             }
             return pending.Count;
 
-            void AddLinks(int personNameId, int nameType, string[] nameWords) {
+            void AddLinks(int personNameId, NameType nameType, string[] nameWords) {
                 for (int i = 0; i < nameWords.Length; i++) {
                     Execute(transaction, """
                         INSERT INTO PersonNameToNameWord (PersonNameId, NameType, Position, NameWordId)
                         VALUES (@Id, @NameType, @Position, @NameWordId)
-                        """, ("@Id", personNameId), ("@NameType", nameType), ("@Position", i + 1), ("@NameWordId", words[nameWords[i]].Id));
+                        """, ("@Id", personNameId), ("@NameType", (int)nameType), ("@Position", i + 1), ("@NameWordId", words[nameWords[i]].Id));
                 }
             }
         }
 
-        // Splits a standardized name into words and caps any unusually long token to MaxWordLength.
-        private static string[] SplitWords(string name) {
-            string[] words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        /// <summary>Splits a standardized name into space-delimited words, capping any token exceeding
+        /// <see cref="MaxWordLength"/> characters without splitting surrogate pairs.</summary>
+        /// <param name="standardizedName">The standardized name.</param>
+        /// <returns>The array of words.</returns>
+        public static string[] SplitWords(string standardizedName) {
+            ArgumentNullException.ThrowIfNull(standardizedName);
+            string[] words = standardizedName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             for (int i = 0; i < words.Length; i++) {
                 words[i] = Truncate(words[i], MaxWordLength);
             }
@@ -342,9 +390,14 @@ namespace SoftWx.Match.NameDatabase {
         // Runs an action in a transaction, which is undone if the action throws.
         private T InTransaction<T>(Func<DbTransaction, T> action) {
             using DbTransaction transaction = connection.BeginTransaction();
-            T result = action(transaction);
-            transaction.Commit();
-            return result;
+            try {
+                T result = action(transaction);
+                transaction.Commit();
+                return result;
+            } finally {
+                foreach (DbCommand command in commands.Values) command.Dispose();
+                commands.Clear();
+            }
         }
 
         // ConstantExpected on the SQL text below makes it a build error to put a value into it. Values must be passed
@@ -358,18 +411,31 @@ namespace SoftWx.Match.NameDatabase {
 #pragma warning restore CA1857
         }
 
-        private int Execute(DbTransaction? transaction, [ConstantExpected] string sql, params (string Name, object? Value)[] parameters) {
-            using DbCommand command = CreateCommand(transaction, sql, parameters);
-            return command.ExecuteNonQuery();
-        }
+        private int Execute(DbTransaction? transaction, [ConstantExpected] string sql, params (string Name, object? Value)[] parameters) =>
+            Run(transaction, sql, parameters, command => command.ExecuteNonQuery());
 
         private List<T> Query<T>(DbTransaction? transaction, [ConstantExpected] string sql, Func<DbDataReader, T> readRow,
-                params (string Name, object? Value)[] parameters) {
-            using DbCommand command = CreateCommand(transaction, sql, parameters);
-            using DbDataReader reader = command.ExecuteReader();
-            var rows = new List<T>();
-            while (reader.Read()) rows.Add(readRow(reader));
-            return rows;
+                params (string Name, object? Value)[] parameters) =>
+            Run(transaction, sql, parameters, command => {
+                using DbDataReader reader = command.ExecuteReader();
+                var rows = new List<T>();
+                while (reader.Read()) rows.Add(readRow(reader));
+                return rows;
+            });
+
+        // Runs a command, reusing the one with the same SQL if the transaction already has it.
+        private T Run<T>(DbTransaction? transaction, [ConstantExpected] string sql, (string Name, object? Value)[] parameters,
+                Func<DbCommand, T> run) {
+            if (transaction == null) {
+                using DbCommand single = CreateCommand(null, sql, parameters);
+                return run(single);
+            }
+            if (commands.TryGetValue(sql, out DbCommand? command)) {
+                foreach ((string name, object? value) in parameters) command.Parameters[name].Value = value ?? DBNull.Value;
+            } else {
+                commands[sql] = command = CreateCommand(transaction, sql, parameters);
+            }
+            return run(command);
         }
 
         private DbCommand CreateCommand(DbTransaction? transaction, [ConstantExpected] string sql, (string Name, object? Value)[] parameters) {
@@ -386,22 +452,3 @@ namespace SoftWx.Match.NameDatabase {
         }
     }
 }
-/*
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-*/

@@ -1,6 +1,6 @@
 // Copyright © 2026 Steve Hatchett
 // SPDX-License-Identifier: MIT
-// Released under the MIT License the text of which appears at the end of this file.
+// Released under the MIT License. See the LICENSE file in the repository root.
 // <authors> Steve Hatchett
 
 using System;
@@ -10,60 +10,6 @@ using System.IO;
 using System.Linq;
 
 namespace SoftWx.Match {
-    /// <summary>A way two name words can match. The order is the order the apps list them in, and the
-    /// order that breaks a tie between two methods with the same similarity after penalties.</summary>
-    public enum MatchMethod {
-        /// <summary>The words have the same <see cref="Transform.SimplifiedWord(string)"/> key.</summary>
-        SimplifiedName,
-        /// <summary>The words' keys are linked by a name group.</summary>
-        NameGroup,
-        /// <summary>Bigram (Sørensen-Dice) similarity.</summary>
-        Bigram,
-        /// <summary>Bigram similarity with each pair's letters sorted (so <c>th</c> matches <c>ht</c>) and the
-        /// first letter counted as a bigram of its own.</summary>
-        SortedBigram,
-        /// <summary>Editex (Zobel and Dart) phonetic edit distance: an edit distance in which letters that can
-        /// sound alike cost less to swap, and doubled letters are free.</summary>
-        Editex,
-        /// <summary>Damerau-Levenshtein (optimal string alignment) similarity.</summary>
-        Damerau,
-        /// <summary>Jaro-Winkler similarity (matching letters, transpositions and a common-prefix boost).</summary>
-        JaroWinkler,
-        /// <summary>The words' Amphone phonetic codes match: 1.0 if the codes are equal.</summary>
-        Amphone,
-        /// <summary>The words' Double Metaphone phonetic codes match: 1.0 if the primary codes are equal, 0.9 if
-        /// one word's primary equals the other's alternate, 0.8 if only the alternates are equal.</summary>
-        DoubleMetaphone,
-    }
-
-    /// <summary>Display names for <see cref="MatchMethod"/>.</summary>
-    public static class MatchMethodNames {
-        /// <summary>Gets a method's name as the apps show it, such as <c>Name group</c>.</summary>
-        /// <param name="method">The method.</param>
-        /// <returns>The name.</returns>
-        public static string DisplayName(this MatchMethod method) => method switch {
-            MatchMethod.SimplifiedName => "Simplified name",
-            MatchMethod.NameGroup => "Name group",
-            MatchMethod.Amphone => "Amphone",
-            MatchMethod.DoubleMetaphone => "Double Metaphone",
-            MatchMethod.Damerau => "Damerau",
-            MatchMethod.Editex => "Editex",
-            MatchMethod.Bigram => "Bigram",
-            MatchMethod.SortedBigram => "Sorted bigram",
-            MatchMethod.JaroWinkler => "Jaro-Winkler",
-            _ => method.ToString(),
-        };
-
-        /// <summary>Gets a method's name as the apps show it, including the group reason (such as
-        /// <c>Group-Nickname</c>) when <paramref name="method"/> is <see cref="MatchMethod.NameGroup"/> and
-        /// <paramref name="groupReason"/> is present.</summary>
-        /// <param name="method">The method.</param>
-        /// <param name="groupReason">The group link's reason, if a single reason describes it.</param>
-        /// <returns>The name.</returns>
-        public static string DisplayName(this MatchMethod method, GroupingReason? groupReason) =>
-            method == MatchMethod.NameGroup && groupReason is { } reason ? $"Group-{reason}" : method.DisplayName();
-    }
-
     /// <summary>The confidence penalty for each <see cref="MatchMethod"/>: the penalty is subtracted from the
     /// method's raw similarity (a result below 0 counts as 0), because a raw similarity from one method is not as
     /// trustworthy as the same raw similarity from another. A method's similarity can be at most 1 − its penalty.</summary>
@@ -75,23 +21,30 @@ namespace SoftWx.Match {
     /// their default.</para>
     /// <para>An older file with an <c>adjustment</c> column holds multipliers instead; it is read as penalties of
     /// 1 − the multiplier.</para></remarks>
-    public sealed class MatchAdjustments {
-        /// <summary>The file name of the adjustments the apps use.</summary>
+    public sealed class MatchPenalties {
+        /// <summary>The name of the penalties file the apps use. It dates from when the file held multipliers
+        /// called adjustments.</summary>
         public const string DefaultFileName = "matchadjustments.csv";
 
         /// <summary>The longest simplified key with a short-key penalty.</summary>
         public const int MaxShortKeyLength = 3;
+
+        /// <summary>The decimals similarities are rounded to after a penalty (see <see cref="Apply"/>).</summary>
+        internal const int SimilarityDecimals = 12;
+
+        // The decimals a penalty is written with (see Format).
+        private const int PenaltyDecimals = 4;
 
         private const string ShortKeyPrefix = "ShortKey";
 
         private readonly Dictionary<MatchMethod, double> _values;
         private readonly double[] _shortKey = [.. Enumerable.Range(0, MaxShortKeyLength + 1).Select(DefaultShortKey)];
 
-        /// <summary>Creates penalties with the defaults: 0.04 for simplified name, 0.05 for name group, 0.12 for
+        /// <summary>Creates penalties with the defaults: 0.08 for simplified name, 0.09 for name group, 0.12 for
         /// bigram and sorted bigram, 0.15 for Damerau and Editex, 0.22 for Jaro-Winkler and Amphone, and 0.25 for
         /// Double Metaphone;
         /// short-key penalties of 0.20, 0.10 and 0.05 for keys of 1, 2 and 3 letters.</summary>
-        public MatchAdjustments() {
+        public MatchPenalties() {
             _values = Methods.ToDictionary(m => m, Default);
         }
 
@@ -118,8 +71,8 @@ namespace SoftWx.Match {
             MatchMethod.Amphone => 0.22,
             MatchMethod.DoubleMetaphone => 0.25,
             MatchMethod.JaroWinkler => 0.22,
-            MatchMethod.SimplifiedName => 0.04,
-            MatchMethod.NameGroup => 0.05,
+            MatchMethod.SimplifiedName => 0.08,
+            MatchMethod.NameGroup => 0.09,
             _ => 0,
         };
 
@@ -163,7 +116,7 @@ namespace SoftWx.Match {
         /// <returns><paramref name="raw"/> − <paramref name="penalty"/>, or 0 if that is below 0. The result is
         /// rounded to 12 decimals, so that equal-looking similarities are equal: 0.95 − 0.05 is 0.9000000000000000
         /// rather than 0.8999999999999999, and ties with 1.0 − 0.10 like it should.</returns>
-        public static double Apply(double raw, double penalty) => Math.Max(0, Math.Round(raw - penalty, 12));
+        public static double Apply(double raw, double penalty) => Math.Max(0, Math.Round(raw - penalty, SimilarityDecimals));
 
         /// <summary>Whether the file these were loaded from held multipliers (an <c>adjustment</c> column), now
         /// converted to penalties. Saving writes them as penalties.</summary>
@@ -186,15 +139,15 @@ namespace SoftWx.Match {
         /// <returns>The penalties.</returns>
         /// <exception cref="FileNotFoundException">The file does not exist.</exception>
         /// <exception cref="InvalidDataException">A row names an unknown method or has an invalid value.</exception>
-        public static MatchAdjustments Load(string path) {
-            var result = new MatchAdjustments();
+        public static MatchPenalties Load(string path) {
+            var result = new MatchPenalties();
             var records = CsvCodec.ReadFile(path);
             if (records.Count == 0) return result;
-            int methodCol = WordCounts.FindColumn(records[0].Fields, "method");
-            int valueCol = WordCounts.FindColumn(records[0].Fields, "penalty");
+            int methodCol = CsvCodec.FindColumn(records[0].Fields, "method");
+            int valueCol = CsvCodec.FindColumn(records[0].Fields, "penalty");
             bool multipliers = false;
             if (valueCol < 0) {
-                valueCol = WordCounts.FindColumn(records[0].Fields, "adjustment");
+                valueCol = CsvCodec.FindColumn(records[0].Fields, "adjustment");
                 multipliers = valueCol >= 0;
             }
             if (methodCol < 0 || valueCol < 0) {
@@ -215,7 +168,7 @@ namespace SoftWx.Match {
                 }
                 // A short-key penalty is always a penalty: an old multipliers file never had one.
                 if (shortLength > 0) result._shortKey[shortLength] = value;
-                else result._values[method] = multipliers ? Math.Round(1 - value, 4) : value;
+                else result._values[method] = multipliers ? Math.Round(1 - value, PenaltyDecimals) : value;
             }
             return result;
         }
@@ -268,31 +221,12 @@ namespace SoftWx.Match {
         private static IEnumerable<string> Names =>
             Methods.Select(m => m.ToString()).Concat(Enumerable.Range(1, MaxShortKeyLength).Select(ShortKeyName));
 
-        /// <summary>Finds the adjustments file the apps use: <c>Data/matchadjustments.csv</c> in the
+        /// <summary>Finds the penalties file the apps use: <c>Data/matchadjustments.csv</c> in the
         /// nearest folder at or above the app's folder that has a <c>Data</c> folder with a groupings or
-        /// adjustments file.</summary>
+        /// penalties file.</summary>
         /// <returns>The path (which may not exist yet), or <see langword="null"/> if there is no such folder.</returns>
         public static string? FindDefaultPath() =>
             DataFolder.FindFolder(null, DefaultFileName, GroupingsFile.DefaultFileName) is { } folder
                 ? Path.Combine(folder, DefaultFileName) : null;
     }
 }
-/*
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-*/

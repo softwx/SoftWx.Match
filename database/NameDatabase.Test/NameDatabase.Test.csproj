@@ -15,6 +15,17 @@
 
   <ItemGroup>
     <ProjectReference Include="..\NameDatabase\NameDatabase.csproj" />
+    <ProjectReference Include="..\examples\PersonBuilder\PersonBuilder.csproj" />
+    <ProjectReference Include="..\examples\PersonSearch\PersonSearch.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Linked because the tests don't reference the desktop app. -->
+    <Compile Include="..\examples\SearchVisualizer\DisplayText.cs" Link="SearchVisualizer\DisplayText.cs" />
+    <Compile Include="..\examples\SearchVisualizer\NameWordErrors.cs" Link="SearchVisualizer\NameWordErrors.cs" />
+    <Compile Include="..\examples\SearchVisualizer\IVisualizerDatabase.cs" Link="SearchVisualizer\IVisualizerDatabase.cs" />
+    <Compile Include="..\examples\SearchVisualizer\RandomSearchGenerator.cs" Link="SearchVisualizer\RandomSearchGenerator.cs" />
+    <Compile Include="..\examples\SearchVisualizer\Sqlite\SqliteVisualizerDatabase.cs" Link="SearchVisualizer\Sqlite\SqliteVisualizerDatabase.cs" />
   </ItemGroup>
 
   <ItemGroup>
